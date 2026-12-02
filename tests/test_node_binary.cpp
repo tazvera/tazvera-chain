@@ -280,9 +280,10 @@ E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
     fs::remove(tls_log, ec);
 
     // Exercise the real taznode TLS listener/client wiring with mutual certificate pinning.
-    CHECK(taz::net_startup(&net_error));
+    std::string tls_net_error;
+    CHECK(taz::net_startup(&tls_net_error));
     taz::Listener tls_reserved;
-    CHECK(taz::listen_loopback(0, tls_reserved, &net_error));
+    CHECK(taz::listen_loopback(0, tls_reserved, &tls_net_error));
     const std::uint16_t tls_port = tls_reserved.port;
     tls_reserved.socket.close();
     const std::string tls_server_log = tmpdir() + "/tls-server.log";
