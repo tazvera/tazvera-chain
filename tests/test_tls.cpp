@@ -124,6 +124,19 @@ static void ca_bundle_mode_connects(Fixture& f) {
     Socket peer; CHECK(connect_loopback(listener.port,peer,&err)); auto c=client_ctx->connect(peer,&err,d);
     CHECK(c!=nullptr); server.join(); CHECK(server_ok);
 }
+static void wrong_ca_rejected(Fixture& f) {
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    TlsConfig server_config; server_config.certificate_file=f.a_cert; server_config.private_key_file=f.a_key; server_config.ca_file=f.a_cert;
+    TlsConfig client_config; client_config.certificate_file=f.b_cert; client_config.private_key_file=f.b_key; client_config.ca_file=f.b_cert;
+    auto server_ctx=TlsContext::make_server(server_config,&err);
+    auto client_ctx=TlsContext::make_client(client_config,&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    bool server_rejected=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,d))return;
+        auto c=server_ctx->accept(peer,&server_err,d); server_rejected=(c==nullptr);});
+    Socket peer; CHECK(connect_loopback(listener.port,peer,&err)); auto c=client_ctx->connect(peer,&err,d);
+    server.join(); CHECK(c==nullptr); CHECK(server_rejected);
+}
 static void wrong_fingerprint_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
@@ -156,7 +169,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
     Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f);
-    wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
+    wrong_ca_rejected(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
     if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
     std::cerr<<"tls tests: "<<failures<<" failure(s)\n";return 1;
