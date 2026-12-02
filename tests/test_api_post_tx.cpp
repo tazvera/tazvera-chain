@@ -191,7 +191,8 @@ int main() {
         CHECK(status(post(port, j, "", "Application/JSON; charset=utf-8")) == 202);   // media type is case-insensitive, a charset is fine
         const std::string no_len = request(port, "POST /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Type: application/json\r\n\r\n" + j);
         CHECK(status(no_len) == 411);
-        CHECK(status(post(port, j, "Content-Length: 5\r\n")) == 400);                 // two lengths: never guess which one is true
+        { const std::string r2 = post(port, j, "Content-Length: 5\r\n"); CHECK(status(r2) == 400 && has(body(r2), "more than one")); }   // two lengths: never guess which one is true
+        { const std::string r3 = post(port, j, "Content-Length: " + std::to_string(j.size()) + "\r\n"); CHECK(status(r3) == 400 && has(body(r3), "more than one")); }   // even when both agree
         for (const char* badlen : {"abc", "-1", "1e3", "", "+5", "0x10", "99999999999999999999"}) {
             const std::string r = request(port, std::string("POST /tx HTTP/1.1\r\nHost: localhost:") + std::to_string(port) + "\r\nContent-Type: application/json\r\nContent-Length: " + badlen + "\r\n\r\n" + j);
             CHECK(status(r) == 400 || status(r) == 413);
@@ -209,7 +210,12 @@ int main() {
         CHECK(status(request(port, "GET /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\n\r\n")) == 405);
         const std::string r = post(port, "{}", "", "application/json", "/status");
         CHECK(status(r) == 405);
-        CHECK(status(post(port, "{}", "", "application/json", "/tx/")) != 202);
+        {   // a valid transaction sent to a path that is not exactly /tx is not taken
+            const std::string j = tx_json(transfer(users[20], other.address, 1, 1));
+            const std::size_t before = pool.size();
+            for (const char* path : {"/tx/", "/tx/abc", "/txx", "/TX", "/tx%2f", "//tx"}) CHECK(status(post(port, j, "", "application/json", path)) == 405 || status(post(port, j, "", "application/json", path)) == 400);
+            CHECK(pool.size() == before);
+        }
         CHECK(status(post(port, "{}", "", "application/json", "/tx?a=b")) == 400);
         CHECK(status(request(port, "PUT /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Length: 0\r\n\r\n")) == 405);
         CHECK(status(request(port, "DELETE /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\n\r\n")) == 405);

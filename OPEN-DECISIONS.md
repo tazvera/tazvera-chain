@@ -351,3 +351,49 @@ About **4 × the block interval** (F7 picked N = 4): `--produce-every 10` → `-
 - **A producer's key is not created by this command.** Use `taznode --new-key <file>` on each producer's machine and send only the printed address to whoever runs `--init-genesis`. (I did not add a "make N keys" shortcut: it would put several private keys in one place.)
 - **Producer 0 must start first** (the first block is exempt from slots, F7 section item 1). In practice: start the producer whose address is first in the list before the others.
 - **A running chain's producer set cannot be changed** (as before). Replacing a dead producer permanently still means a new genesis.
+# `POST /tx` (a wallet hands a signed transaction to the node)
+
+## What it is
+
+`ApiServer::start(chain, pool, port, origins)` (the new overload that takes a `Mempool`) adds **one** write to the API: `POST /tx`. A server started the old way (no pool) is exactly as before: read-only, `POST` answers 405 "Only GET is allowed; this API is read-only", `OPTIONS` does not mention POST.
+
+**Body:** one transaction as JSON, exactly as it appears inside a block of the export format (v4 layout): lowercase hex, every number a decimal **string**, with `"txid"` and `"veto"`; no unknown keys, no missing keys, a `txid` that must match the contents, protocol version 3. The parser is the one the chain-file loader uses (`parse_transaction_text` in `persist.cpp`), so the wallet and the node cannot disagree on the shape.
+
+**Checks:** after parsing, the transaction goes through `Mempool::submit`, i.e. the same `State::apply` the node applies to its own transactions, on the pool's pending transactions in order: shape, chain id, fee, signature (and that the key belongs to the sender), nonce, balance, expiry, and every rule of the transaction kind. Nothing is checked twice or differently for the API.
+
+## Answers
+
+| Status | When |
+|---|---|
+| **202** `{"accepted":true,"txid":"…","pending":N}` | accepted into the mempool |
+| 400 | body is not a valid transaction (not JSON, wrong shape, txid mismatch, …), empty body, bad/duplicate `Content-Length`, `Transfer-Encoding` |
+| 403 | an `Origin` header that is not on the allow-list (see below) |
+| 405 | any other method, or `POST` on another path (`GET /tx` too) |
+| 409 | the same transaction is already pending |
+| 411 | no `Content-Length` |
+| 413 | `Content-Length` over **8192** bytes (refused before the body is read) |
+| 415 | `Content-Type` is not `application/json` (any case, a `; charset=` is fine) |
+| 422 | the transaction is well-formed but **not valid**: bad signature, wrong chain id, wrong fee, nonce already used or from the future, not enough balance, expired, rule of its kind. The message is the node's own reason |
+| 429 | this sender already has the maximum pending |
+| 503 | the pool is full |
+
+Errors are `{"error":"<sentence>"}`. Nothing is accepted silently: a request that cannot be read in full before the 10 s deadline is closed without a pool change.
+
+## The two limits you asked for (my choices)
+
+1. **Body size: 8 KiB** (`kApiMaxTxBodyBytes`). A normal transaction is under 1 KiB of JSON; the largest legal one (64 guardians) about 4 KiB. 8 KiB leaves room and nothing more. One transaction per request; there is no batch.
+2. **Pending transactions at one time: 1000 in all, 16 per sender** (`kApiMaxPending`, `kApiMaxPendingPerSender`) for a pool given to the API. The `Mempool` is created by the caller, so these are what a caller should pass; the node's own default (10 000 / 64) is meant for a node that builds blocks. Over the per-sender limit → 429, over the total → 503. Also, as before, at most 8 connections are served at once.
+
+## Security decisions
+
+- **Browsers.** The API listens only on 127.0.0.1, but a web page in the user's browser can still send requests there. So: `Content-Type: application/json` is required (a cross-origin page cannot send that without a CORS pre-flight, and the pre-flight is answered only for origins on the allow-list), and a request that **has** an `Origin` header that is not on the list is refused with 403. A wallet or script with no `Origin` header is fine. (The transaction is signed by the wallet in any case; this is about not letting a page push things the user did not mean to send.)
+- **Framing.** Exactly one `Content-Length`, digits only; chunked bodies are refused rather than parsed. After an early refusal (413) the server reads and discards up to 8 MiB / 1 s so the client sees the refusal instead of a reset.
+- **The chain is only read.** POST changes the mempool, never the chain; the pool is behind a mutex. Reading `GET` paths is unchanged.
+
+## NOT done here (and why) — please decide
+
+- **taznode does not turn this on.** `taznode --api` stays read-only. The reason is concurrency: the serve loop writes the chain (accepting blocks, producing blocks) while API threads read it, and today that is avoided by `--api` being a mode of its own. Wiring "API accepts transactions **and** the producing node puts them in blocks" needs a lock around the chain (or a snapshot per request) and a rule for when a producing tick takes from the pool. Without that, a flag would accept transactions into a pool that nothing empties, which would be misleading. That is the natural next step (`--api-accept-tx` together with `--serve --produce-every`); say when.
+- **No gossip.** A transaction accepted by one node stays in that node's pool; it is not sent to peers (the mempool was never a network protocol).
+- **No `GET /mempool` or `GET /tx/<id>`** for a wallet to poll. A wallet can see its transaction by the block that includes it (`GET /block/<n>`).
+- **No fee market, no replace-by-fee.** A second transaction with the same nonce is refused (422).
+- **Rate limits per client address** are not added; the connection cap (8) and the pool limits are the only brakes.
