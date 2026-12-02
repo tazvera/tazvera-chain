@@ -17,6 +17,18 @@ std::vector<std::uint8_t> block_signable(const std::string& chain_id, std::uint6
     out.insert(out.end(), block_hash.begin(), block_hash.end());
     return out;
 }
+
+// F7: which producer may make a block at `height` whose timestamp is `ts` on top of a parent stamped `parent_ts`.
+// Without slots (slot_seconds == 0) this is the plain round robin of v9. With slots, every full slot_seconds between
+// the parent and this block moves the turn on by one producer; the height-based turn stays the starting point.
+// The first block has no real parent time (genesis is stamped 0), so nothing can be skipped there.
+// Unsigned arithmetic throughout: for ts > parent_ts the difference is exact even across the whole int64 range.
+std::size_t producer_index(std::uint64_t height, std::int64_t parent_ts, std::int64_t ts, std::uint32_t slot_seconds, std::size_t n) {
+    std::uint64_t skips = 0;
+    if (slot_seconds != 0 && height > 1 && ts > parent_ts)
+        skips = (static_cast<std::uint64_t>(ts) - static_cast<std::uint64_t>(parent_ts)) / slot_seconds;
+    return static_cast<std::size_t>(((height - 1) % n + skips % n) % n);
+}
 }
 
 bool Chain::init_genesis(const Address& first, Amount first_balance, const Address& second, Amount second_balance) {
@@ -90,8 +102,8 @@ ChainResult Chain::verify(const Block& block, std::int64_t max_timestamp, State&
         if (block.producer != Address{} || block.producer_pubkey != PubKey{} || block.producer_signature != Signature{})
             return {false,"this chain has no producer set, so a block must not claim a producer"};
     } else {
-        if (block.producer != producers_[(block.height - 1) % producers_.size()])
-            return {false,"block is not signed by the producer expected for this height"};
+        if (block.producer != producers_[producer_index(block.height, tip.timestamp, block.timestamp, slot_seconds_, producers_.size())])
+            return {false,"block is not signed by the producer expected for this height and time"};
         if (address_from_pubkey(block.producer_pubkey) != block.producer)
             return {false,"the block public key does not match its producer address"};
         const auto msg = block_signable(block.chain_id, block.height, block.hash());
@@ -116,7 +128,7 @@ ChainResult Chain::truncate_to(std::uint64_t height) {
 
     Chain fresh;
     if (!fresh.init_genesis(genesis_balances_[0].first, genesis_balances_[0].second,
-                            genesis_balances_[1].first, genesis_balances_[1].second, producers_))
+                            genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_))
         return {false, "cannot rebuild: the genesis block was refused"};
     for (std::uint64_t h = 1; h <= height; ++h) {
         const ChainResult r = fresh.accept_block(blocks_[h], NO_TIMESTAMP_LIMIT);
@@ -176,8 +188,8 @@ ChainResult Chain::append_block_signed(const std::vector<Transaction>& transacti
                                        const PrivKey& producer_key, const PubKey& producer_pubkey,
                                        std::int64_t max_timestamp) {
     if (producers_.empty()) return {false, "this chain has no producer set"};
-    if (address_from_pubkey(producer_pubkey) != producers_[height() % producers_.size()])
-        return {false, "this key is not the producer expected for the next height"};
+    if (address_from_pubkey(producer_pubkey) != expected_producer(timestamp))
+        return {false, "this key is not the producer expected for the next height and time"};
     // v9 P4: build the block, sign it, and only then commit. A failed signature leaves the chain untouched —
     // there is no ordering in which a block is committed unsigned.
     Block block; State next;
@@ -197,6 +209,11 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
 
 Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Amount b1,
                              const std::vector<Address>& producers) {
+    return genesis_commitment_of(a0, b0, a1, b1, producers, 0);
+}
+
+Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Amount b1,
+                             const std::vector<Address>& producers, std::uint32_t slot_seconds) {
     // Canonical: the two accounts are sorted by address, so the order they were given in cannot matter.
     std::pair<Address, Amount> e[2] = {{a0, b0}, {a1, b1}};
     if (e[1].first < e[0].first) std::swap(e[0], e[1]);
@@ -204,7 +221,9 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
     // v9: a chain with producers commits them too, under its own domain, so a v8 chain keeps its exact value.
     constexpr std::string_view domain_v2 = "TAZVERA-GENESIS-V2";
     constexpr std::string_view domain_v3 = "TAZVERA-GENESIS-V3";
-    const std::string_view domain = producers.empty() ? domain_v2 : domain_v3;
+    // F7: slots get a third domain. A node that does not know it computes the V3 value (or V2) and so refuses the chain.
+    constexpr std::string_view domain_v4 = "TAZVERA-GENESIS-V4";
+    const std::string_view domain = (slot_seconds != 0 && !producers.empty()) ? domain_v4 : (producers.empty() ? domain_v2 : domain_v3);
     bytes.insert(bytes.end(), domain.begin(), domain.end());
     const std::string_view cid = CHAIN_ID;
     bytes.insert(bytes.end(), cid.begin(), cid.end()); bytes.push_back(0);
@@ -217,13 +236,32 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
         const std::uint32_t n = static_cast<std::uint32_t>(producers.size());
         for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((n >> (8 * i)) & 0xff));
         for (const Address& p : producers) bytes.insert(bytes.end(), p.begin(), p.end());   // order matters
+        if (slot_seconds != 0)
+            for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((slot_seconds >> (8 * i)) & 0xff));
     }
     return sha256(bytes);
+}
+Address Chain::expected_producer(std::int64_t timestamp) const {
+    if (producers_.empty()) return Address{};
+    const std::int64_t parent = blocks_.empty() ? 0 : blocks_.back().timestamp;
+    return producers_[producer_index(height() + 1, parent, timestamp, slot_seconds_, producers_.size())];
+}
+std::int64_t Chain::max_future_seconds() const {
+    if (slot_seconds_ == 0) return 120;
+    return std::min<std::int64_t>(120, slot_seconds_ / 4);
+}
+bool Chain::init_genesis(const Address& first, Amount first_balance, const Address& second, Amount second_balance,
+                         std::vector<Address> producers, std::uint32_t slot_seconds) {
+    if (slot_seconds != 0 && (slot_seconds < MIN_SLOT_SECONDS || slot_seconds > MAX_SLOT_SECONDS || producers.empty())) return false;
+    if (!init_genesis(first, first_balance, second, second_balance, std::move(producers))) return false;
+    slot_seconds_ = slot_seconds;
+    blocks_[0].previous_hash = genesis_commitment();   // block 0 carries the commitment, which now includes the slot length
+    return true;
 }
 Hash32 Chain::genesis_commitment() const {
     if (genesis_balances_.size() != 2) return Hash32{};
     return genesis_commitment_of(genesis_balances_[0].first, genesis_balances_[0].second,
-                                 genesis_balances_[1].first, genesis_balances_[1].second, producers_);
+                                 genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_);
 }
 
 bool Chain::init_genesis(const Address& first, Amount first_balance,

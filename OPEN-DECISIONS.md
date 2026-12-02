@@ -276,3 +276,55 @@ This closes item 6 of the `--listen-on` section above ("`--peer` still connects 
 - **Host names are not accepted.** `--peer node-b.example:7001` is a usage error; resolving names is a separate decision (it adds DNS to the trust story: who answers the lookup?).
 - **`connect_loopback` is kept** (unchanged, still used by tests); `connect_to("127.0.0.1", ...)` does the same through the new path.
 - **`src/net.cpp` was touched** (one new function, `connect_to`, plus two includes) because the connect code lives there; `hello.cpp` and `auth.cpp` were not touched.
+
+---
+
+# F7: producer slots (a silent producer no longer stops the chain)
+
+Design input: `docs/DESIGN-F7-producer-slots.md`. This section is what was built and what it changes.
+
+## The rule
+
+A chain may declare a **slot length** `D` (seconds) in its genesis. For the next block, with `P` = the parent's timestamp and `T` = the block's timestamp:
+
+    skips = (T - P) / D          (integer division; 0 for the first block and when D is off)
+    producer index = ((height - 1) + skips) mod n
+
+So the normal producer has `D` seconds after the parent block to make its block. Every further full `D` that passes moves the turn on to the next producer in the list. `D = 0` (the default) is exactly the round robin of v9.
+
+**The "N blocks" you asked for:** `D = N × block interval`. With `--produce-every 10` and N = 4, use `D = 40`. **My choice for N is 4** (inside your 3..5): one late block is not a failure, but a producer that is missing for four block times loses its turn. `D` is a genesis parameter, so each chain picks its own; allowed range 4..86400 s.
+
+**No new block field.** The timestamp is already in the block hash that the producer signs, so the schedule can be recomputed by every node from data already committed.
+
+## Does this change the protocol? Yes, for chains that use it.
+
+- **Consensus rule change:** which producer may sign a block now depends on the timestamp. A node that does not know this rule cannot validate such a chain.
+- **It fails closed, not silently.** `D` is committed in the genesis (new domain `TAZVERA-GENESIS-V4`; the commitment of a chain without slots is byte for byte the old one - a known-answer test with the bytes written out by hand checks that). An old node computes another commitment, so it refuses the chain at the genesis pin / file check instead of misreading blocks.
+- **Existing chains (devnets) are not affected** and keep their hashes. A slot chain is a **new genesis**: there is no "activation height" and no migration of a running chain. All nodes of a slot chain run the new software from block 0.
+- `PROTOCOL_VERSION` stays 3 (devnet). As in the earlier sections: the **protocol 4** decision must still be made before the chain is public; F7 should be inside it.
+- The chain file gets an optional key `genesis_slot_seconds` (a decimal string, like every number in the file), allowed only together with `genesis_producers`. This touched `export.cpp` and `persist.cpp` (needed: without it a slot chain could not be saved and loaded).
+
+## Tie-break: two producers at the same height
+
+A normal producer who is slow and the next producer (whose slot opened) can both make a block for the same parent: the first at `T-P = D-1`, the second at `T-P = D`. Each block is valid; **no chain can hold both** (the second has the wrong height for the first's tip). So this is a fork, resolved by the **existing rule of `choose_chain`: the lower tip hash wins** (tested both ways round: both nodes pick the same one, and the loser can truncate and take the winner). No new rule. Consequences you should know:
+- The winner is random, not "the normal producer". That is the same as before slots: two blocks of equal height were always a coin toss by hash.
+- The producer who loses has made a block for nothing; its transactions (taznode has no mempool) are simply not in the chain.
+- This can happen only inside the one-second boundary of a slot, and only if the slow producer is very late, not absent.
+
+## Early skip and the clock (limits, please read)
+
+A producer could try to take the next slot early by **stamping its block later than the real time**. The chain cannot see real time. What stops this:
+- A **live** block (arriving from a peer or made locally) is accepted only if `T <= now + max_future_seconds`. With slots that allowance is `min(120, D/4)` (10 s for `D = 40`); without slots it stays 120. taznode now passes this value everywhere it used to pass `now + 120`.
+- **Replay** (loading a file, syncing old blocks) uses no clock; the rule there is only the arithmetic above, which is the same on every node.
+- So a producer whose clock (or whose lie) is up to `D/4` ahead can take over up to `D/4` early. Nothing prevents a producer from lying by that much; the damage is a fork at the slot edge, resolved as above. It cannot lie more than `D/4` on a live node.
+- **Backdating** is useless: `T` must be greater than `P`, and a smaller `T - P` only gives the normal producer's slot.
+
+## Other decisions taken without being asked
+
+1. **The first block is exempt.** Genesis is stamped 0, so there is no real parent time; `skips = 0` at height 1. **Consequence: if producer 0 never starts, the chain never starts** (no one else can make block 1). The remedy is a new genesis with another order. Giving the genesis a real time would fix it, but would change the genesis block for slot chains; I did not do that without asking.
+2. **After a skip, the turn follows the height again.** If B fills A's turn at height h, B's own turn at h+1 is B again (B makes two blocks in a row), and C follows at h+2. A "continue from where the skip happened" rotation was the alternative; the height-based one keeps `D = 0` and slot chains on the same mapping and needs no state.
+3. **If every producer is silent the chain stops** (after `n × D` the turn is back at the first one, who may still be silent). Nothing in a protocol can fix that.
+4. **A chain with one producer** works (index is always 0); slots do nothing for it.
+5. **No command-line way to create a slot chain yet.** `taznode --init-genesis` makes chains without producers; producer chains are made through the library (as the existing producer tests do). A flag for producers and `D` is the natural next step; not asked.
+6. **`adopt_producer_set` is unchanged** (it is for chains without slots; a slot chain always declares its producers in the genesis).
+7. **The 100% time-based rule can be gamed only within `D/4`** (see above); a version with an absolute slot clock (`genesis_time + k·D`, as in the design document) would not drift after long stalls but needs a genesis time. Deliberately not done here: the relative rule needs no new genesis field beyond `D`.
