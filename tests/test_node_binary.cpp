@@ -234,6 +234,29 @@ int main() {
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --peer abc") == 2);
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --peer 0") == 2);
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --peer 1") == 3);   // nothing listening
+    // TLS CLI validation: partial, duplicate and conflicting trust settings fail before networking.
+    const std::string missing_tls_cert = tmpdir() + "/missing-tls.crt";
+    const std::string missing_tls_key = tmpdir() + "/missing-tls.key";
+    const std::string tls_log = tmpdir() + "/tls-preflight.log";
+    const std::string tls_peer_args = " --peer 1 --tls-cert " + q(missing_tls_cert) +
+        " --tls-key " + q(missing_tls_key) + " --tls-fingerprint " + std::string(64, '0');
+    CHECK(run(exe + base_args + " --peer 1 --tls-cert " + q(missing_tls_cert)) == 2);
+    CHECK(run(exe + base_args + " --peer 1 --tls-cert " + q(missing_tls_cert) +
+              " --tls-key " + q(missing_tls_key)) == 2); // exactly one trust mode is required
+    CHECK(run(exe + base_args + " --peer 1 --tls-cert " + q(missing_tls_cert) +
+              " --tls-key " + q(missing_tls_key) + " --tls-ca " + q(missing_tls_cert) +
+              " --tls-fingerprint " + std::string(64, '0')) == 2); // trust modes are exclusive
+    CHECK(run(exe + base_args + tls_peer_args + " --tls-cert " + q(missing_tls_cert)) == 2);
+    CHECK(run(exe + base_args + " --tls-cert " + q(missing_tls_cert) +
+              " --tls-key " + q(missing_tls_key) + " --tls-fingerprint " + std::string(64, '0')) == 2);
+    // A complete but unreadable TLS identity must fail before opening a server socket, never downgrade.
+    const int tls_server_rc = run(exe + base_args + " --serve 1 --max-peers 1" +
+        " --tls-cert " + q(missing_tls_cert) + " --tls-key " + q(missing_tls_key) +
+        " --tls-fingerprint " + std::string(64, '0') + " > " + q(tls_log) + " 2>&1");
+    CHECK(tls_server_rc == 3);
+    CHECK(slurp(tls_log).find("TLS configuration failed: cannot load TLS certificate file") != std::string::npos);
+    fs::remove(tls_log, ec);
+
     // strict peer authentication must not start unless this node also has an identity key
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin +
               " --require-identity --peer 1") == 2);
