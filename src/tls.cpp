@@ -315,7 +315,7 @@ std::unique_ptr<TlsContext> TlsContext::make_server(const TlsConfig& config, std
         !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
                                      self->impl_->pin_mode, error)) return nullptr;
     SSL_CTX_set_verify(self->impl_->ctx.get(), SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT,
-                       self->impl_->pin_mode ? allow_pinned_self_signed_leaf : nullptr);
+                       self->impl_->pin_mode ? defer_untrusted_chain_to_pin : nullptr);
     self->fingerprint_ = fingerprint_of(self->impl_->cert.get());
     return self;
 }
