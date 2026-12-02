@@ -44,6 +44,16 @@ int main() {
         CHECK(clk::now() - t0 < std::chrono::seconds(6));
         CHECK(err.find("203.0.113.77:9") != std::string::npos);
     }
+    // 4b. the address really is the one asked for: a listener on 127.0.0.2 is reached at 127.0.0.2 and NOT at 127.0.0.1
+    {
+        Listener l; std::string err;
+        if (listen_on("127.0.0.2", 0, l, &err)) {   // the whole of 127/8 is loopback on Linux and Windows; elsewhere, skip
+            Socket c;
+            CHECK(connect_to("127.0.0.2", l.port, c, &err, std::chrono::milliseconds(3000)) && c.valid());
+            Socket d;
+            CHECK(!connect_to("127.0.0.1", l.port, d, &err, std::chrono::milliseconds(3000)) && !d.valid());
+        }
+    }
     // 5. the old function is unchanged
     {
         Listener l; CHECK(listen_loopback(0, l, &e)); const std::uint16_t port = l.port; l.socket.close();

@@ -96,6 +96,20 @@ int main() {
         CHECK(rc == 0 && server_rc == 0);
         Chain c; std::string e2; CHECK(load_chain_json(copy, c, &e2) && c.height() == 1);
     }
+    // 2b. the address is the one named: a node waiting on 127.0.0.2 is reached at 127.0.0.2 (skipped where that address cannot be bound)
+    {
+        const std::uint16_t port = free_port(); const std::string log = dir + "/serve2.log";
+        const std::string copy = client_chain("client2.json");
+        int server_rc = -1;
+        std::thread server([&] { server_rc = run(base + " --listen " + std::to_string(port) + " --listen-on 127.0.0.2 --serve-timeout 15 > " + q(log) + " 2>&1"); });
+        const bool ready = wait_for(log, "listening on 127.0.0.2:" + std::to_string(port));
+        if (ready) {
+            CHECK(run(exe + " --chain " + q(copy) + " --expect-genesis " + pin + " --peer 127.0.0.2:" + std::to_string(port)) == 0);
+            Chain c; std::string e2; CHECK(load_chain_json(copy, c, &e2) && c.height() == 1);
+        }
+        server.join();
+        if (ready) CHECK(server_rc == 0);
+    }
     // 3. nobody there: a clear message with address and port, exit 3, and no waiting around
     {
         const std::uint16_t port = free_port(); const std::string log = dir + "/refused.log";
