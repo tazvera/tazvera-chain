@@ -145,10 +145,21 @@ bool parse_fingerprint(std::string_view text, Hash32& out) {
     return true;
 }
 
-int allow_pinned_self_signed_leaf(int preverify_ok, X509_STORE_CTX* store) {
+int defer_untrusted_chain_to_pin(int preverify_ok, X509_STORE_CTX* store) {
     if (preverify_ok == 1) return 1;
-    return store != nullptr && X509_STORE_CTX_get_error_depth(store) == 0 &&
-           X509_STORE_CTX_get_error(store) == X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT;
+    if (store == nullptr) return 0;
+    // Pin mode deliberately trusts the exact leaf hash after the handshake. Only issuer-chain errors
+    // are deferred; validity dates, malformed certificates, revocation and other verification errors fail.
+    switch (X509_STORE_CTX_get_error(store)) {
+        case X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT:
+        case X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN:
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT:
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY:
+        case X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE:
+            return 1;
+        default:
+            return 0;
+    }
 }
 
 bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, std::string* error) {
@@ -203,7 +214,7 @@ bool configure_peer_verification(SSL_CTX* ctx, const TlsConfig& config, Hash32& 
         if (error) *error = "--tls-fingerprint must be exactly 64 hexadecimal SHA-256 characters";
         return false;
     }
-    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, allow_pinned_self_signed_leaf);
+    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, defer_untrusted_chain_to_pin);
     return true;
 }
 
