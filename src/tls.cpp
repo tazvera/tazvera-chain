@@ -218,15 +218,18 @@ bool configure_peer_verification(SSL_CTX* ctx, const TlsConfig& config, Hash32& 
     return true;
 }
 
-Hash32 fingerprint_of(X509* cert) {
-    Hash32 out{};
-    if (!cert) return out;
+bool fingerprint_of(X509* cert, Hash32& out) {
+    out.fill(0);
+    if (!cert) return false;
     unsigned char* der = nullptr;
     const int len = i2d_X509(cert, &der);
-    if (len <= 0 || der == nullptr) return out;
-    const Hash32 digest = sha256(std::span<const std::uint8_t>(der, static_cast<std::size_t>(len)));
+    if (len <= 0 || der == nullptr) {
+        OPENSSL_free(der);
+        return false;
+    }
+    out = sha256(std::span<const std::uint8_t>(der, static_cast<std::size_t>(len)));
     OPENSSL_free(der);
-    return digest;
+    return true;
 }
 
 // A stalled peer and a broken connection both surface as SSL_ERROR_SYSCALL. The errno is what tells them apart,
@@ -316,7 +319,10 @@ std::unique_ptr<TlsContext> TlsContext::make_server(const TlsConfig& config, std
                                      self->impl_->pin_mode, error)) return nullptr;
     SSL_CTX_set_verify(self->impl_->ctx.get(), SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT,
                        self->impl_->pin_mode ? defer_untrusted_chain_to_pin : nullptr);
-    self->fingerprint_ = fingerprint_of(self->impl_->cert.get());
+    if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
+        if (error) *error = "could not calculate local TLS certificate fingerprint";
+        return nullptr;
+    }
     return self;
 }
 
@@ -333,7 +339,10 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
     if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
         !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
                                      self->impl_->pin_mode, error)) return nullptr;
-    self->fingerprint_ = fingerprint_of(self->impl_->cert.get());
+    if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
+        if (error) *error = "could not calculate local TLS certificate fingerprint";
+        return nullptr;
+    }
     return self;
 }
 
@@ -343,8 +352,13 @@ bool verify_peer_pin(SSL* ssl, const Hash32& expected, std::string* error) {
         if (error) *error = "TLS peer did not present a certificate";
         return false;
     }
-    const Hash32 actual = fingerprint_of(peer);
+    Hash32 actual{};
+    const bool fingerprint_ok = fingerprint_of(peer, actual);
     X509_free(peer);
+    if (!fingerprint_ok) {
+        if (error) *error = "could not calculate TLS peer certificate fingerprint";
+        return false;
+    }
     if (CRYPTO_memcmp(actual.data(), expected.data(), expected.size()) != 0) {
         if (error) *error = "TLS peer certificate fingerprint mismatch";
         return false;
@@ -387,7 +401,8 @@ Hash32 TlsContext::Conn::peer_certificate_fingerprint() const {
     if (!impl_->ssl) return Hash32{};
     X509* peer = SSL_get_peer_certificate(impl_->ssl.get());
     if (!peer) return Hash32{};
-    const Hash32 out = fingerprint_of(peer);
+    Hash32 out{};
+    (void)fingerprint_of(peer, out);
     X509_free(peer);
     return out;
 }
