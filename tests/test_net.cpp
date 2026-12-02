@@ -499,7 +499,7 @@ static void n30_stream_over_32_mib_is_rejected_at_growth_boundary() {
     const bool received=recv_message(server_t,type,payload,&err);
     sender.join();
     CHECK(!received);
-    CHECK(err.find("stream too large")!=std::string::npos);
+    CHECK(err.find("payload too large")!=std::string::npos);
     CHECK(!sender_ok || sender_err.empty());
 }
 
@@ -540,6 +540,44 @@ static void n31_sender_wire_frames_do_not_exceed_64_kib() {
     sender.join(); CHECK(sent);
 }
 
+static void n32_payload_limit_is_enforced() {
+    Listener l; Socket server, client; std::string err;
+    PlainTransport server_t(server);
+    CHECK(connected_pair(l,server,client,err)); if(!server.valid()||!client.valid()) return;
+
+    constexpr std::size_t chunk_bytes=65518;
+    std::string sender_err;
+    const auto send_stream=[&](std::uint32_t stream_id, std::size_t total_bytes, std::string& send_error) {
+        const std::uint32_t chunks=static_cast<std::uint32_t>((total_bytes+chunk_bytes-1)/chunk_bytes);
+        std::string frames;
+        frames.reserve(total_bytes+chunks*18);
+        for(std::uint32_t i=0;i<chunks;++i) {
+            const std::size_t offset=static_cast<std::size_t>(i)*chunk_bytes;
+            const std::size_t remaining=total_bytes-offset;
+            const std::size_t count=remaining<chunk_bytes?remaining:chunk_bytes;
+            frames+=raw_chunk(kMsgBlocks,stream_id,i,chunks,std::string(count,'p'));
+        }
+        return send_all(client,frames,&send_error);
+    };
+
+    bool sent=false;
+    std::thread sender([&] { sent=send_stream(32,kMaxPayloadBytes,sender_err); });
+    std::uint8_t type=0; std::string payload;
+    const bool received=recv_message(server_t,type,payload,&err);
+    sender.join();
+    CHECK(sent); CHECK(sender_err.empty()); CHECK(received); CHECK(type==kMsgBlocks);
+    CHECK(payload.size()==kMaxPayloadBytes);
+
+    err.clear(); payload.clear(); type=0; sent=false;
+    std::string oversize_sender_err;
+    std::thread oversize_sender([&] { sent=send_stream(33,static_cast<std::size_t>(kMaxPayloadBytes)+1,oversize_sender_err); });
+    const bool oversize_received=recv_message(server_t,type,payload,&err);
+    oversize_sender.join();
+    CHECK(!oversize_received);
+    CHECK(err.find("payload too large")!=std::string::npos);
+    CHECK(!sent || oversize_sender_err.empty());
+}
+
 int main() {
     std::string err;
     if (!net_startup(&err)) { std::cerr << "net_startup failed: " << err << "\n"; return 1; }
@@ -568,6 +606,7 @@ int main() {
     n28_reassembled_blocks_type_preserved();
     n29_impossible_oversize_stream_refused_before_growth();
     n30_stream_over_32_mib_is_rejected_at_growth_boundary();
+    n32_payload_limit_is_enforced();
     net_cleanup();
     if (failures == 0) { std::cout << "net tests: all passed\n"; return 0; }
     std::cerr << "net tests: " << failures << " failure(s)\n";

@@ -26,12 +26,9 @@ using socket_t = int;
 inline constexpr socket_t kInvalidSocket = -1;
 #endif
 
-// v9.1: 32 MiB (was 64 KiB). Consensus allows MAX_BLOCK_TXS (10000) transactions in a block, and a block of ~150
-// ordinary transfers is already ~128 KB of JSON: with a 64 KiB limit a perfectly valid block, made by anyone
-// (or by a producer), could never be synced to any other node. test_hardening91 measures the worst-case block and
-// requires it to fit. The bound is still checked BEFORE anything is allocated, and recv_exact no longer reserves
-// what the peer announced, so a four-byte header cannot buy a 32 MiB allocation.
-inline constexpr std::uint32_t kMaxPayloadBytes = 32u * 1024u * 1024u;   // maximum reassembled logical payload
+// v9.4: 8 MiB payload cap. test_hardening91's 5,300-transfer sync case measures a block larger than
+// 4 MiB; 8 MiB gives roughly 2x headroom over that observed block size while keeping a firm allocation bound.
+inline constexpr std::uint32_t kMaxPayloadBytes = 8u * 1024u * 1024u;   // maximum reassembled logical payload
 inline constexpr std::uint32_t kMaxWireMessageBytes = 64u * 1024u;       // complete frame, including 4-byte length
 inline constexpr std::uint32_t kMaxStreamBytes = 32u * 1024u * 1024u;   // maximum reassembled stream
 inline constexpr std::uint8_t kMsgHello = 1;
