@@ -419,7 +419,7 @@ static void t09_versions() {
     // a plain file cannot smuggle a veto field
     { std::string t = rstr(tp6, "\"new_owner\": ", "\"veto\": \"" + std::string(40, '0') + "\", \"new_owner\": "); CHECK(refuses(t, &why)); }
     // changed parameters and versions
-    for (const char* p : {"\"fee_transfer_v1\": \"1000\"", "\"max_block_txs\": \"10000\"", "\"limit_window_blocks\": \"1000\"", "\"max_hold_blocks\": \"100000\"", "\"safety_delay_blocks\": \"500\"", "\"max_guardians\": \"5\"", "\"recovery_delay_blocks\": \"300\""}) {
+    for (const std::string& p : {std::string("\"fee_transfer_v1\": \"1000\""), "\"max_block_txs\": \"" + std::to_string(MAX_BLOCK_TXS) + "\"", "\"limit_window_blocks\": \"1000\"", "\"max_hold_blocks\": \"100000\"", "\"safety_delay_blocks\": \"500\"", "\"max_guardians\": \"5\"", "\"recovery_delay_blocks\": \"300\""}) {
         std::string repl = p; repl.insert(repl.size() - 2, "1");
         CHECK(refuses(rstr(tg, p, repl), &why) && why.find("differs") != std::string::npos);
     }
