@@ -546,7 +546,8 @@ static void n32_payload_limit_is_enforced() {
     CHECK(connected_pair(l,server,client,err)); if(!server.valid()||!client.valid()) return;
 
     constexpr std::size_t chunk_bytes=65518;
-    const auto send_stream=[&](std::uint32_t stream_id, std::size_t total_bytes) {
+    std::string sender_err;
+    const auto send_stream=[&](std::uint32_t stream_id, std::size_t total_bytes, std::string& send_error) {
         const std::uint32_t chunks=static_cast<std::uint32_t>((total_bytes+chunk_bytes-1)/chunk_bytes);
         std::string frames;
         frames.reserve(total_bytes+chunks*18);
@@ -556,24 +557,25 @@ static void n32_payload_limit_is_enforced() {
             const std::size_t count=remaining<chunk_bytes?remaining:chunk_bytes;
             frames+=raw_chunk(kMsgBlocks,stream_id,i,chunks,std::string(count,'p'));
         }
-        return send_all(client,frames,&err);
+        return send_all(client,frames,&send_error);
     };
 
-    bool sent=false; std::string sender_err;
-    std::thread sender([&] { sent=send_stream(32,kMaxPayloadBytes); });
+    bool sent=false;
+    std::thread sender([&] { sent=send_stream(32,kMaxPayloadBytes,sender_err); });
     std::uint8_t type=0; std::string payload;
     const bool received=recv_message(server_t,type,payload,&err);
     sender.join();
-    CHECK(sent); CHECK(received); CHECK(type==kMsgBlocks);
+    CHECK(sent); CHECK(sender_err.empty()); CHECK(received); CHECK(type==kMsgBlocks);
     CHECK(payload.size()==kMaxPayloadBytes);
 
-    err.clear(); payload.clear(); type=0; sent=false; sender_err.clear();
-    std::thread oversize_sender([&] { sent=send_stream(33,static_cast<std::size_t>(kMaxPayloadBytes)+1); });
+    err.clear(); payload.clear(); type=0; sent=false;
+    std::string oversize_sender_err;
+    std::thread oversize_sender([&] { sent=send_stream(33,static_cast<std::size_t>(kMaxPayloadBytes)+1,oversize_sender_err); });
     const bool oversize_received=recv_message(server_t,type,payload,&err);
     oversize_sender.join();
     CHECK(!oversize_received);
-    CHECK(err.find("stream too large")!=std::string::npos);
-    CHECK(!sent || sender_err.empty());
+    CHECK(err.find("payload too large")!=std::string::npos);
+    CHECK(!sent || oversize_sender_err.empty());
 }
 
 int main() {
