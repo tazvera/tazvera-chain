@@ -37,13 +37,13 @@ bool PeerRateLimiter::allow(std::string_view source, TimePoint now) {
     }
 
     Entry& entry = it->second;
-    entry.last_seen = now;
     if (entry.blocked_until != TimePoint{} && now < entry.blocked_until) return false;
     if (now - entry.window_started >= config_.window) {
         entry.window_started = now;
         entry.attempts = 0;
     }
     if (entry.attempts >= config_.max_attempts_per_window) return false;
+    entry.last_seen = now;
     ++entry.attempts;
     return true;
 }
