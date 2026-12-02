@@ -141,7 +141,7 @@ static void wrong_ca_rejected(Fixture& f) {
 }
 static void wrong_fingerprint_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,std::string(64,'0')),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -151,8 +151,8 @@ static void wrong_fingerprint_rejected(Fixture& f) {
 }
 static void wrong_peer_certificate_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_rejected=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&server_err,d))return;
