@@ -121,7 +121,7 @@ private:
 
 // With a deadline, accept_one() waits only until then and reports a timeout instead of blocking for ever.
 bool accept_one(const Socket& listener, Socket& out, std::string* error = nullptr,
-                Deadline deadline = no_deadline());
+                Deadline deadline = no_deadline(), std::string* peer_ipv4 = nullptr);
 bool recv_exact(const Socket& socket, std::size_t count, std::string& out, std::string* error = nullptr,
                 Deadline deadline = no_deadline());
 
