@@ -448,6 +448,13 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         send_response(socket, error_response(400, "Bad Request", "request headers are malformed, incomplete or exceed 8 KiB"));
         return;
     }
+    // From here on every answer, whatever it is, is followed by taking what the client is still sending when the
+    // request announced a body that this code did not read (see drain_quiet). POST /tx disarms it once it has read the body.
+    struct DrainGuard {
+        const Socket& socket;
+        bool armed;
+        ~DrainGuard() { if (armed) drain_quiet(socket); }
+    } guard{socket, headers.content_length_seen || headers.transfer_encoding_seen};
     if (headers.host_duplicate || (headers.host_seen && !valid_loopback_host(headers.host, port))) {
         send_response(socket, error_response(400, "Bad Request", "Host must be 127.0.0.1 or localhost with this API port"));
         return;
@@ -487,13 +494,12 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         // A page from another origin must not be able to push transactions through the user's browser.
         if (headers.origin_seen && cors_origin.empty()) {
             send_response(socket, error_response(403, "Forbidden", "this Origin is not allowed to submit transactions"));
-            drain_quiet(socket);
             return;
         }
         bool body_read = false;
         const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline, body_read);
         if (r.status != 0) send_response(socket, r, cors_origin);
-        if (!body_read) drain_quiet(socket);
+        if (body_read) guard.armed = false;
         return;
     }
     if (pool != nullptr && path == "/tx") {
@@ -504,7 +510,6 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         send_response(socket, error_response(405, "Method Not Allowed", pool != nullptr
             ? "Only GET is allowed here; the one write is POST /tx"
             : "Only GET is allowed; this API is read-only"), cors_origin);
-        if (pool != nullptr) drain_quiet(socket);   // a POST to the wrong path may carry a body
         return;
     }
     send_response(socket, route_get(chain, path, query), cors_origin);
