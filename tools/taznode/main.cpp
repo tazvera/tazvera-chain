@@ -177,6 +177,7 @@ int main(int argc, char** argv) {
     std::string identity_file;
     std::vector<std::string> allow_peer_texts;
     std::vector<std::string> allow_peer_files;
+    std::string tls_cert_path;
     std::set<std::string> allowed_peers;
     bool allowlist_enabled = false;
     bool require_identity = false;
@@ -236,6 +237,7 @@ int main(int argc, char** argv) {
         if (a == "--identity" && i + 1 < argc) { identity_file = argv[++i]; continue; }
         if (a == "--allow-peer" && i + 1 < argc) { allowlist_enabled = true; allow_peer_texts.emplace_back(argv[++i]); continue; }
         if (a == "--allow-peer-file" && i + 1 < argc) { allowlist_enabled = true; allow_peer_files.emplace_back(argv[++i]); continue; }
+        if (a == "--tls-cert" && i + 1 < argc) { tls_cert_path = argv[++i]; continue; }
         if (a == "--require-identity") { require_identity = true; continue; }
         if (a == "--peer" && i + 1 < argc) {
             if (seen_peer) return usage_error("--peer was given twice");
