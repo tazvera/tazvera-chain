@@ -11,6 +11,7 @@
 #include "taz/fork.hpp"
 #include "taz/auth.hpp"
 #include "taz/api.hpp"
+#include "taz/peer_limits.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -976,6 +977,9 @@ int main(int argc, char** argv) {
             // A refused or timed-out connection is not a served peer: otherwise a handful of anonymous connections
             // would use up the quota and stop the node.
             std::uint64_t served = 0;
+            // Hard limits apply before the peer protocol can parse or validate attacker-controlled data.
+            // The server is single-threaded, so at most one handshake/sync can consume work at a time.
+            taz::PeerRateLimiter peer_limits;
             // A node that can only be stopped by killing it leaks a process in CI and hides a hang as a timeout.
             const taz::Deadline serve_deadline =
                 serve_timeout == 0 ? taz::no_deadline()
@@ -1033,10 +1037,18 @@ int main(int argc, char** argv) {
                               << quota() << " peer(s) served" << std::endl;
                     break;
                 }
+                if (!peer_limits.allow(peer_ipv4)) {
+                    std::cerr << "taznode: rate-limited inbound connection from " << peer_ipv4
+                              << " (attempt budget or failure cooldown)\n";
+                    peer.close();
+                    continue;
+                }
                 // The ten seconds start when the connection is accepted, not at each read.
                 const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
                 taz::PlainTransport transport(peer);   // the bytes of this connection go straight onto the socket
-                if (handle_peer(transport, false, auth_deadline)) {
+                const bool peer_ok = handle_peer(transport, false, auth_deadline);
+                peer_limits.record_result(peer_ipv4, peer_ok);
+                if (peer_ok) {
                     ++served;
                     std::cout << "taznode: served " << served << quota()
                               << ", our height is now " << chain.height() << std::endl;
