@@ -72,6 +72,30 @@ static std::size_t model_index(std::uint64_t next_height, std::int64_t parent_ts
     return static_cast<std::size_t>(((next_height - 1) % n + skips % n) % n);
 }
 
+// Known answers: the commitment bytes written out here by hand, independently of the implementation. Without slots the
+// value is the v9 one (V2 / V3 domains, no slot bytes) - this is the "a chain written before F7 keeps its hash" test.
+static Hash32 by_hand(const char* domain, const Address& a0, Amount b0, const Address& a1, Amount b1, const std::vector<Address>& prod, std::int64_t slot) {
+    std::vector<std::uint8_t> bytes;
+    const std::string d = domain; bytes.insert(bytes.end(), d.begin(), d.end());
+    const std::string cid{CHAIN_ID}; bytes.insert(bytes.end(), cid.begin(), cid.end()); bytes.push_back(0);
+    auto u32 = [&](std::uint32_t v) { for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xff)); };
+    auto u64 = [&](std::uint64_t v) { for (int i = 7; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((v >> (8 * i)) & 0xff)); };
+    u32(PROTOCOL_VERSION);
+    std::pair<Address, Amount> e[2] = {{a0, b0}, {a1, b1}};
+    if (e[1].first < e[0].first) std::swap(e[0], e[1]);
+    for (const auto& [addr, bal] : e) { bytes.insert(bytes.end(), addr.begin(), addr.end()); u64(bal); }
+    if (!prod.empty()) { u32(static_cast<std::uint32_t>(prod.size())); for (const Address& p : prod) bytes.insert(bytes.end(), p.begin(), p.end()); }
+    if (slot > 0) u32(static_cast<std::uint32_t>(slot));
+    return sha256(bytes);
+}
+static void t00_known_answers() {
+    const auto p = addrs(3);
+    CHECK(genesis_commitment_of(keys[10].addr, 1000, keys[11].addr, 0, {}, 0) == by_hand("TAZVERA-GENESIS-V2", keys[10].addr, 1000, keys[11].addr, 0, {}, 0));
+    CHECK(genesis_commitment_of(keys[10].addr, 1000, keys[11].addr, 0, p, 0) == by_hand("TAZVERA-GENESIS-V3", keys[10].addr, 1000, keys[11].addr, 0, p, 0));
+    CHECK(genesis_commitment_of(keys[10].addr, 1000, keys[11].addr, 0, p, 40) == by_hand("TAZVERA-GENESIS-V4", keys[10].addr, 1000, keys[11].addr, 0, p, 40));
+    CHECK(genesis_commitment_of(keys[11].addr, 0, keys[10].addr, 1000, p, 40) == genesis_commitment_of(keys[10].addr, 1000, keys[11].addr, 0, p, 40));   // order of the two accounts is irrelevant
+}
+
 // slot_seconds == 0 is the chain of v9: the same commitment, the same round robin, whatever the timestamps
 static void t01_legacy_unchanged() {
     const auto p = addrs(3);
@@ -106,6 +130,8 @@ static void t02_commitment_and_range() {
 // the schedule, with wrap-around (3 producers, 40 s slots, block 1 at T0 by p0)
 static void t03_schedule() {
     const Chain c = make_chain(3, 40);
+    CHECK(c.expected_producer(T0)      == keys[1].addr);   // a time that is not after the parent skips nothing (the block would be refused anyway)
+    CHECK(c.expected_producer(T0 - 500) == keys[1].addr);
     CHECK(c.expected_producer(T0 + 1)  == keys[1].addr);
     CHECK(c.expected_producer(T0 + 39) == keys[1].addr);
     CHECK(c.expected_producer(T0 + 40) == keys[2].addr);    // one full slot passed: p1 lost its turn
@@ -241,6 +267,7 @@ static void t10_persist() {
     std::string nt = to_json(none);
     nt.replace(nt.find("  \"blocks\":"), 0, "  \"genesis_slot_seconds\": \"40\",\n");
     Chain z; CHECK(!load_chain_json_text(nt, z, &err));
+    CHECK(err.find("needs genesis_producers") != std::string::npos);
 }
 // a rebuild from genesis (this is what a fork switch does) keeps the slot rule
 static void t11_truncate_keeps_slots() {
@@ -274,7 +301,7 @@ static void t12_property() {
 
 int main() {
     for (int i = 0; i < 12; ++i) keys.push_back(new_key());
-    t01_legacy_unchanged(); t02_commitment_and_range(); t03_schedule(); t04_accept_and_refuse(); t05_boundary();
+    t00_known_answers(); t01_legacy_unchanged(); t02_commitment_and_range(); t03_schedule(); t04_accept_and_refuse(); t05_boundary();
     t06_after_a_skip(); t07_extremes(); t08_future_drift(); t09_competing_tips(); t10_persist();
     t11_truncate_keeps_slots(); t12_property();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }

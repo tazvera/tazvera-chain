@@ -604,7 +604,7 @@ int main(int argc, char** argv) {
                 // A block with timestamp INT64_MAX is valid on its own and freezes the chain forever, because
                 // every honest block after it must be "strictly greater". A peer's block is therefore only
                 // accepted within the same clock slack this node allows itself when producing.
-                const taz::ChainResult result = chain.accept_block(block, now_seconds() + 120);
+                const taz::ChainResult result = chain.accept_block(block, now_seconds() + chain.max_future_seconds());
                 if (!result.ok) {
                     std::cerr << "taznode: the peer sent a block we cannot accept: " << result.error << "\n";
                     ok = false;
@@ -870,7 +870,7 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: cannot step back to compare chains: " << cut.error << "\n";
                     return false;
                 }
-                const taz::ChainResult took = candidate.accept_block(theirs_tip, now_seconds() + 120);
+                const taz::ChainResult took = candidate.accept_block(theirs_tip, now_seconds() + candidate.max_future_seconds());
                 if (!took.ok) {
                     // This peer's tip does not attach to our local history. A deeper fork needs a
                     // common-ancestor reorganization, which this node does not implement yet. Refuse
@@ -1000,15 +1000,15 @@ int main(int argc, char** argv) {
                         // chain demands a timestamp strictly greater than the tip's.
                         const std::int64_t now = now_seconds();
                         const std::int64_t tip_time = chain.blocks().back().timestamp;
-                        if (tip_time >= now + 120) {
+                        if (tip_time >= now + chain.max_future_seconds()) {
                             std::cerr << "taznode: not making a block: the chain's tip timestamp (" << tip_time
                                       << ") is beyond this clock; waiting\n";
                         } else {
                             const std::int64_t stamp = now > tip_time ? now : tip_time + 1;
                             const std::vector<taz::Transaction> none;
                             const taz::ChainResult made = chain.producers().empty()
-                                ? chain.append_block(none, stamp, now + 120)
-                                : chain.append_block_signed(none, stamp, produce_sk, produce_pk, now + 120);
+                                ? chain.append_block(none, stamp, now + chain.max_future_seconds())
+                                : chain.append_block_signed(none, stamp, produce_sk, produce_pk, now + chain.max_future_seconds());
                             if (!made.ok) {
                                 // With several producers it is not always our turn; that is a skipped tick, not a crash.
                                 std::cerr << "taznode: no block this time: " << made.error << "\n";
@@ -1125,13 +1125,13 @@ int main(int argc, char** argv) {
         // same second would otherwise be refused, which looks like a chain bug and is only a clock resolution
         // problem, so step past the tip when needed.
         const std::int64_t tip_time = chain.blocks().back().timestamp;
-        if (tip_time >= now + 120) {
+        if (tip_time >= now + chain.max_future_seconds()) {
             std::cerr << "taznode: the chain's tip timestamp (" << tip_time
                       << ") is beyond this clock; refusing to extend a chain that cannot be extended\n";
             return 5;
         }
         const std::int64_t stamp = now > tip_time ? now : tip_time + 1;
-        const std::int64_t max_timestamp = now + 120;      // a little clock slack, no more
+        const std::int64_t max_timestamp = now + chain.max_future_seconds();      // a little clock slack, no more
         const std::vector<taz::Transaction> txs{tx};
 
         taz::ChainResult produced = chain.producers().empty()
