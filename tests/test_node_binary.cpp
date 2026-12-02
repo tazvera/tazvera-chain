@@ -189,6 +189,7 @@ int main() {
     taz::Chain fresh; std::string ferr;
     CHECK(taz::load_chain_json(prod_chain, fresh, &ferr));
     const std::string prod_pin = taz::to_hex(fresh.genesis_commitment());
+    const std::string base_args = " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin;
 
     // a transfer needs a key; without one it is a usage error, not a silent no-op
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --transfer " + to_hex_addr + ":10") == 2);
@@ -305,7 +306,6 @@ int main() {
     write_text(allow_file, taz::to_hex(taz::address_from_pubkey(pk2)) + "\n");
     write_text(empty_allow_file, "");
     write_text(bad_allow_file, std::string(39, 'a') + "\n");
-    const std::string base_args = " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin;
     CHECK(run(exe + base_args + " --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk2)) + " --peer 1") == 2);
     CHECK(run(exe + base_args + " --allow-peer " + std::string(40, 'z') +
               " --identity " + q(key_file) + " --require-identity --peer 1") == 2);
