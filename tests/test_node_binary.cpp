@@ -272,10 +272,10 @@ E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
     CHECK(run(exe + base_args + " --tls-cert " + q(missing_tls_cert) +
               " --tls-key " + q(missing_tls_key) + " --tls-fingerprint " + std::string(64, '0')) == 2);
     // A complete but unreadable TLS identity must fail before opening a server socket, never downgrade.
-    const int tls_server_rc = run(exe + base_args + " --serve 1 --max-peers 1" +
+    const int tls_preflight_rc = run(exe + base_args + " --serve 1 --max-peers 1" +
         " --tls-cert " + q(missing_tls_cert) + " --tls-key " + q(missing_tls_key) +
         " --tls-fingerprint " + std::string(64, '0') + " > " + q(tls_log) + " 2>&1");
-    CHECK(tls_server_rc == 3);
+    CHECK(tls_preflight_rc == 3);
     CHECK(slurp(tls_log).find("TLS configuration failed: cannot load TLS certificate file") != std::string::npos);
     fs::remove(tls_log, ec);
 
