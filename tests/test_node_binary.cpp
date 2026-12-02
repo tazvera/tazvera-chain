@@ -259,7 +259,7 @@ VmglPZhJRCM7YbVLtQMU+r/KBi6hRANCAATUTXVMfMJEWrmxZPbMlSwpjHuFIawl
 E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
 -----END PRIVATE KEY-----
 )PEM");
-    const std::string node_tls_pin = "0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31";
+    const std::string node_tls_pin = "597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317";
     const std::string tls_peer_args = " --peer 1 --tls-cert " + q(missing_tls_cert) +
         " --tls-key " + q(missing_tls_key) + " --tls-fingerprint " + std::string(64, '0');
     CHECK(run(exe + base_args + " --peer 1 --tls-cert " + q(missing_tls_cert)) == 2);
