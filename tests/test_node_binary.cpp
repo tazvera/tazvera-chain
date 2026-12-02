@@ -239,6 +239,27 @@ int main() {
     const std::string missing_tls_cert = tmpdir() + "/missing-tls.crt";
     const std::string missing_tls_key = tmpdir() + "/missing-tls.key";
     const std::string tls_log = tmpdir() + "/tls-preflight.log";
+    const std::string node_tls_cert = tmpdir() + "/node-tls.crt";
+    const std::string node_tls_key = tmpdir() + "/node-tls.key";
+    write_text(node_tls_cert, R"PEM(-----BEGIN CERTIFICATE-----
+MIIBhjCCAS2gAwIBAgIUCDr3bu1eCmVjJP0PDQfYB2WpKREwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWEwHhcNMjYxMjAyMTkwMjIwWhcNMzYx
+MTI5MTkwMjIwWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYTBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABNRNdUx8wkRaubFk9syVLCmMe4UhrCUTz/GW/vCBJb0q
+a6Ls1jnZueNVXwK7wPgg/m6vxDu5qJXL8F3372VbmfKjUzBRMB0GA1UdDgQWBBQT
+0cSgrBlQPgwAGdnGQX4bqeEJsDAfBgNVHSMEGDAWgBQT0cSgrBlQPgwAGdnGQX4b
+qeEJsDAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIAwQycDaM69W
+iX/beijLtitNT9KO9r4ZQtmQ5eGKxNFWAiAp2oMegMjoMyGZI+j25FtnZGa4Lwpw
+vns6pkeByrN0RQ==
+-----END CERTIFICATE-----
+)PEM");
+    write_text(node_tls_key, R"PEM(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgV4ztbHwMK/JRllOz
+VmglPZhJRCM7YbVLtQMU+r/KBi6hRANCAATUTXVMfMJEWrmxZPbMlSwpjHuFIawl
+E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
+-----END PRIVATE KEY-----
+)PEM");
+    const std::string node_tls_pin = "0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31";
     const std::string tls_peer_args = " --peer 1 --tls-cert " + q(missing_tls_cert) +
         " --tls-key " + q(missing_tls_key) + " --tls-fingerprint " + std::string(64, '0');
     CHECK(run(exe + base_args + " --peer 1 --tls-cert " + q(missing_tls_cert)) == 2);
@@ -257,6 +278,37 @@ int main() {
     CHECK(tls_server_rc == 3);
     CHECK(slurp(tls_log).find("TLS configuration failed: cannot load TLS certificate file") != std::string::npos);
     fs::remove(tls_log, ec);
+
+    // Exercise the real taznode TLS listener/client wiring with mutual certificate pinning.
+    CHECK(taz::net_startup(&net_error));
+    taz::Listener tls_reserved;
+    CHECK(taz::listen_loopback(0, tls_reserved, &net_error));
+    const std::uint16_t tls_port = tls_reserved.port;
+    tls_reserved.socket.close();
+    const std::string tls_server_log = tmpdir() + "/tls-server.log";
+    const std::string tls_server_cmd = exe + base_args + " --serve " + std::to_string(tls_port) +
+        " --max-peers 1 --serve-timeout 8 --tls-cert " + q(node_tls_cert) +
+        " --tls-key " + q(node_tls_key) + " --tls-fingerprint " + node_tls_pin +
+        " > " + q(tls_server_log) + " 2>&1";
+    int tls_server_rc = -1;
+    std::thread tls_server_thread([&] { tls_server_rc = run(tls_server_cmd); });
+    bool tls_server_ready = false;
+    for (int attempt = 0; attempt < 80 && !tls_server_ready; ++attempt) {
+        tls_server_ready = slurp(tls_server_log).find("listening on 127.0.0.1:") != std::string::npos;
+        if (!tls_server_ready) std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    CHECK(tls_server_ready);
+    const int tls_client_rc = tls_server_ready
+        ? run(exe + base_args + " --peer " + std::to_string(tls_port) +
+              " --tls-cert " + q(node_tls_cert) + " --tls-key " + q(node_tls_key) +
+              " --tls-fingerprint " + node_tls_pin)
+        : -1;
+    tls_server_thread.join();
+    CHECK(tls_client_rc == 0);
+    CHECK(tls_server_rc == 0);
+    CHECK(slurp(tls_server_log).find("served 1") != std::string::npos);
+    fs::remove(tls_server_log, ec);
+    taz::net_cleanup();
 
     // strict peer authentication must not start unless this node also has an identity key
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin +
