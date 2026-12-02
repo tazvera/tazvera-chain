@@ -134,6 +134,20 @@ int main() {
         CHECK(run(base + " --producers " + ok3 + " --slot-seconds 4") == 0); fs::remove(file, ec);
         CHECK(run(base + " --producers " + ok3 + " --slot-seconds 86400") == 0);
     }
+    // 4b. each refusal says what is wrong (so a stricter library check behind it cannot stand in for the tool's own)
+    {
+        const std::string file = dir + "/msg.json";
+        const std::string base = exe + " --chain " + q(file) + gen;
+        const std::string ok3 = prod(3);
+        auto says = [&](const std::string& tail, const std::string& words) { return cap(base + tail, dir + "/m.txt").find(words) != std::string::npos; };
+        CHECK(says(" --producers " + addr[0] + "," + addr[0], "listed twice"));
+        CHECK(says(" --producers " + std::string(40, '0'), "zero address"));
+        CHECK(says(" --producers " + addr[0] + ",," + addr[1], "40-hex addresses"));
+        CHECK(says(" --producers " + ok3 + " --slot-seconds 3", "between 4 and 86400"));
+        CHECK(says(" --producers " + ok3 + " --slot-seconds 86401", "between 4 and 86400"));
+        CHECK(says(" --slot-seconds 40", "needs --producers"));
+        CHECK(!fs::exists(file));
+    }
     // 5. end to end: the producer whose turn it is makes block 1 on a chain made this way (and a key that is not a producer is refused)
     {
         const std::string file = dir + "/live.json", log = dir + "/live.log";
