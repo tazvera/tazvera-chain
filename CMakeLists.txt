@@ -46,6 +46,7 @@ add_library(tazcore
     src/startup.cpp
     src/hello.cpp
     src/net.cpp
+    src/peer_limits.cpp
     src/api.cpp
     src/fork.cpp
     src/auth.cpp
@@ -115,6 +116,10 @@ add_test(NAME taz_fork_tests COMMAND taz_fork_tests)
 add_executable(taz_net_tests tests/test_net.cpp)
 target_link_libraries(taz_net_tests PRIVATE tazcore)
 add_test(NAME taz_net_tests COMMAND taz_net_tests)
+
+add_executable(taz_peer_limits_tests tests/test_peer_limits.cpp)
+target_link_libraries(taz_peer_limits_tests PRIVATE tazcore)
+add_test(NAME taz_peer_limits_tests COMMAND taz_peer_limits_tests)
 
 add_executable(taz_hello_tests tests/test_hello.cpp)
 target_link_libraries(taz_hello_tests PRIVATE tazcore)
