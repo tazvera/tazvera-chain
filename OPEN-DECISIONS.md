@@ -246,3 +246,33 @@ They are not part of F10; address them together with the planned RWA-era Explore
 - `TlsContext::Conn` exposes TLS read/write and peer-certificate fingerprint operations, but no TLS shutdown/close-notify operation.
 - `TlsTransport::shutdown()` currently shuts down the underlying socket and releases the TLS connection so the message layer can cut off a broken peer. This does not send a TLS `close_notify` alert.
 - Decision needed: should `TlsContext::Conn` expose a bounded, error-reporting TLS shutdown/close-notify operation, and should `TlsTransport::shutdown()` attempt it before shutting down the socket? Keep that behavior change in a separate change to the TLS foundation.
+
+---
+
+# `taznode --peer <address>:<port>` (connecting to another machine)
+
+This closes item 6 of the `--listen-on` section above ("`--peer` still connects to 127.0.0.1 only").
+
+## Chosen: option (a), one flag, two forms
+
+`--peer <address>:<port>` connects to that IPv4 address. The old form `--peer <port>` still works and means `127.0.0.1:<port>`.
+
+**Why not a separate `--connect-to` (option b):**
+- `--peer` is already one of the three modes (`--listen`, `--serve`, `--peer`) and already has `--every`, `--retries` and the rule "not with `--listen-on`". A second flag for the same mode would need its own conflict matrix with `--peer` (what if both are given?) and a second place for `--every`/`--retries` to attach to. One flag has none of that.
+- A port has no `:` in it, so the two forms cannot be confused; the old form needs no change in any script or test.
+- It is the same shape the node prints when it listens (`listening on <address>:<port>`), so an operator can copy one into the other.
+
+## Rules (all tested)
+
+1. The address is checked with the same strict `is_ipv4_address` as `--listen-on` (four decimal parts, 0..255, no leading zeros). No host names, no IPv6, no `127.1`. The split is at the **last** `:`, so `127.0.0.1:7001:1` and `[::1]:7001` are refused.
+2. A wrong address or port is a **usage error (exit 2)** and nothing is written. `--peer` with an empty value, or given twice, is also exit 2 (before, the last one silently won).
+3. **A connection that is not made is a clear error, never a hang.** `connect_to` connects without blocking and waits with `select()` for at most **10 seconds**; a peer that refuses fails at once, one that does not answer fails at 10 s with "could not connect to <address>:<port>: no answer within 10s". Before, a `connect()` to a silent machine would wait for the operating system's own limit (minutes on Linux). On loopback nothing changes: the same error text as before for a refused port.
+4. **Retry, `--every` and `--retries` behave as before.** The 10 s authentication deadline after the connection is unchanged. A round that cannot connect is a failed round; without `--every` the node exits 3 ("could not connect to ...").
+5. **A warning on stderr when the address is not 127.x:** the connection is not encrypted, so consider `--identity` and `--allow-peer`. Like the `--listen-on` warning, it does not stop anything.
+
+## Left for you to decide
+
+- **The 10 s connect limit is fixed.** It is a parameter of `connect_to` but not a command-line option. A flag (`--connect-timeout`) is easy to add if a slow link needs more.
+- **Host names are not accepted.** `--peer node-b.example:7001` is a usage error; resolving names is a separate decision (it adds DNS to the trust story: who answers the lookup?).
+- **`connect_loopback` is kept** (unchanged, still used by tests); `connect_to("127.0.0.1", ...)` does the same through the new path.
+- **`src/net.cpp` was touched** (one new function, `connect_to`, plus two includes) because the connect code lives there; `hello.cpp` and `auth.cpp` were not touched.
