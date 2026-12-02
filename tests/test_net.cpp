@@ -499,7 +499,7 @@ static void n30_stream_over_32_mib_is_rejected_at_growth_boundary() {
     const bool received=recv_message(server_t,type,payload,&err);
     sender.join();
     CHECK(!received);
-    CHECK(err.find("stream too large")!=std::string::npos);
+    CHECK(err.find("payload too large")!=std::string::npos);
     CHECK(!sender_ok || sender_err.empty());
 }
 
