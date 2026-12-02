@@ -51,13 +51,14 @@ wi8pdRO48pMJUSjMhMzcYxGGCfr3ASOh226liZ+CQRRjUlYGKOAtcwHy
 
 struct Fixture {
     std::filesystem::path dir = std::filesystem::temp_directory_path() / "tazvera_tls_runtime_test";
-    std::string a_cert, a_key, b_cert, b_key;
+    std::string a_cert, a_key, b_cert, b_key, ca_bundle;
     Fixture() {
         std::filesystem::create_directories(dir);
         a_cert=(dir/"a.crt").string(); a_key=(dir/"a.key").string();
-        b_cert=(dir/"b.crt").string(); b_key=(dir/"b.key").string();
+        b_cert=(dir/"b.crt").string(); b_key=(dir/"b.key").string(); ca_bundle=(dir/"ca-bundle.pem").string();
         std::ofstream(a_cert) << cert_a; std::ofstream(a_key) << key_a;
         std::ofstream(b_cert) << cert_b; std::ofstream(b_key) << key_b;
+        std::ofstream(ca_bundle) << cert_a << cert_b;
     }
     ~Fixture() { std::error_code ignored; std::filesystem::remove_all(dir, ignored); }
 };
@@ -114,9 +115,10 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
 }
 static void ca_bundle_mode_connects(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    TlsConfig ca; ca.certificate_file=f.a_cert; ca.private_key_file=f.a_key; ca.ca_file=f.a_cert;
-    auto server_ctx=TlsContext::make_server(ca,&err);
-    auto client_ctx=TlsContext::make_client(ca,&err);
+    TlsConfig server_config; server_config.certificate_file=f.a_cert; server_config.private_key_file=f.a_key; server_config.ca_file=f.ca_bundle;
+    TlsConfig client_config; client_config.certificate_file=f.b_cert; client_config.private_key_file=f.b_key; client_config.ca_file=f.ca_bundle;
+    auto server_ctx=TlsContext::make_server(server_config,&err);
+    auto client_ctx=TlsContext::make_client(client_config,&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_ok=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,d))return;
@@ -165,6 +167,12 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
     auto no_trust=TlsContext::make_server(missing,&err);
     CHECK(no_trust==nullptr); CHECK(err.find("exactly one")!=std::string::npos);
+    TlsConfig malformed=config(f.a_cert,f.a_key,"not-a-fingerprint");
+    auto bad_pin=TlsContext::make_client(malformed,&err);
+    CHECK(bad_pin==nullptr); CHECK(err.find("64 hexadecimal")!=std::string::npos);
+    TlsConfig absent=config((f.dir/"missing.crt").string(),f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317");
+    auto bad_cert=TlsContext::make_server(absent,&err);
+    CHECK(bad_cert==nullptr); CHECK(err.find("certificate file")!=std::string::npos);
 }
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
