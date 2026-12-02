@@ -552,7 +552,8 @@ static void n32_payload_limit_is_enforced() {
         frames.reserve(total_bytes+chunks*18);
         for(std::uint32_t i=0;i<chunks;++i) {
             const std::size_t offset=static_cast<std::size_t>(i)*chunk_bytes;
-            const std::size_t count=std::min(chunk_bytes,total_bytes-offset);
+            const std::size_t remaining=total_bytes-offset;
+            const std::size_t count=remaining<chunk_bytes?remaining:chunk_bytes;
             frames+=raw_chunk(kMsgBlocks,stream_id,i,chunks,std::string(count,'p'));
         }
         return send_all(client,frames,&err);
