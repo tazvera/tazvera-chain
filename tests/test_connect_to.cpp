@@ -4,6 +4,8 @@
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <thread>
+#include <vector>
 using namespace taz;
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\n"; ++failures; } } while (0)
@@ -19,6 +21,17 @@ int main() {
         Socket s; CHECK(accept_one(l.socket, s, &err, clk::now() + std::chrono::seconds(3)));
         CHECK(send_all(c, "hi", &err));
         std::string got; CHECK(recv_exact(s, 2, got, &err) && got == "hi");
+    }
+    // 1b. the socket is a normal blocking one again afterwards: a reply that comes late is waited for, not "not ready"
+    {
+        Listener l; CHECK(listen_loopback(0, l, &e));
+        Socket c; std::string err;
+        CHECK(connect_to("127.0.0.1", l.port, c, &err));
+        Socket s; CHECK(accept_one(l.socket, s, &err, clk::now() + std::chrono::seconds(3)));
+        std::thread late([&] { std::this_thread::sleep_for(std::chrono::milliseconds(400)); std::string e3; send_all(s, "late", &e3); });
+        std::string got, err2;
+        CHECK(recv_exact(c, 4, got, &err2) && got == "late");
+        late.join();
     }
     // 2. an address that is not a dotted quad is refused before any socket is made, and the message names it
     for (const char* bad : {"", "localhost", "1.2.3", "1.2.3.4.5", "256.0.0.1", "01.2.3.4", "::1", "1.2.3.4:80", " 127.0.0.1", "127.1"}) {
@@ -43,6 +56,25 @@ int main() {
         CHECK(!connect_to("203.0.113.77", 9, c, &err, std::chrono::milliseconds(1500)) && !c.valid());
         CHECK(clk::now() - t0 < std::chrono::seconds(6));
         CHECK(err.find("203.0.113.77:9") != std::string::npos);
+    }
+    // 4a. the same, where this machine can make it happen for real: a listener whose queue is full does not answer a
+    // new connection (Linux drops it). The limit must be what ends the wait, and the message must say it was a time-out.
+    {
+        Listener l; CHECK(listen_loopback(0, l, &e, 1));
+        std::vector<Socket> held; std::string err; bool blocked = false;
+        for (int i = 0; i < 16 && !blocked; ++i) {
+            Socket c;
+            if (connect_to("127.0.0.1", l.port, c, &err, std::chrono::milliseconds(300))) held.push_back(std::move(c)); else blocked = true;
+        }
+        if (blocked) {   // not every system leaves a full queue unanswered; where it does not, this case has nothing to test
+            Socket c; const auto t0 = clk::now();
+            const bool ok = connect_to("127.0.0.1", l.port, c, &err, std::chrono::milliseconds(1500));
+            const auto took = clk::now() - t0;
+            if (!ok) {
+                CHECK(took >= std::chrono::milliseconds(1200) && took < std::chrono::seconds(6));
+                CHECK(err.find("no answer within") != std::string::npos);
+            }
+        }
     }
     // 4b. the address really is the one asked for: a listener on 127.0.0.2 is reached at 127.0.0.2 and NOT at 127.0.0.1
     {
