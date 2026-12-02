@@ -343,7 +343,7 @@ int main(int argc, char** argv) {
     // Making a key needs no chain, so this is handled before that check and then stops.
     if (!new_key_file.empty()) {
         if (seen_chain || !init_specs.empty() || production_asked || seen_listen_on || !peer_port.empty() || !listen_port.empty() ||
-            !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty())
+            !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty() || tls_enabled)
             return usage_error("--new-key makes a key and stops; it cannot be combined with other actions");
         if (std::ifstream(new_key_file)) return usage_error("the key file already exists; refusing to overwrite it");
         taz::PrivKey sk{};
@@ -372,7 +372,8 @@ int main(int argc, char** argv) {
     // Creating a chain: no pin is needed, because there is nothing to trust yet. The commitment this prints is
     // what an operator hands to everyone else, and what this node will demand on every later start.
     if (!init_specs.empty()) {
-        if (!api_port_text.empty()) return usage_error("--api needs an existing chain; it cannot be combined with --init-genesis");
+        if (!api_port_text.empty() || tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty())
+            return usage_error("--init-genesis creates a chain and cannot be combined with API, TLS or peer networking");
         if (init_specs.size() != 2) return usage_error("--init-genesis must be given exactly twice");
         taz::Address a0{}, a1{};
         taz::Amount n0 = 0, n1 = 0;
@@ -553,6 +554,17 @@ int main(int argc, char** argv) {
 
         std::string net_err;
         if (!taz::net_startup(&net_err)) return usage_error("network start failed: " + net_err);
+        if (tls_enabled) {
+            std::string tls_check_error;
+            auto preflight = peer_port.empty()
+                ? taz::TlsContext::make_server(tls_config, &tls_check_error)
+                : taz::TlsContext::make_client(tls_config, &tls_check_error);
+            if (!preflight) {
+                std::cerr << "taznode: TLS configuration failed: " << tls_check_error << "\n";
+                taz::net_cleanup();
+                return 3;
+            }
+        }
 
         // Built per peer, not once: after adopting a peer's chain our height changes, and telling the next peer
         // the old height would be a lie it acts on.
