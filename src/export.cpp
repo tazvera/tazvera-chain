@@ -107,6 +107,7 @@ std::string to_json(const Chain& chain) {
             first_p = false;
         }
         j += "\n  ],\n";
+        if (chain.slot_seconds() != 0) j += "  \"genesis_slot_seconds\": \"" + std::to_string(chain.slot_seconds()) + "\",\n";
     }
     j += "  \"blocks\": [";
     for (std::size_t i = 0; i < chain.blocks().size(); ++i) {

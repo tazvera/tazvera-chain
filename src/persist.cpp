@@ -416,7 +416,7 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
     const JVal root = parser.parse_document();
     const JVal& r = obj_of(root, "the file");
     exact_keys_with_optional(r, {"format", "chain_id", "protocol_version", "genesis_commitment", "params", "genesis_balances", "blocks"},
-                             {"genesis_producers"}, "the file");
+                             {"genesis_producers", "genesis_slot_seconds"}, "the file");
 
     // ---- version / format ----
     const std::string& format = str_of(field(r, "format"), "format");
@@ -493,7 +493,15 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
         for (std::size_t i = 0; i < arr.arr.size(); ++i)
             declared_producers.push_back(hex_of<Address>(arr.arr[i], "genesis_producers[" + std::to_string(i) + "]"));
     }
-    if (!chain.init_genesis(genesis[0].first, genesis[0].second, genesis[1].first, genesis[1].second, declared_producers))
+    // F7: the slot length is part of the genesis manifest too (and of the commitment below). It makes no sense without producers.
+    std::uint32_t declared_slot = 0;
+    if (const JVal* sl = find(r, "genesis_slot_seconds")) {
+        if (declared_producers.empty()) fail("genesis_slot_seconds needs genesis_producers");
+        const std::uint64_t v = dec_u64(*sl, "genesis_slot_seconds");
+        if (v < MIN_SLOT_SECONDS || v > MAX_SLOT_SECONDS) fail("genesis_slot_seconds must be between 4 and 86400");
+        declared_slot = static_cast<std::uint32_t>(v);
+    }
+    if (!chain.init_genesis(genesis[0].first, genesis[0].second, genesis[1].first, genesis[1].second, declared_producers, declared_slot))
         fail("genesis could not be created");
     if (chain.genesis_balances() != genesis) fail("genesis balances do not match");
     // Independent commitment: must match balances (and match file if the field is present).

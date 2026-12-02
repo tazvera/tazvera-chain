@@ -52,8 +52,11 @@ static std::vector<std::uint8_t> signable(const Block& b) {
 // chain a block that only the slot rule can refuse. Uses an unsigned append on a copy to get the right state root.
 static Block block_by(const Chain& base, std::int64_t ts, const Key& k) {
     Chain copy = base;
-    if (!copy.append_block({}, ts).ok) { std::cerr << "cannot build the block\n"; std::exit(2); }
+    // Built at tip+1 (always possible), then stamped as asked and signed: the state root of an empty block does not
+    // depend on the time, and this way even a timestamp the chain would refuse can be offered to accept_block.
+    if (!copy.append_block({}, base.blocks().back().timestamp + 1).ok) { std::cerr << "cannot build the block\n"; std::exit(2); }
     Block b = copy.blocks().back();
+    b.timestamp = ts;
     b.producer = k.addr; b.producer_pubkey = k.pk;
     if (!sign(k.sk, signable(b), b.producer_signature)) std::exit(2);
     return b;
@@ -209,7 +212,7 @@ static void t10_persist() {
     Chain c = make_chain(3, 40);
     CHECK(c.append_block_signed({}, T0 + 40, keys[2].sk, keys[2].pk).ok);
     const std::string text = to_json(c);
-    CHECK(text.find("\"genesis_slot_seconds\": 40") != std::string::npos);
+    CHECK(text.find("\"genesis_slot_seconds\": \"40\"") != std::string::npos);
     Chain back; std::string err;
     CHECK(load_chain_json_text(text, back, &err));
     CHECK(back.slot_seconds() == 40 && back.height() == 2);
@@ -217,13 +220,13 @@ static void t10_persist() {
     CHECK(back.expected_producer(T0 + 41) == c.expected_producer(T0 + 41));
     // the key removed: the commitment no longer matches
     std::string stripped = text;
-    const std::size_t at = stripped.find("  \"genesis_slot_seconds\": 40,\n");
+    const std::size_t at = stripped.find("  \"genesis_slot_seconds\": \"40\",\n");
     CHECK(at != std::string::npos);
-    if (at != std::string::npos) stripped.erase(at, std::string("  \"genesis_slot_seconds\": 40,\n").size());
+    if (at != std::string::npos) stripped.erase(at, std::string("  \"genesis_slot_seconds\": \"40\",\n").size());
     Chain x; CHECK(!load_chain_json_text(stripped, x, &err));
     // another value: refused (commitment), and nonsense values are refused outright
-    for (const char* v : {"41", "3", "0", "86401", "-40", "\"40\"", "40.0"}) {
-        std::string t = text; const std::string key = "\"genesis_slot_seconds\": 40";
+    for (const char* v : {"\"41\"", "\"3\"", "\"0\"", "\"86401\"", "\"-40\"", "40", "\"40.0\"", "\"\"", "[40]"}) {
+        std::string t = text; const std::string key = "\"genesis_slot_seconds\": \"40\"";
         t.replace(t.find(key), key.size(), std::string("\"genesis_slot_seconds\": ") + v);
         Chain y; CHECK(!load_chain_json_text(t, y, &err));
     }
@@ -236,7 +239,7 @@ static void t10_persist() {
     // the key without producers is refused
     Chain none; CHECK(none.init_genesis(keys[10].addr, 1000, keys[11].addr, 0));
     std::string nt = to_json(none);
-    nt.replace(nt.find("  \"blocks\":"), 0, "  \"genesis_slot_seconds\": 40,\n");
+    nt.replace(nt.find("  \"blocks\":"), 0, "  \"genesis_slot_seconds\": \"40\",\n");
     Chain z; CHECK(!load_chain_json_text(nt, z, &err));
 }
 // a rebuild from genesis (this is what a fork switch does) keeps the slot rule
