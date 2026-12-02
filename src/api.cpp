@@ -459,6 +459,11 @@ bool ApiServer::start(const Chain& chain, std::uint16_t port, std::string* error
     return start(chain, port, std::vector<std::string>{}, error);
 }
 
+bool ApiServer::start(const Chain& chain, Mempool&, std::uint16_t port,
+                      const std::vector<std::string>& allowed_origins, std::string* error) {
+    return start(chain, port, allowed_origins, error);   // red stub: the pool is ignored, POST stays refused
+}
+
 bool ApiServer::start(const Chain& chain, std::uint16_t port,
                       const std::vector<std::string>& allowed_origins, std::string* error) {
     if (!impl_ || impl_->started) {

@@ -738,4 +738,9 @@ bool parse_block_text(std::string_view text, Block& out, std::string* error) {
     }
 }
 
+bool parse_transaction_text(std::string_view, Transaction&, std::string* error) {
+    if (error) *error = "not implemented";   // red stub
+    return false;
+}
+
 }  // namespace taz

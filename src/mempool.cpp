@@ -56,6 +56,12 @@ bool Mempool::submit(const Transaction& tx, const State& state,
     return true;
 }
 
+bool Mempool::submit(const Transaction& tx, const State& state, std::uint64_t current_height,
+                     std::string* error, Reject* why) {
+    if (why) *why = Reject::Invalid;   // red stub: no classification yet
+    return submit(tx, state, current_height, error);
+}
+
 std::vector<Transaction> Mempool::select(const State& state,
                                          std::uint64_t current_height,
                                          std::size_t limit) const {

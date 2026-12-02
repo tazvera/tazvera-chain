@@ -1,5 +1,6 @@
 #pragma once
 #include "taz/chain.hpp"
+#include "taz/mempool.hpp"
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -7,7 +8,15 @@
 
 namespace taz {
 
-// Read-only HTTP API. The server binds only to 127.0.0.1 and serves one request per connection.
+// POST /tx limits (see OPEN-DECISIONS.md): one transaction per request, and a body of at most this many bytes
+// (the largest legal transaction, a guardian list of 64, is about 4 KiB as JSON).
+inline constexpr std::size_t kApiMaxTxBodyBytes = 8 * 1024;
+// What a caller should give the Mempool it hands to the API: at most this many pending transactions in all, and
+// this many from one sender. (Mempool's own defaults, 10 000 / 64, are meant for a node that builds blocks.)
+inline constexpr std::size_t kApiMaxPending = 1000;
+inline constexpr std::size_t kApiMaxPendingPerSender = 16;
+
+// HTTP API. Read-only unless it is started with a Mempool, in which case POST /tx is the one thing that writes. The server binds only to 127.0.0.1 and serves one request per connection.
 class ApiServer {
 public:
     ApiServer();
@@ -19,6 +28,10 @@ public:
 
     bool start(const Chain& chain, std::uint16_t port, std::string* error = nullptr);
     bool start(const Chain& chain, std::uint16_t port,
+               const std::vector<std::string>& allowed_origins, std::string* error = nullptr);
+    // With a mempool: POST /tx accepts one signed transaction as JSON and puts it in `pool`. The pool must outlive
+    // the server; the server serialises its own access to it, and the chain is only read.
+    bool start(const Chain& chain, Mempool& pool, std::uint16_t port,
                const std::vector<std::string>& allowed_origins, std::string* error = nullptr);
     void wait();
     void stop();
