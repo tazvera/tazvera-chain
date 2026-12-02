@@ -7,7 +7,7 @@
 
 namespace taz {
 
-// v9.3: TLS 1.3 for the wire. Foundation only — nothing calls it yet, so the chain behaves exactly as before.
+// TLS 1.3 transport configuration. Identity and peer trust are always supplied by the node operator.
 struct TlsConfig {
     std::string certificate_file;
     std::string private_key_file;
