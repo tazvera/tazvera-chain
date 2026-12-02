@@ -3,7 +3,7 @@
   "chain_id": "tazvera-local-prototype-v1",
   "protocol_version": "3",
   "genesis_commitment": "ee63898a973ddf54b91e93f8a70a589bada120503a3a7656822f753e4b8b6024",
-  "params": {"fee_transfer_v1": "1000", "max_block_txs": "10000", "limit_window_blocks": "1000", "max_hold_blocks": "100000", "safety_delay_blocks": "500", "max_guardians": "5", "recovery_delay_blocks": "300"},
+  "params": {"fee_transfer_v1": "1000", "max_block_txs": "7000", "limit_window_blocks": "1000", "max_hold_blocks": "100000", "safety_delay_blocks": "500", "max_guardians": "5", "recovery_delay_blocks": "300"},
   "genesis_balances": [
     {"address": "e55c2d1ef585dc103a7b970d4efc93a474a049eb", "balance": "100000000"},
     {"address": "da86d773396e559e4c7026f85979eee3d58b579a", "balance": "0"}
