@@ -990,8 +990,9 @@ int main(int argc, char** argv) {
             auto next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
             while (served < wanted) {
                 taz::Socket peer;
+                std::string peer_ipv4;
                 const taz::Deadline wait_until = produce_every == 0 ? serve_deadline : std::min(serve_deadline, next_block);
-                if (!taz::accept_one(listener.socket, peer, &net_err, wait_until)) {
+                if (!taz::accept_one(listener.socket, peer, &net_err, wait_until, &peer_ipv4)) {
                     // select() may return a few milliseconds before the time it was given (the wait is cut to whole
                     // milliseconds, and the Windows timer is coarser still). Compare with that slack, or a node
                     // woken a hair early would take its own timer for an error and stop.
