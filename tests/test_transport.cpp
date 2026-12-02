@@ -145,7 +145,7 @@ static void t2_messages_over_memory() {
     // the other direction, and a message too large to send at all
     CHECK(send_message(k.b, kMsgWant, "7", &err) && recv_message(k.a, type, payload, &err) && type == kMsgWant && payload == "7");
     const std::size_t before = k.a.sent_total;
-    std::string why; CHECK(!send_message(k.a, kMsgBlocks, std::string(kMaxStreamBytes + 1u, 'x'), &why) && why.find("message too large") == 0);
+    std::string why; CHECK(!send_message(k.a, kMsgBlocks, std::string(kMaxStreamBytes + 1u, 'x'), &why) && why.find("payload too large") == 0);
     CHECK(k.a.sent_total == before);                                   // nothing of it was written
     CHECK(!send_message(k.a, kMsgChunk, "x", &why));                   // the chunk type is the layer's own, not for callers
 }
