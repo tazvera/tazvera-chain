@@ -78,25 +78,25 @@ static void valid_pair(Fixture& f) {
     server.join(); CHECK(server_ok);
 }
 static void wrong_fingerprint_rejected(Fixture& f) {
-    std::string err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,std::string(64,'0')),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
-    std::thread server([&]{Socket s; if(accept_one(listener.socket,s,&err,d)) (void)server_ctx->accept(s,&err,d);});
+    std::thread server([&]{Socket s; if(accept_one(listener.socket,s,&server_err,d)) (void)server_ctx->accept(s,&server_err,d);});
     Socket s; CHECK(connect_loopback(listener.port,s,&err)); auto c=client_ctx->connect(s,&err,d);
     CHECK(c==nullptr); CHECK(err.find("fingerprint mismatch")!=std::string::npos); server.join();
 }
 static void wrong_peer_certificate_rejected(Fixture& f) {
-    std::string err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_rejected=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
-    std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&err,d))return;
-        auto c=server_ctx->accept(s,&err,d); server_rejected=(c==nullptr);});
+    std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&server_err,d))return;
+        auto c=server_ctx->accept(s,&server_err,d); server_rejected=(c==nullptr);});
     Socket s; CHECK(connect_loopback(listener.port,s,&err)); (void)client_ctx->connect(s,&err,d);
-    server.join(); CHECK(server_rejected); CHECK(err.find("fingerprint mismatch")!=std::string::npos);
+    server.join(); CHECK(server_rejected); CHECK(server_err.find("fingerprint mismatch")!=std::string::npos);
 }
 static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
