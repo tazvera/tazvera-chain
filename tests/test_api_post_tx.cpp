@@ -8,6 +8,7 @@
 #include "taz/api.hpp"
 #include "taz/crypto.hpp"
 #include "taz/net.hpp"
+#include "taz/persist.hpp"
 #include <atomic>
 #include <chrono>
 #include <cstdlib>
@@ -199,7 +200,9 @@ int main() {
         const std::string chunked = request(port, "POST /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Type: application/json\r\nTransfer-Encoding: chunked\r\n\r\n" +
                                                       std::to_string(j.size()) + "\r\n" + j + "\r\n0\r\n\r\n");
         CHECK(status(chunked) == 400 && has(body(chunked), "Content-Length"));
-        CHECK(status(post(port, "", "", "application/json")) == 400);                // length 0
+        { const std::string r0 = post(port, "", "", "application/json"); CHECK(status(r0) == 400 && has(body(r0), "empty")); }   // length 0
+        CHECK(status(post(port, j, "Content-Type: application/json\r\n")) == 415);   // two content types: not guessed at
+        CHECK(status(request(port, "POST /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Type: text/plain\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(j.size()) + "\r\n\r\n" + j)) == 415);
     }
     // 9. routes and methods: only POST /tx writes; everything else is as before
     {
@@ -275,6 +278,20 @@ int main() {
         });
         for (auto& t : race) t.join();
         CHECK(winners == 1 && pool.size() == before + 9);
+    }
+    // 14b. the parser on its own: too big and empty are refused with a reason, and a good one is read back exactly
+    {
+        Transaction t; std::string why;
+        CHECK(!parse_transaction_text("", t, &why) && !why.empty());
+        CHECK(!parse_transaction_text(std::string(70 * 1024, ' '), t, &why) && why.find("larger") != std::string::npos);
+        const Transaction good = transfer(users[15], other.address, 5, 0);
+        CHECK(parse_transaction_text(tx_json(good), t, &why) && t.txid() == good.txid() && t.signature == good.signature);
+        Transaction asset; asset.kind = TxKind::RegisterAsset; asset.from = users[23].address; asset.owner = users[23].address; asset.pubkey = users[23].pk; asset.asset_kind = 1; asset.nonce = 0;
+        asset.doc_hash[0] = 7; resign(asset, users[23]);
+        std::string aj = tx_json(asset);   // the asset kinds carry three more keys
+        aj.replace(aj.find("\"pubkey\""), 0, "\"owner\": " + H(asset.owner) + ", \"asset_kind\": \"1\", \"doc_hash\": " + H(asset.doc_hash) + ", ");
+        CHECK(parse_transaction_text(aj, t, &why) && t.kind == TxKind::RegisterAsset && t.owner == asset.owner && t.doc_hash == asset.doc_hash);
+        { const std::string ra = post(port, aj); if (status(ra) != 202) std::cerr << body(ra) << "\n"; CHECK(status(ra) == 202); }   // and it goes through the API like any other
     }
     // 15. what the pool holds is what was sent: the transaction can be selected for a block and applies
     {
