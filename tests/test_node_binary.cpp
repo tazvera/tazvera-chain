@@ -309,6 +309,8 @@ E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
     CHECK(tls_server_rc == 0);
     CHECK(slurp(tls_server_log).find("served 1") != std::string::npos);
     fs::remove(tls_server_log, ec);
+    fs::remove(node_tls_cert, ec);
+    fs::remove(node_tls_key, ec);
     taz::net_cleanup();
 
     // strict peer authentication must not start unless this node also has an identity key
