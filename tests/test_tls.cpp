@@ -59,6 +59,7 @@ struct Fixture {
         std::ofstream(a_cert) << cert_a; std::ofstream(a_key) << key_a;
         std::ofstream(b_cert) << cert_b; std::ofstream(b_key) << key_b;
     }
+    ~Fixture() { std::error_code ignored; std::filesystem::remove_all(dir, ignored); }
 };
 static TlsConfig config(const std::string& cert, const std::string& key, const std::string& pin) {
     TlsConfig c; c.certificate_file=cert; c.private_key_file=key; c.peer_fingerprint=pin; return c;
@@ -111,6 +112,18 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
     peer.close(); server.join(); CHECK(refused); CHECK(server_err.find("deadline")!=std::string::npos);
     CHECK(elapsed>=0 && elapsed<1800);
 }
+static void ca_bundle_mode_connects(Fixture& f) {
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    TlsConfig ca; ca.certificate_file=f.a_cert; ca.private_key_file=f.a_key; ca.ca_file=f.a_cert;
+    auto server_ctx=TlsContext::make_server(ca,&err);
+    auto client_ctx=TlsContext::make_client(ca,&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    bool server_ok=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,d))return;
+        auto c=server_ctx->accept(peer,&server_err,d); server_ok=(c!=nullptr);});
+    Socket peer; CHECK(connect_loopback(listener.port,peer,&err)); auto c=client_ctx->connect(peer,&err,d);
+    CHECK(c!=nullptr); server.join(); CHECK(server_ok);
+}
 static void wrong_fingerprint_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
@@ -142,7 +155,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
 }
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
-    Fixture f; valid_pair(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f);
+    Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f);
     wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
     if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
