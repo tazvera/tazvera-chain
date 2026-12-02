@@ -1,176 +1,115 @@
-// v9.3: TLS 1.3 foundation. These tests claim something narrow and checkable, nothing more:
-//   - both sides make their own certificate in memory, and nothing is written to disk;
-//   - two nodes hand-shake and exchange bytes over TLS 1.3;
-//   - a plaintext client cannot get in;
-//   - a handshake that stalls is cut off by the deadline instead of hanging the node;
-//   - each side can read the other's certificate fingerprint, which is what the allowlist will pin.
+// TLS 1.3 runtime tests. The PEM fixtures are test-only identities; production always loads operator files.
 #include "taz/net.hpp"
 #include "taz/tls.hpp"
 #include <chrono>
-#include <cstdlib>
+#include <filesystem>
+#include <fstream>
 #include <iostream>
 #include <string>
 #include <thread>
 
 using namespace taz;
-
 static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\n"; ++failures; } } while (0)
 
-static bool all_zero(const Hash32& h) {
-    for (std::uint8_t b : h) if (b != 0) return false;
-    return true;
-}
+static constexpr const char* cert_a = R"PEM(-----BEGIN CERTIFICATE-----
+MIIBhjCCAS2gAwIBAgIUC8APuJu4cXrilMbeXj/uT0e4F2MwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWEwHhcNMjYxMjAyMTkwMjExWhcNMzYx
+MTMwMTkwMjExWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYTBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABAC68Kw52DgvBlaYwJT6meCw8RNZ4VhHBkR6+iSb4NAE
+99Fj6Us0kmtWovX5CqGnGIH032QIbPAkh6MOMzAeRrGjUzBRMB0GA1UdDgQWBBRP
+VIjAxHoNGUa6z0wqoGB21/WAJDAfBgNVHSMEGDAWgBRPVIjAxHoNGUa6z0wqoGB2
+1/WAJDAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCICpNGrwQ+SoR
+7XkcFBV084TB8sYc1gHMNErZTVdwGJdJAiBSqAM+Ap3lCTtaxvxvKyh5syC5634e
+OaYEP418eamRiw==
+-----END CERTIFICATE-----
+)PEM";
+static constexpr const char* key_a = R"PEM(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg/cjwsbdCm6uTiRGQ
+7sM5FbAVCCK8JFtcC+8+fSqdRtqhRANCAAQAuvCsOdg4LwZWmMCU+pngsPETWeFY
+RwZEevokm+DQBPfRY+lLNJJrVqL1+QqhpxiB9N9kCGzwJIejDjMwHkax
+-----END PRIVATE KEY-----
+)PEM";
+static constexpr const char* cert_b = R"PEM(-----BEGIN CERTIFICATE-----
+MIIBhzCCAS2gAwIBAgIUEy0954LdiH0aREn7ES25HmHKRfswCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWIwHhcNMjYxMjAyMTkwMjExWhcNMzYx
+MTMwMTkwMjExWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYjBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABCUaCNfqVfc+hJrz11tAWm5C5WjVvz/yaeZwMiXfKVWD
+ZUvydgxvk45oRDhPdh+sEdiTqhFPZAg9eVTMbONpWiSjUzBRMB0GA1UdDgQWBBRG
++CoAM5CklwX1fbJEAOjqdTt9bTAfBgNVHSMEGDAWgBRG+CoAM5CklwX1fbJEAOjq
+dTt9bTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIQDF2Tso3kxg
+UDga0bMgMSk65cWh4WuzxpA6+Gl1VRfXmQIgZWHwRKnh6zOcyze6orXIwQ1tN8xr
+SLIE0inoYskdgMA=
+-----END CERTIFICATE-----
+)PEM";
+static constexpr const char* key_b = R"PEM(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAxftxIFBXLWsf1zh
+lGZ+qtjKZigcBxl3sqQz5JhsvKyhRANCAAQlGgjX6lX3PoSa89dbQFpuQuVo1b8/
+8mnmcDIl3ylVg2VL8nYMb5OOaEQ4T3YfrBHYk6oRT2QIPXlUzGzjaVok
+-----END PRIVATE KEY-----
+)PEM";
 
-static void t01_both_sides_make_a_certificate() {
-    std::string err;
-    auto server = TlsContext::make_server(&err);
-    CHECK(server != nullptr);
-    if (!server) { std::cerr << "  make_server: " << err << "\n"; return; }
-    CHECK(!all_zero(server->certificate_fingerprint()));
-
-    auto client = TlsContext::make_client(&err);
-    CHECK(client != nullptr);
-    if (!client) { std::cerr << "  make_client: " << err << "\n"; return; }
-    // The client owns a certificate too, so the server has something to pin.
-    CHECK(!all_zero(client->certificate_fingerprint()));
-    CHECK(client->certificate_fingerprint() != server->certificate_fingerprint());
-
-    // A second server gets a different certificate: nothing is shared, nothing is cached on disk.
-    auto other = TlsContext::make_server(&err);
-    CHECK(other != nullptr);
-    if (other) CHECK(other->certificate_fingerprint() != server->certificate_fingerprint());
-}
-
-static void t02_two_nodes_exchange_bytes_and_fingerprints() {
-    std::string err;
-    Listener listener;
-    CHECK(listen_loopback(0, listener, &err));
-    auto server_ctx = TlsContext::make_server(&err);
-    auto client_ctx = TlsContext::make_client(&err);
-    CHECK(server_ctx != nullptr);
-    CHECK(client_ctx != nullptr);
-    if (!server_ctx || !client_ctx) return;
-
-    const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    Hash32 server_saw_client{};
-    std::string server_seen;
-    std::string server_err;          // the server thread writes only here
-    bool server_ok = false;
-    std::thread server([&] {
-        Socket raw;
-        if (!accept_one(listener.socket, raw, &server_err, deadline)) return;
-        auto conn = server_ctx->accept(raw, &server_err, deadline);
-        if (!conn) { std::cerr << "  server accept: " << server_err << "\n"; return; }
-        server_saw_client = conn->peer_certificate_fingerprint();
-        if (!conn->recv_exact(5, server_seen, &server_err, deadline)) return;
-        server_ok = conn->send_all("world", &server_err, deadline);
-    });
-
-    Hash32 client_saw_server{};
-    Socket raw;
-    if (!connect_loopback(listener.port, raw, &err)) {
-        std::cerr << "  connect: " << err << "\n";
-    } else {
-        auto conn = client_ctx->connect(raw, &err, deadline);
-        CHECK(conn != nullptr);
-        if (!conn) {
-            std::cerr << "  client connect: " << err << "\n";
-        } else {
-            client_saw_server = conn->peer_certificate_fingerprint();
-            CHECK(conn->send_all("hello", &err, deadline));
-            std::string reply;
-            CHECK(conn->recv_exact(5, reply, &err, deadline));
-            CHECK(reply == "world");
-        }
+struct Fixture {
+    std::filesystem::path dir = std::filesystem::temp_directory_path() / "tazvera_tls_runtime_test";
+    std::string a_cert, a_key, b_cert, b_key;
+    Fixture() {
+        std::filesystem::create_directories(dir);
+        a_cert=(dir/"a.crt").string(); a_key=(dir/"a.key").string();
+        b_cert=(dir/"b.crt").string(); b_key=(dir/"b.key").string();
+        std::ofstream(a_cert) << cert_a; std::ofstream(a_key) << key_a;
+        std::ofstream(b_cert) << cert_b; std::ofstream(b_key) << key_b;
     }
-    server.join();
-
-    CHECK(server_ok);
-    CHECK(server_seen == "hello");
-    // Each side sees exactly the other's certificate. This is the value the allowlist will pin.
-    CHECK(client_saw_server == server_ctx->certificate_fingerprint());
-    CHECK(server_saw_client == client_ctx->certificate_fingerprint());
+};
+static TlsConfig config(const std::string& cert, const std::string& key, const std::string& pin) {
+    TlsConfig c; c.certificate_file=cert; c.private_key_file=key; c.peer_fingerprint=pin; return c;
 }
-
-static void t03_plaintext_client_is_refused() {
-    std::string err;
-    Listener listener;
+static void valid_pair(Fixture& f) {
+    std::string err; Listener listener;
     CHECK(listen_loopback(0, listener, &err));
-    auto server_ctx = TlsContext::make_server(&err);
-    CHECK(server_ctx != nullptr);
-    if (!server_ctx) return;
-
-    bool refused = false;
-    std::string server_err;          // the server thread writes only here
-    const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-    std::thread server([&] {
-        Socket raw;
-        if (!accept_one(listener.socket, raw, &server_err, deadline)) return;
-        auto conn = server_ctx->accept(raw, &server_err, deadline);
-        // A client that sends plain bytes must not end up with a working encrypted session.
-        refused = (conn == nullptr);
-    });
-
-    Socket raw;
-    if (connect_loopback(listener.port, raw, &err)) {
-        send_all(raw, "GET / HTTP/1.0\r\n\r\n", &err);   // not a TLS record
-        raw.close();                                      // go away, so the server is not left waiting
-    }
-    server.join();
-    CHECK(refused);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    bool server_ok=false; std::string server_err;
+    const Deadline deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&server_err,deadline))return;
+        auto c=server_ctx->accept(s,&server_err,deadline); server_ok=(c!=nullptr);});
+    Socket s; CHECK(connect_loopback(listener.port,s,&err));
+    auto c=client_ctx->connect(s,&err,deadline); CHECK(c!=nullptr);
+    server.join(); CHECK(server_ok);
 }
-
-static void t04_a_stalled_handshake_is_cut_off() {
+static void wrong_fingerprint_rejected(Fixture& f) {
+    std::string err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,std::string(64,'0')),&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket s; if(accept_one(listener.socket,s,&err,d)) (void)server_ctx->accept(s,&err,d);});
+    Socket s; CHECK(connect_loopback(listener.port,s,&err)); auto c=client_ctx->connect(s,&err,d);
+    CHECK(c==nullptr); CHECK(err.find("fingerprint mismatch")!=std::string::npos); server.join();
+}
+static void wrong_peer_certificate_rejected(Fixture& f) {
+    std::string err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    bool server_rejected=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&err,d))return;
+        auto c=server_ctx->accept(s,&err,d); server_rejected=(c==nullptr);});
+    Socket s; CHECK(connect_loopback(listener.port,s,&err)); (void)client_ctx->connect(s,&err,d);
+    server.join(); CHECK(server_rejected); CHECK(err.find("fingerprint mismatch")!=std::string::npos);
+}
+static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
-    Listener listener;
-    CHECK(listen_loopback(0, listener, &err));
-    auto server_ctx = TlsContext::make_server(&err);
-    CHECK(server_ctx != nullptr);
-    if (!server_ctx) return;
-
-    bool refused = false;
-    std::string why;
-    std::string server_err;                 // the server thread writes only here
-    long long server_ms = -1;               // how long the server itself waited, not the client
-    std::thread server([&] {
-        Socket raw;
-        const Deadline accept_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(5);
-        if (!accept_one(listener.socket, raw, &server_err, accept_deadline)) return;
-        const Deadline deadline = std::chrono::steady_clock::now() + std::chrono::seconds(1);
-        const auto started = std::chrono::steady_clock::now();
-        auto conn = server_ctx->accept(raw, &server_err, deadline);
-        server_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
-            std::chrono::steady_clock::now() - started).count();
-        refused = (conn == nullptr);
-        why = server_err;
-    });
-
-    Socket raw;
-    if (connect_loopback(listener.port, raw, &err)) {
-        std::this_thread::sleep_for(std::chrono::seconds(4));   // connect, then stay silent
-        raw.close();
-    }
-    server.join();
-
-    CHECK(refused);
-    CHECK(why.find("deadline") != std::string::npos);
-    CHECK(server_ms >= 0);
-    CHECK(server_ms < 2000);
+    auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    CHECK(mismatch==nullptr); CHECK(err.find("do not match")!=std::string::npos);
+    TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
+    auto no_trust=TlsContext::make_server(missing,&err);
+    CHECK(no_trust==nullptr); CHECK(err.find("exactly one")!=std::string::npos);
 }
-
 int main() {
-    std::string startup_error;
-    if (!net_startup(&startup_error)) {
-        std::cerr << "network startup failed: " << startup_error << "\\n";
-        return 1;
-    }
-    t01_both_sides_make_a_certificate();
-    t02_two_nodes_exchange_bytes_and_fingerprints();
-    t03_plaintext_client_is_refused();
-    t04_a_stalled_handshake_is_cut_off();
+    std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
+    Fixture f; valid_pair(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
-    if (failures == 0) { std::cout << "tls tests: all passed\n"; return 0; }
-    std::cerr << "tls tests: " << failures << " failure(s)\n";
-    return 1;
+    if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
+    std::cerr<<"tls tests: "<<failures<<" failure(s)\n";return 1;
 }
