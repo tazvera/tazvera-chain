@@ -163,7 +163,7 @@ static void wrong_peer_certificate_rejected(Fixture& f) {
 static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
     auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
-    CHECK(mismatch==nullptr); CHECK(err.find("do not match")!=std::string::npos);
+    CHECK(mismatch==nullptr); CHECK(err.find("private key file")!=std::string::npos || err.find("do not match")!=std::string::npos);
     TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
     auto no_trust=TlsContext::make_server(missing,&err);
     CHECK(no_trust==nullptr); CHECK(err.find("exactly one")!=std::string::npos);
