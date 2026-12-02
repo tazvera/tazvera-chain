@@ -373,9 +373,19 @@ void drain_body(const Socket& socket, std::uint64_t declared) {
     }
 }
 
+// For a refusal sent before the body was read: take whatever the client is still sending (at most 64 KiB, and only
+// until it goes quiet for 100 ms), so that closing does not reset the connection and take the refusal with it. Windows
+// does exactly that to a client whose request is still unread; Linux usually does not, which is how it hid.
+void drain_quiet(const Socket& socket) {
+    for (std::size_t n = 0; n < 64u * 1024u; ++n) {
+        std::string ignored;
+        if (!recv_exact(socket, 1, ignored, nullptr, std::chrono::steady_clock::now() + std::chrono::milliseconds(100))) return;
+    }
+}
+
 // POST /tx. One transaction per request. Every way of saying no has a status and a sentence.
 Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, const Socket& socket,
-                 const RequestHeaders& headers, Deadline deadline) {
+                 const RequestHeaders& headers, Deadline deadline, bool& body_read) {
     if (headers.transfer_encoding_seen)
         return error_response(400, "Bad Request", "Transfer-Encoding is not accepted; send the body with a Content-Length");
     if (headers.content_type_duplicate || !headers.content_type_seen || !is_json_media_type(headers.content_type))
@@ -392,10 +402,12 @@ Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, cons
         Response r = error_response(413, "Payload Too Large", "the body is larger than " + std::to_string(kApiMaxTxBodyBytes) + " bytes");
         send_response(socket, r);
         drain_body(socket, length);
+        body_read = true;     // taken and thrown away: nothing is left unread
         return {0, {}, {}};   // already answered
     }
     if (length == 0) return error_response(400, "Bad Request", "the body is empty");
     std::string text;
+    body_read = true;
     if (!recv_exact(socket, static_cast<std::size_t>(length), text, nullptr, deadline))
         return {0, {}, {}};   // the client stopped sending: close without an answer, like any slow request
     Transaction tx;
@@ -475,10 +487,13 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         // A page from another origin must not be able to push transactions through the user's browser.
         if (headers.origin_seen && cors_origin.empty()) {
             send_response(socket, error_response(403, "Forbidden", "this Origin is not allowed to submit transactions"));
+            drain_quiet(socket);
             return;
         }
-        const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline);
+        bool body_read = false;
+        const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline, body_read);
         if (r.status != 0) send_response(socket, r, cors_origin);
+        if (!body_read) drain_quiet(socket);
         return;
     }
     if (pool != nullptr && path == "/tx") {
@@ -489,6 +504,7 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         send_response(socket, error_response(405, "Method Not Allowed", pool != nullptr
             ? "Only GET is allowed here; the one write is POST /tx"
             : "Only GET is allowed; this API is read-only"), cors_origin);
+        if (pool != nullptr) drain_quiet(socket);   // a POST to the wrong path may carry a body
         return;
     }
     send_response(socket, route_get(chain, path, query), cors_origin);

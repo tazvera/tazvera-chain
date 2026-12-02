@@ -205,6 +205,18 @@ int main() {
         CHECK(status(post(port, j, "Content-Type: application/json\r\n")) == 415);   // two content types: not guessed at
         CHECK(status(request(port, "POST /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Type: text/plain\r\nContent-Type: application/json\r\nContent-Length: " + std::to_string(j.size()) + "\r\n\r\n" + j)) == 415);
     }
+    // 8b. a refusal sent before the body was read still reaches the client: it sends 6 KiB, waits, and only then reads.
+    // (Closing a connection with unread data makes the stack reset it, and a reset can swallow the answer - on
+    // Windows it did, in CI, while Linux looked fine.)
+    for (const char* ctype : {"text/plain", "application/json"}) {
+        Socket c; std::string er; CHECK(connect_loopback(port, c, &er));
+        const std::string payload(6000, 'x');
+        const std::string extra = std::string(ctype) == "text/plain" ? "" : "Origin: http://evil.example\r\n";   // 415 / 403
+        CHECK(send_all(c, "POST /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\nContent-Type: " + ctype + "\r\n" + extra + "Content-Length: 6000\r\n\r\n" + payload, &er));
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        std::string got, one; while (recv_exact(c, 1, one, nullptr)) got += one;
+        CHECK(status(got) == (std::string(ctype) == "text/plain" ? 415 : 403));
+    }
     // 9. routes and methods: only POST /tx writes; everything else is as before
     {
         CHECK(status(request(port, "GET /tx HTTP/1.1\r\nHost: localhost:" + std::to_string(port) + "\r\n\r\n")) == 405);
