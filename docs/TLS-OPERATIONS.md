@@ -75,7 +75,8 @@ Client:
 
 ```sh
 taznode --chain node-b-chain.json --expect-genesis <GENESIS_64_HEX> \
-  --peer <NODE_A_IPV4>:7001 --tls-cert node-b.crt --tls-key node-b.key --tls-ca trusted-ca.pem \
+  --peer <NODE_A_IPV4>:7001 --tls-server-name node-a.example.com \
+  --tls-cert node-b.crt --tls-key node-b.key --tls-ca trusted-ca.pem \
   --require-identity --identity node-b-identity.key \
   --allow-peer <NODE_A_40_HEX_ADDRESS>
 ```
