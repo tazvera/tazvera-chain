@@ -8,7 +8,7 @@ This repository is an experimental C++26 chain prototype. Its `taznode` executab
 
 **Can:** create/load a chain with a trusted genesis pin; sign and validate transactions/blocks; run `--serve`/`--listen`; dial loopback with `--peer <port>` or a remote IPv4 endpoint with `--peer <address>:<port>`; bind inbound connections with `--listen-on`; synchronize bounded missing-block batches; authenticate peer keys with the signed hello and optional allowlist; and use optional TLS 1.3 with an operator certificate/key and CA or SHA-256 fingerprint trust. Inbound per-source attempt throttling/failure cooldown and outbound exponential retry backoff are also implemented.
 
-**Cannot:** provide consensus or finality, automatically fail over when a producer stops, perform DNS/IPv6 peer dialing, or claim cross-machine readiness without a recorded two-machine test. F4 resource protection is partial: global/authenticated sync-work budgets and redundant-sync cooldown remain open. TLS is opt-in and does not replace peer identity authorization. `--produce-every <seconds>` creates empty blocks only; it is not a mempool.
+**Cannot:** provide consensus or finality, automatically fail over when a producer stops, perform DNS/IPv6 peer dialing, or claim cross-machine readiness without a recorded two-machine test. F4 resource protection is partial: global/authenticated sync-work budgets and redundant-sync cooldown remain open. TLS is opt-in and does not replace peer identity authorization. `--produce-every <seconds>` can include valid pending transactions submitted through producer-mode `POST /tx`; blocks may be empty when the pool has no eligible transactions.
 
 ## What this package includes
 
@@ -52,7 +52,7 @@ The test suite checks valid signatures, modified-signature rejection, wrong-chai
 ## Important limitations and next work
 
 1. This is a repaired local core only. A successful local build is not proof of blockchain security.
-2. Networking supports loopback and remote IPv4 peer addressing, signed hello identity, optional identity allowlists, bounded block sync, and opt-in TLS 1.3. Local/loopback tests exist; cross-machine sync/TLS still needs a recorded two-machine validation. There is no consensus/finality or producer failover. The HTTP API is read-only; this repository does not provide a wallet. Local file persistence is not a database.
+2. Networking supports loopback and remote IPv4 peer addressing, signed hello identity, optional identity allowlists, bounded block sync, and opt-in TLS 1.3. Local/loopback tests exist; cross-machine sync/TLS still needs a recorded two-machine validation. There is no consensus/finality or producer failover. The HTTP API is loopback-only: standalone mode is read-only, while producer mode can accept already-signed `POST /tx` submissions; no wallet is bundled. Local file persistence is not a database.
 3. The prototype uses one fixed transfer fee. Congestion policy, fee governance, validator economics, and the long-term sustainability of a finite staking reserve still need formal design.
 4. The 100% fee-burn choice means transaction fees do not pay validators. Resolve validator rewards before public testnet/mainnet.
 5. The address derivation here is a prototype convention, not a finalized public address standard.
