@@ -70,7 +70,7 @@ constexpr const char* kUsage =
     "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
-    "  --every <seconds>         with --peer: keep reconnecting at that interval (poll gossip)\n"
+    "  --every <seconds>         with --peer: minimum reconnect interval; failed rounds back off to 300s max\n"
     "  --retries <n>             with --every: how many failures to survive before giving up (default 3, 0 = forever)\n"
     "  --identity <keyfile>      sign the handshake with this key, so a peer knows which key is speaking\n"
     "  --require-identity        refuse any peer that does not prove an identity (needs --identity)\n"
