@@ -893,18 +893,11 @@ int main(int argc, char** argv) {
 
             // Charge authenticated peers only after the connection-bound proof and allowlist check. Anonymous
             // peers remain covered by the pre-authentication source-IP limiter.
-            if (!authenticated_peer_id.empty() && !authenticated_sync_limits.allow(authenticated_peer_id)) {
+            if (!we_speak_first && !authenticated_peer_id.empty() &&
+                !authenticated_sync_limits.allow(authenticated_peer_id)) {
                 const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
                 std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\\n";
-                if (!we_speak_first) {
-                    (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
-                } else {
-                    std::uint8_t refusal_type = 0;
-                    std::string refusal_payload;
-                    if (taz::recv_message(sock, refusal_type, refusal_payload, &net_err, deadline) &&
-                        refusal_type == taz::kMsgNoBlock)
-                        std::cerr << "taznode: remote peer refused: " << refusal_payload << "\\n";
-                }
+                (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
                 return false;
             }
 
