@@ -127,13 +127,13 @@ int main() {
     // 1. usage errors: exit 2, nothing written
     {
         const std::string before = slurp(chain);
-        CHECK(run(base + " --serve 7001 --api 7002") == 2);                      // a node that never makes blocks would keep transactions for ever
+        CHECK(run(base + " --serve 7001 --api 7002 --serve-timeout 3") == 2);                      // a node that never makes blocks would keep transactions for ever
         CHECK(run(base + " --listen 7001 --api 7002") == 2);
         CHECK(run(base + " --peer 7001 --api 7002") == 2);
-        CHECK(run(base + " --serve 7001 --produce-every 1 --api 0") == 2);
-        CHECK(run(base + " --serve 7001 --produce-every 1 --api abc") == 2);
-        CHECK(run(base + " --serve 7001 --produce-every 1 --api 7001") == 2);     // the API and the peer port cannot be the same
-        CHECK(run(base + " --serve 7001 --produce-every 1 --api 7002 --api 7003") == 2);
+        CHECK(run(base + " --serve 7001 --produce-every 1 --api 0 --serve-timeout 3") == 2);
+        CHECK(run(base + " --serve 7001 --produce-every 1 --api abc --serve-timeout 3") == 2);
+        CHECK(run(base + " --serve 7001 --produce-every 1 --api 7001 --serve-timeout 3") == 2);     // the API and the peer port cannot be the same
+        CHECK(run(base + " --serve 7001 --produce-every 1 --api 7002 --api 7003 --serve-timeout 3") == 2);
         CHECK(slurp(chain) == before);
     }
     // 2. the whole path: POST /tx -> mempool -> block made by the node -> balance -> chain file
@@ -148,7 +148,7 @@ int main() {
             const std::string r0 = post(api_port, tx_json(t0));
             CHECK(status(r0) == 202);
             CHECK(balance_becomes(api_port, bob.address, "10"));                 // the node put it into a block by itself
-            CHECK(balance_of(api_port, alice.address) == "999990");
+            CHECK(balance_of(api_port, alice.address) == std::to_string(1000000 - 10 - FEE_TRANSFER_V1));
             // the same transaction again: its nonce is used, a refusal with a reason, not a second block entry
             const std::string again = post(api_port, tx_json(t0));
             CHECK(status(again) == 422);
@@ -166,7 +166,7 @@ int main() {
         node.join();
         CHECK(rc == 0);
         Chain after; std::string e2; CHECK(load_chain_json(chain, after, &e2));
-        CHECK(after.state().balance(bob.address) == 22 && after.state().balance(alice.address) == 999978);
+        CHECK(after.state().balance(bob.address) == 22 && after.state().balance(alice.address) == 1000000 - 22 - 3 * FEE_TRANSFER_V1);
         CHECK(after.state().nonce(alice.address) == 3);
     }
     // 3. --api alone is still read-only: POST /tx is not served there (it has no stop command, so the test ends it with pkill)

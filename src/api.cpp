@@ -11,6 +11,7 @@
 #include <condition_variable>
 #include <cstdint>
 #include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <string_view>
 #include <thread>
@@ -384,7 +385,7 @@ void drain_quiet(const Socket& socket) {
 }
 
 // POST /tx. One transaction per request. Every way of saying no has a status and a sentence.
-Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, const Socket& socket,
+Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, std::shared_mutex* chain_lock, const Socket& socket,
                  const RequestHeaders& headers, Deadline deadline, bool& body_read) {
     if (headers.transfer_encoding_seen)
         return error_response(400, "Bad Request", "Transfer-Encoding is not accepted; send the body with a Content-Length");
@@ -418,6 +419,9 @@ Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, cons
     std::size_t pending = 0;
     bool accepted = false;
     {
+        // Order: chain lock first, then pool. The node that owns the chain takes them in the same order to make a block.
+        std::shared_lock<std::shared_mutex> chain_guard;
+        if (chain_lock != nullptr) chain_guard = std::shared_lock<std::shared_mutex>(*chain_lock);
         std::lock_guard lock(pool_mutex);
         accepted = pool.submit(tx, chain.state(), chain.height(), &why, &reject);
         pending = pool.size();
@@ -433,7 +437,7 @@ Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, cons
 }
 
 void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
-                const std::vector<std::string>& allowed_origins, Mempool* pool, std::mutex* pool_mutex) {
+                const std::vector<std::string>& allowed_origins, Mempool* pool, std::mutex* pool_mutex, std::shared_mutex* chain_lock) {
     const Deadline deadline = std::chrono::steady_clock::now() + kRequestTimeout;
     std::string line;
     if (!read_request_line(socket, line, deadline)) {
@@ -498,7 +502,7 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         }
         bool body_read = false;
         guard.armed = true;   // a POST with no Content-Length may still send a body; take it before closing (Windows resets otherwise)
-        const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline, body_read);
+        const Response r = post_tx(chain, *pool, *pool_mutex, chain_lock, socket, headers, deadline, body_read);
         if (r.status != 0) send_response(socket, r, cors_origin);
         if (body_read) guard.armed = false;
         return;
@@ -513,7 +517,13 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
             : "Only GET is allowed; this API is read-only"), cors_origin);
         return;
     }
-    send_response(socket, route_get(chain, path, query), cors_origin);
+    Response answer;
+    {
+        std::shared_lock<std::shared_mutex> chain_guard;   // the node may be adding a block: read a settled chain
+        if (chain_lock != nullptr) chain_guard = std::shared_lock<std::shared_mutex>(*chain_lock);
+        answer = route_get(chain, path, query);
+    }
+    send_response(socket, answer, cors_origin);
 }
 
 }  // namespace
@@ -522,6 +532,8 @@ struct ApiServer::Impl {
     const Chain* chain{nullptr};
     Mempool* pool{nullptr};      // set only by the start() that takes one: without it the API is read-only
     std::mutex pool_mutex;
+    std::mutex* pool_lock{&pool_mutex};      // the caller's, when it brought its own (ApiLocks)
+    std::shared_mutex* chain_lock{nullptr};  // null: the chain is never changed while the API runs
     std::vector<std::string> allowed_origins;
     Listener listener;
     std::atomic<bool> stopping{false};
@@ -549,16 +561,18 @@ struct ApiServer::Impl {
             try {
                 std::thread([this, peer = std::move(peer)]() mutable {
                     try {
-                        serve_one(*chain, peer, listener.port, allowed_origins, pool, &pool_mutex);
+                        serve_one(*chain, peer, listener.port, allowed_origins, pool, pool_lock, chain_lock);
                     } catch (...) {
                         // A malformed request or allocation failure must not terminate the node process.
                     }
                     peer.close();
                     {
+                        // Notified under the lock: stop() may only see zero once this thread is done with `idle`, or
+                        // it destroys the condition variable while notify_all() is still running (ThreadSanitizer).
                         std::lock_guard lock(mutex);
                         active.fetch_sub(1, std::memory_order_acq_rel);
+                        idle.notify_all();
                     }
-                    idle.notify_all();
                 }).detach();
             } catch (...) {
                 peer.close();
@@ -592,6 +606,22 @@ bool ApiServer::start(const Chain& chain, Mempool& pool, std::uint16_t port,
     }
     impl_->pool = &pool;
     if (!start(chain, port, allowed_origins, error)) { impl_->pool = nullptr; return false; }
+    return true;
+}
+
+bool ApiServer::start(const Chain& chain, Mempool& pool, ApiLocks locks, std::uint16_t port,
+                      const std::vector<std::string>& allowed_origins, std::string* error) {
+    if (!impl_ || impl_->started) {
+        if (error) *error = "API server is already started";
+        return false;
+    }
+    if (locks.pool == nullptr || locks.chain == nullptr) {
+        if (error) *error = "ApiLocks needs both locks";
+        return false;
+    }
+    impl_->pool_lock = locks.pool;
+    impl_->chain_lock = locks.chain;
+    if (!start(chain, pool, port, allowed_origins, error)) { impl_->pool_lock = &impl_->pool_mutex; impl_->chain_lock = nullptr; return false; }
     return true;
 }
 

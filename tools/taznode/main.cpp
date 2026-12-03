@@ -11,6 +11,7 @@
 #include "taz/fork.hpp"
 #include "taz/auth.hpp"
 #include "taz/api.hpp"
+#include "taz/mempool.hpp"
 #include "taz/peer_limits.hpp"
 #include "taz/tls.hpp"
 #include "taz/tls_transport.hpp"
@@ -24,6 +25,8 @@
 #include <set>
 #include <fstream>
 #include <thread>
+#include <shared_mutex>
+#include <mutex>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -56,7 +59,8 @@ constexpr const char* kUsage =
     "  --produce-every <seconds> with --serve (1..3600): make an empty block every N seconds, signed with --key-file\n"
     "                            (a chain that declares producers needs the key of one of them); then --max-peers\n"
     "                            does not apply unless given, and --serve-timeout still stops the node\n"
-    "  --api <port>              read-only HTTP API on 127.0.0.1 (GET only; disabled by default)\n"
+    "  --api <port>              HTTP API on 127.0.0.1 (disabled by default). Alone: read-only, GET only. With --serve and --produce-every:\n"
+    "                            also POST /tx, a signed transaction that this node puts into its next block\n"
     "  --api-allow-origin <origin> allow exact browser Origin (repeatable; default: none)\n"
     "  --max-peers <n>           how many peers --serve accepts before stopping (default 5)\n"
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
@@ -474,7 +478,7 @@ int main(int argc, char** argv) {
 
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
     // block production or peer sync, so its concurrent readers always observe a stable Chain object.
-    if (!api_port_text.empty()) {
+    if (!api_port_text.empty() && serve_port.empty()) {
         if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset ||
             !every_text.empty() || !retries_text.empty() || !max_peers_text.empty() || !serve_timeout_text.empty())
             return usage_error("--api is a read-only service mode; do not combine it with peer sync, --transfer, --register-asset or --transfer-asset");
@@ -564,6 +568,27 @@ int main(int argc, char** argv) {
                 return usage_error("--max-peers must be between 1 and 1000");
             max_peers = value;
         }
+
+        // --api next to --serve: the API takes transactions and the producer puts them into blocks, so it only makes
+        // sense on a node that produces; anything else would keep transactions for ever and say yes to each of them.
+        std::uint16_t api_port = 0;
+        const bool serve_api = !api_port_text.empty();
+        if (serve_api) {
+            if (produce_every == 0)
+                return usage_error("--api with --serve needs --produce-every: this node must make the blocks that carry the transactions it accepts");
+            if (!parse_port(api_port_text, api_port)) return usage_error("--api port must be a decimal number between 1 and 65535");
+            if (api_port == port) return usage_error("--api and --serve cannot use the same port");
+        }
+        // The chain and the pool are shared with the API threads. The serve loop is the only writer of the chain: it
+        // takes chain_lock exclusively for each change; the API takes it shared. Order everywhere: chain, then pool.
+        std::shared_mutex chain_lock;
+        std::mutex pool_lock;
+        taz::Mempool pool;
+        auto prune_pool = [&]() {
+            std::lock_guard<std::mutex> guard(pool_lock);
+            pool.prune_stale(chain.state(), chain.height());
+            pool.drop_expired(chain.height() + 1);
+        };
 
         // A producing node signs with the key it was given. Check that key now, before the port is opened: a node that
         // would only find out at its first block that it has no right to make one has been running for nothing.
@@ -695,7 +720,11 @@ int main(int argc, char** argv) {
                 // A block with timestamp INT64_MAX is valid on its own and freezes the chain forever, because
                 // every honest block after it must be "strictly greater". A peer's block is therefore only
                 // accepted within the same clock slack this node allows itself when producing.
-                const taz::ChainResult result = chain.accept_block(block, now_seconds() + chain.max_future_seconds());
+                taz::ChainResult result;
+                {
+                    std::unique_lock<std::shared_mutex> writing(chain_lock);
+                    result = chain.accept_block(block, now_seconds() + chain.max_future_seconds());
+                }
                 if (!result.ok) {
                     std::cerr << "taznode: the peer sent a block we cannot accept: " << result.error << "\n";
                     ok = false;
@@ -724,6 +753,7 @@ int main(int argc, char** argv) {
                     std::exit(3);
                 }
             }
+            if (added > 0) prune_pool();
             if (added > 0)
                 std::cout << "taznode: accepted " << added << " block(s), height is now " << chain.height() << "\n";
             return ok;
@@ -982,7 +1012,11 @@ int main(int argc, char** argv) {
                               << " - stopping rather than running ahead of the file\n";
                     std::exit(3);
                 }
-                chain = std::move(candidate);
+                {
+                    std::unique_lock<std::shared_mutex> writing(chain_lock);
+                    chain = std::move(candidate);
+                }
+                prune_pool();
                 std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
                           << ", took the peer's chain (tip " << taz::to_hex(chain.blocks().back().hash()) << ")\n";
                 return true;
@@ -1085,6 +1119,16 @@ int main(int argc, char** argv) {
             // would use up the quota and stop the node.
             std::uint64_t served = 0;
             taz::PeerRateLimiter peer_limits;
+            taz::ApiServer api;
+            if (serve_api) {
+                std::string api_err;
+                if (!api.start(chain, pool, taz::ApiServer::ApiLocks{&chain_lock, &pool_lock}, api_port, api_allow_origins, &api_err)) {
+                    std::cerr << "taznode: cannot start HTTP API: " << api_err << "\n";
+                    taz::net_cleanup();
+                    return 3;
+                }
+                std::cout << "taznode: HTTP API listening on 127.0.0.1:" << api.port() << " (GET, and POST /tx into this node's blocks)" << std::endl;
+            }
             // A node that can only be stopped by killing it leaks a process in CI and hides a hang as a timeout.
             const taz::Deadline serve_deadline =
                 serve_timeout == 0 ? taz::no_deadline()
@@ -1115,10 +1159,25 @@ int main(int argc, char** argv) {
                                       << ") is beyond this clock; waiting\n";
                         } else {
                             const std::int64_t stamp = now > tip_time ? now : tip_time + 1;
-                            const std::vector<taz::Transaction> none;
-                            const taz::ChainResult made = chain.producers().empty()
-                                ? chain.append_block(none, stamp, now + chain.max_future_seconds())
-                                : chain.append_block_signed(none, stamp, produce_sk, produce_pk, now + chain.max_future_seconds());
+                            taz::ChainResult made;
+                            std::vector<taz::Transaction> txs;
+                            {
+                                // Chain first, then pool: the same order the API uses. The pool's transactions are chosen
+                                // against the state they will be applied to, so none of them can be refused by the block.
+                                std::unique_lock<std::shared_mutex> writing(chain_lock);
+                                {
+                                    std::lock_guard<std::mutex> guard(pool_lock);
+                                    txs = pool.select(chain.state(), chain.height(), taz::MAX_BLOCK_TXS);
+                                }
+                                made = chain.producers().empty()
+                                    ? chain.append_block(txs, stamp, now + chain.max_future_seconds())
+                                    : chain.append_block_signed(txs, stamp, produce_sk, produce_pk, now + chain.max_future_seconds());
+                            }
+                            if (made.ok) {
+                                std::lock_guard<std::mutex> guard(pool_lock);
+                                pool.remove_included(txs);
+                            }
+                            prune_pool();
                             if (!made.ok) {
                                 // With several producers it is not always our turn; that is a skipped tick, not a crash.
                                 std::cerr << "taznode: no block this time: " << made.error << "\n";
@@ -1130,7 +1189,7 @@ int main(int argc, char** argv) {
                                     return 3;
                                 }
                                 std::cout << "taznode: produced block height=" << chain.height()
-                                          << " hash=" << taz::to_hex(chain.blocks().back().hash())
+                                          << " hash=" << taz::to_hex(chain.blocks().back().hash()) << " transactions=" << txs.size()
                                           << (chain.producers().empty() ? " (unsigned: this chain declares no producers)" : " (signed by the producer)")
                                           << std::endl;
                             }
