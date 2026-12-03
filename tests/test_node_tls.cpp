@@ -91,18 +91,24 @@ int main() {
     const fs::path dir = fs::temp_directory_path() / "taz-node-tls-cli-tests";
     std::error_code ec;
     fs::create_directories(dir, ec);
-    const auto chain_file = (dir / "chain.json").string();
+    const auto server_chain_file = (dir / "server-chain.json").string();
+    const auto client_chain_file = (dir / "client-chain.json").string();
     const auto a_cert = (dir / "a.crt").string(), a_key = (dir / "a.key").string();
     const auto b_cert = (dir / "b.crt").string(), b_key = (dir / "b.key").string();
     const auto server_log = (dir / "server.log").string(), client_log = (dir / "client.log").string();
-    fs::remove(chain_file, ec);
+    fs::remove(server_chain_file, ec); fs::remove(client_chain_file, ec);
     taz::PrivKey sk0{}, sk1{}; taz::PubKey pk0{}, pk1{};
     CHECK(taz::generate_keypair(sk0, pk0)); CHECK(taz::generate_keypair(sk1, pk1));
     taz::Chain chain;
     CHECK(chain.init_genesis(taz::address_from_pubkey(pk0), 1000, taz::address_from_pubkey(pk1), 0));
     std::string error;
-    CHECK(taz::save_chain_json(chain, chain_file, &error, true));
+    CHECK(taz::save_chain_json(chain, client_chain_file, &error, true));
     const std::string genesis = taz::to_hex(chain.genesis_commitment());
+    const auto now = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    const std::vector<taz::Transaction> no_transactions;
+    CHECK(chain.append_block(no_transactions, now, now + 120).ok);
+    CHECK(taz::save_chain_json(chain, server_chain_file, &error, true));
     write_file(a_cert, cert_a); write_file(a_key, key_a);
     write_file(b_cert, cert_b); write_file(b_key, key_b);
 
@@ -115,12 +121,13 @@ int main() {
     const unsigned short port = reserved.port;
     reserved.socket.close();
     const std::string exe = quote(TAZ_NODE_BINARY);
-    const std::string common = " --chain " + quote(chain_file) + " --expect-genesis " + genesis;
-    const std::string server = exe + common + " --serve " + std::to_string(port) +
+    const std::string server_common = " --chain " + quote(server_chain_file) + " --expect-genesis " + genesis;
+    const std::string client_common = " --chain " + quote(client_chain_file) + " --expect-genesis " + genesis;
+    const std::string server = exe + server_common + " --serve " + std::to_string(port) +
         " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
         " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b +
         " > " + quote(server_log) + " 2>&1";
-    const std::string client = exe + common + " --peer 127.0.0.1:" + std::to_string(port) +
+    const std::string client = exe + client_common + " --peer 127.0.0.1:" + std::to_string(port) +
         " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
         " --tls-fingerprint " + fp_a + " > " + quote(client_log) + " 2>&1";
 
@@ -131,6 +138,12 @@ int main() {
     server_thread.join();
     CHECK(client_rc == 0);
     CHECK(server_rc == 0);
+    taz::Chain synced;
+    taz::LoadOptions load_options;
+    load_options.expected_genesis_commitment = chain.genesis_commitment();
+    load_options.require_genesis_pin = true;
+    CHECK(taz::load_chain_json(client_chain_file, synced, &error, load_options));
+    CHECK(synced.height() == 1);
     if (client_rc != 0 || server_rc != 0) {
         std::ifstream s(server_log), c(client_log);
         std::cerr << "server log:\n" << s.rdbuf() << "\nclient log:\n" << c.rdbuf() << "\n";
