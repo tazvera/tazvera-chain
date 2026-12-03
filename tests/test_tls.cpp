@@ -68,8 +68,8 @@ static TlsConfig config(const std::string& cert, const std::string& key, const s
 static void valid_pair(Fixture& f) {
     std::string err, server_err, server_seen; Listener listener;
     CHECK(listen_loopback(0, listener, &err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_ok=false; Hash32 server_saw_client{};
     const Deadline deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -88,7 +88,7 @@ static void valid_pair(Fixture& f) {
 }
 static void plaintext_client_is_refused(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(server_ctx!=nullptr); if(!server_ctx)return;
     bool refused=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,d))return;
@@ -100,7 +100,7 @@ static void plaintext_client_is_refused(Fixture& f) {
 }
 static void stalled_handshake_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(server_ctx!=nullptr); if(!server_ctx)return;
     bool refused=false; long long elapsed=-1;
     std::thread server([&]{Socket peer; const Deadline a=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -115,7 +115,7 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
 }
 static void stalled_client_handshake_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(client_ctx!=nullptr); if(!client_ctx)return;
     std::thread server([&]{Socket peer; const Deadline accept_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         if(!accept_one(listener.socket,peer,&server_err,accept_deadline))return;
@@ -131,8 +131,8 @@ static void stalled_client_handshake_is_cut_off(Fixture& f) {
 }
 static void stalled_tls_read_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline handshake_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,handshake_deadline))return;
@@ -214,7 +214,7 @@ static void wrong_ca_rejected(Fixture& f) {
 }
 static void wrong_fingerprint_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,std::string(64,'0')),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -224,8 +224,8 @@ static void wrong_fingerprint_rejected(Fixture& f) {
 }
 static void wrong_peer_certificate_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_rejected=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket s; if(!accept_one(listener.socket,s,&server_err,d))return;
@@ -235,7 +235,7 @@ static void wrong_peer_certificate_rejected(Fixture& f) {
 }
 static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
-    auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
     CHECK(mismatch==nullptr); CHECK(err.find("private key file")!=std::string::npos || err.find("do not match")!=std::string::npos);
     TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
     auto no_trust=TlsContext::make_server(missing,&err);
@@ -243,7 +243,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     TlsConfig malformed=config(f.a_cert,f.a_key,"not-a-fingerprint");
     auto bad_pin=TlsContext::make_client(malformed,&err);
     CHECK(bad_pin==nullptr); CHECK(err.find("64 hexadecimal")!=std::string::npos);
-    TlsConfig absent=config((f.dir/"missing.crt").string(),f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26");
+    TlsConfig absent=config((f.dir/"missing.crt").string(),f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317");
     auto bad_cert=TlsContext::make_server(absent,&err);
     CHECK(bad_cert==nullptr); CHECK(err.find("certificate file")!=std::string::npos);
 }
