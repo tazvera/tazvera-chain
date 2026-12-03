@@ -9,7 +9,7 @@ Correct status: chain_id is bound to the genesis commitment, but it is currently
 
 ## 2. Peer addressing
 
-With --listen-on <IPv4>, a node can listen for inbound connections on the specified address, including 0.0.0.0. However, --peer currently accepts only a port and connects to 127.0.0.1 through connect_loopback(). Therefore, external inbound listening exists, but complete two-way remote peer addressing does not.
+The current CLI supports `--listen-on <IPv4>` for inbound binding and `--peer <IPv4>:<port>` for outbound remote IPv4 dialing. The legacy `--peer <port>` form remains loopback-only. DNS names and IPv6 are not supported. The implementation exists, but a two-machine connection/sync test is still required before testnet readiness is claimed.
 
 ## 3. API and Explorer
 
