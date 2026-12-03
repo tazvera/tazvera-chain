@@ -63,8 +63,27 @@ int main() {
         CHECK(limits.tracked_sources() == 1);
     }
 
+    // Outbound retry delay doubles after consecutive failures, caps at five minutes,
+    // resets when the caller passes zero failures, and never shortens the base interval.
+    {
+        CHECK(outbound_retry_delay_seconds(1, 0) == 1);
+        CHECK(outbound_retry_delay_seconds(1, 1) == 1);
+        CHECK(outbound_retry_delay_seconds(1, 2) == 2);
+        CHECK(outbound_retry_delay_seconds(1, 3) == 4);
+        CHECK(outbound_retry_delay_seconds(1, 9) == 256);
+        CHECK(outbound_retry_delay_seconds(1, 10) == 300);
+        CHECK(outbound_retry_delay_seconds(1, 1000) == 300);
+        CHECK(outbound_retry_delay_seconds(60, 1) == 60);
+        CHECK(outbound_retry_delay_seconds(60, 2) == 120);
+        CHECK(outbound_retry_delay_seconds(60, 3) == 240);
+        CHECK(outbound_retry_delay_seconds(60, 4) == 300);
+        CHECK(outbound_retry_delay_seconds(3600, 100) == 3600);
+        CHECK(outbound_retry_delay_seconds(0, 5) == 0);
+        CHECK(outbound_retry_delay_seconds(10, 5, 25) == 25);
+    }
+
     if (failures == 0) {
-        std::cout << "peer rate-limit tests: all passed (3 cases)\n";
+        std::cout << "peer rate-limit tests: all passed (4 cases)\n";
         return 0;
     }
     std::cerr << "peer rate-limit tests: " << failures << " failure(s)\n";
