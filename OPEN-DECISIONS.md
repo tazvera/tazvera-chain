@@ -395,8 +395,31 @@ Errors are `{"error":"<sentence>"}`. Nothing is accepted silently: a request tha
 
 ## NOT done here (and why) — please decide
 
-- **taznode does not turn this on.** `taznode --api` stays read-only. The reason is concurrency: the serve loop writes the chain (accepting blocks, producing blocks) while API threads read it, and today that is avoided by `--api` being a mode of its own. Wiring "API accepts transactions **and** the producing node puts them in blocks" needs a lock around the chain (or a snapshot per request) and a rule for when a producing tick takes from the pool. Without that, a flag would accept transactions into a pool that nothing empties, which would be misleading. That is the natural next step (`--api-accept-tx` together with `--serve --produce-every`); say when.
+- **taznode does not turn this on.** (Superseded: see the `--serve --produce-every --api` section below.) `taznode --api` stays read-only. The reason is concurrency: the serve loop writes the chain (accepting blocks, producing blocks) while API threads read it, and today that is avoided by `--api` being a mode of its own. Wiring "API accepts transactions **and** the producing node puts them in blocks" needs a lock around the chain (or a snapshot per request) and a rule for when a producing tick takes from the pool. Without that, a flag would accept transactions into a pool that nothing empties, which would be misleading. That is the natural next step (`--api-accept-tx` together with `--serve --produce-every`); say when.
 - **No gossip.** A transaction accepted by one node stays in that node's pool; it is not sent to peers (the mempool was never a network protocol).
 - **No `GET /mempool` or `GET /tx/<id>`** for a wallet to poll. A wallet can see its transaction by the block that includes it (`GET /block/<n>`).
 - **No fee market, no replace-by-fee.** A second transaction with the same nonce is refused (422).
 - **Rate limits per client address** are not added; the connection cap (8) and the pool limits are the only brakes.
+
+---
+
+## `--serve --produce-every --api`: transactions from a wallet into the node's own blocks
+
+Status: **done**, for a node that produces. `taznode --serve P --produce-every N --api A` now serves `POST /tx` (the endpoint from #142) and the producer puts what is in the pool into its next block.
+
+| Question | Decision |
+|---|---|
+| Where does a posted transaction go? | Into the node's mempool; at each `--produce-every` tick the producer takes `Mempool::select()` (only transactions that apply cleanly to the state the block is built on, at most `MAX_BLOCK_TXS`) into the block it makes. Included ones leave the pool; stale/expired ones are pruned after every block, ours or a peer's. |
+| `--api` with `--serve` but no `--produce-every`? | Usage error (exit 2). A node that never makes blocks would say "accepted" and keep the transaction for ever. |
+| `--api` alone? | Unchanged: read-only, GET only, `POST /tx` is not served. |
+| Same port for `--api` and `--serve`? | Usage error (exit 2). |
+| Locking | One `shared_mutex` for the chain, one `mutex` for the pool, order always chain then pool. The serve loop is the only writer of the chain: it takes the chain lock exclusively for each change (a peer's block, a fork switch, a block it makes); every API read and the check inside `POST /tx` take it shared. The body of a request is read without holding anything, so a stalled client cannot stop block production. |
+| Fork switch | The pool is pruned after the chain is replaced; transactions that no longer apply are dropped. A transaction that was in the abandoned block is **not** put back (see below). |
+
+NOT done / please decide:
+1. A transaction in a block that loses a fork is gone; the wallet must send it again. Re-adding it to the pool needs a decision on how far back to look.
+2. The pool is in memory only. A restart forgets pending transactions (a wallet that got 202 and no block should look at the nonce and resend).
+3. Transactions are not relayed to peers (no gossip): a transaction posted to a node that is not the producer waits in that node's pool and is never included. Only the producing node's API is useful for sending, until relay exists.
+4. Several producers (F7 slots): a transaction waits for the node that holds the turn; the node posted to only includes it when it is its own turn.
+
+Also fixed on the way (found by ThreadSanitizer, older than this change): `ApiServer` could destroy its condition variable while a finishing request thread was still notifying it, at shutdown.

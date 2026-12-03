@@ -245,6 +245,13 @@ target_compile_definitions(taz_node_connect_to_tests PRIVATE TAZ_NODE_BINARY="$<
 add_dependencies(taz_node_connect_to_tests taznode)
 add_test(NAME taz_node_connect_to_tests COMMAND taz_node_connect_to_tests)
 set_tests_properties(taz_node_connect_to_tests PROPERTIES PASS_REGULAR_EXPRESSION "node connect-to tests: all passed")
+
+add_executable(taz_node_serve_api_tx_tests tests/test_node_serve_api_tx.cpp)
+target_link_libraries(taz_node_serve_api_tx_tests PRIVATE tazcore)
+target_compile_definitions(taz_node_serve_api_tx_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
+add_dependencies(taz_node_serve_api_tx_tests taznode)
+add_test(NAME taz_node_serve_api_tx_tests COMMAND taz_node_serve_api_tx_tests)
+set_tests_properties(taz_node_serve_api_tx_tests PROPERTIES PASS_REGULAR_EXPRESSION "node serve\\+api tx tests: all passed")
 add_executable(taz_node_init_producers_tests tests/test_node_init_producers.cpp)
 target_link_libraries(taz_node_init_producers_tests PRIVATE tazcore)
 target_compile_definitions(taz_node_init_producers_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")

@@ -3,6 +3,8 @@
 #include "taz/mempool.hpp"
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <shared_mutex>
 #include <string>
 #include <vector>
 
@@ -32,6 +34,12 @@ public:
     // With a mempool: POST /tx accepts one signed transaction as JSON and puts it in `pool`. The pool must outlive
     // the server; the server serialises its own access to it, and the chain is only read.
     bool start(const Chain& chain, Mempool& pool, std::uint16_t port,
+               const std::vector<std::string>& allowed_origins, std::string* error = nullptr);
+    // For a node that adds blocks and takes transactions out of `pool` while the API runs. The caller owns both locks
+    // and must hold `chain` exclusively while it changes the chain and `pool` while it changes the pool; the API takes
+    // `chain` shared for every read and for POST /tx's check, then `pool`. Always in that order.
+    struct ApiLocks { std::shared_mutex* chain{nullptr}; std::mutex* pool{nullptr}; };
+    bool start(const Chain& chain, Mempool& pool, ApiLocks locks, std::uint16_t port,
                const std::vector<std::string>& allowed_origins, std::string* error = nullptr);
     void wait();
     void stop();
