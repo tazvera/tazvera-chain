@@ -6,9 +6,9 @@ This repository is an experimental C++26 chain prototype. Its `taznode` executab
 
 ## Current node capabilities and limits
 
-**Can:** create/load a chain with a trusted genesis pin; sign and validate transactions/blocks; run `--serve`/`--listen`; dial loopback with `--peer <port>` or a remote IPv4 endpoint with `--peer <address>:<port>`; bind inbound connections with `--listen-on`; synchronize bounded missing-block batches; authenticate peer keys with the signed hello and optional allowlist; and use optional TLS 1.3 with an operator certificate/key and CA or SHA-256 fingerprint trust. Inbound per-source attempt throttling and failure cooldown are also implemented.
+**Can:** create/load a chain with a trusted genesis pin; sign and validate transactions/blocks; run `--serve`/`--listen`; dial loopback with `--peer <port>` or a remote IPv4 endpoint with `--peer <address>:<port>`; bind inbound connections with `--listen-on`; synchronize bounded missing-block batches; authenticate peer keys with the signed hello and optional allowlist; and use optional TLS 1.3 with an operator certificate/key and CA or SHA-256 fingerprint trust. Inbound per-source attempt throttling/failure cooldown and outbound exponential retry backoff are also implemented.
 
-**Cannot:** provide consensus or finality, automatically fail over when a producer stops, perform DNS/IPv6 peer dialing, or claim cross-machine readiness without a recorded two-machine test. F4 resource protection is partial: global/authenticated sync-work budgets and outbound retry backoff remain open. TLS is opt-in and does not replace peer identity authorization. `--produce-every <seconds>` creates empty blocks only; it is not a mempool.
+**Cannot:** provide consensus or finality, automatically fail over when a producer stops, perform DNS/IPv6 peer dialing, or claim cross-machine readiness without a recorded two-machine test. F4 resource protection is partial: global/authenticated sync-work budgets and redundant-sync cooldown remain open. TLS is opt-in and does not replace peer identity authorization. `--produce-every <seconds>` creates empty blocks only; it is not a mempool.
 
 ## What this package includes
 
