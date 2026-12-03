@@ -32,3 +32,8 @@ An explicit LAN address is narrower than `0.0.0.0`. TLS protects the transport o
 **Run nodes only on a trusted home Wi-Fi network for local testing. Do not run them on public Wi-Fi, shared networks, or internet-facing hosts.** Keep the firewall enabled and allow only the required port on the private network profile. Use test-only keys and data; do not share private keys or secrets.
 
 This is an experimental prototype. It has not been established as safe for public-network or production use.
+
+
+## Authenticated peer sync-attempt budget (F4)
+
+After a peer completes the connection-bound identity proof and passes the allowlist check, inbound sessions are charged to a per-identity budget. The default limit is **4 inbound sessions per authenticated identity in each 60-second window**. This is enforced before the node confirms the session or begins sync, including sessions whose advertised tip is already current. The identity table is capped at 1,024 entries; stale entries are eligible for eviction. Anonymous peers do not receive an identity budget and remain subject to the pre-authentication source-IP attempt limiter. This is a bounded per-process control, not a Sybil defense or a global budget across multiple node processes.
