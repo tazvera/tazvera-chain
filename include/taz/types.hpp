@@ -22,6 +22,9 @@ using Signature = std::array<std::uint8_t, 64>;
 inline constexpr std::string_view CORE_VERSION = "9.3";
 inline constexpr std::uint32_t PROTOCOL_VERSION = 3;
 inline constexpr std::string_view CHAIN_ID = "tazvera-local-prototype-v1";
+// The number JSON-RPC wallets use for this chain (eth_chainId). A devnet value that is not registered anywhere; the real one
+// must be chosen and listed (chainid.network) before the chain is public. CHAIN_ID above stays the name the chain commits to.
+inline constexpr std::uint64_t CHAIN_ID_NUMBER = 7788;
 inline constexpr Amount FEE_TRANSFER_V1 = 1000;
 inline constexpr std::size_t MAX_BLOCK_TXS = 7000;
 inline constexpr std::uint64_t LIMIT_WINDOW_BLOCKS = 1000;
