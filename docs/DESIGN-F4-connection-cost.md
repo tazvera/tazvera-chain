@@ -6,7 +6,7 @@ Reviewed against main at `28d790b`.
 
 **Current behavior:** the node has a block-based sync path, not the old whole-chain transfer path. It compares peer height and tip hash, skips transfer when the tip matches, and otherwise exchanges bounded batches (up to 200 blocks per batch). Receive work is bounded by a 60-second deadline and 4 MiB byte budget; each received block is parsed and validated against the local chain. These are useful per-sync work limits, but they are not connection/request rate limits. The CLI now supports remote IPv4 dialing with `--peer <address>:<port>`; the legacy `--peer <port>` form still dials `127.0.0.1:<port>`. Remote dialing does not itself prove cross-machine sync/TLS readiness; that requires a recorded two-machine test.
 
-**Still open (F4):** the first inbound per-source attempt throttle is now implemented, but authenticated-peer budgets, global work budgets, redundant-sync cooldown, and outbound retry backoff remain open. Repeated attempts from distributed sources can still consume bounded work repeatedly. This document is a design proposal for the remaining resource-abuse controls, not a claim that all F4 protections exist. Recheck the implementation before applying this design to a later commit.
+**Still open (F4):** inbound per-source attempt throttling and outbound retry backoff are implemented. Authenticated-peer budgets, global work budgets, and redundant-sync cooldown remain open. Repeated attempts from distributed sources can still consume bounded work repeatedly. This document is a design proposal for the remaining resource-abuse controls, not a claim that all F4 protections exist. Recheck the implementation before applying this design to a later commit.
 
 ## Implemented first slice — inbound attempt throttle
 
@@ -17,7 +17,7 @@ The node now applies the following hard-coded limits to inbound `--listen` and `
 - The in-memory source table is capped at 1,024 entries; when full, expired entries are pruned and new unknown sources are refused if no safe slot is available.
 - The current server accepts and processes peers serially, so at most one handshake/sync exchange is active in the process.
 
-This is deliberately only the first F4 slice. It does not claim to provide a global CPU/byte budget, authenticated-identity budgets, redundant-tip cooldown, or outbound retry backoff. The server currently processes accepted peers serially, so active inbound handshake/sync concurrency is one per process; that is not a process-wide budget across multiple node instances. IP-based throttling can affect multiple honest nodes behind one NAT and can be bypassed by distributed source addresses. These limits must be measured and revisited before public testnet use.
+The inbound throttle and outbound retry backoff are deliberately partial F4 slices. They do not provide a global CPU/byte budget, authenticated-identity budgets, or redundant-tip cooldown. The server currently processes accepted peers serially, so active inbound handshake/sync concurrency is one per process; that is not a process-wide budget across multiple node instances. IP-based throttling can affect multiple honest nodes behind one NAT and can be bypassed by distributed source addresses. These limits must be measured and revisited before public testnet use.
 
 ## Threat and invariants
 
@@ -36,13 +36,14 @@ A remote peer must not be able to multiply CPU, memory, or disk work by reconnec
 
 ## Recommendation for the remaining F4 work
 
-The existing tip comparison, bounded block batches, receive deadline/byte budget, and per-block validation should be retained. Add layered connection/request controls, not a single per-peer limit:
+The existing tip comparison, bounded block batches, receive deadline/byte budget, per-block validation, inbound IP throttle, and outbound exponential retry backoff should be retained. Add layered connection/request controls, not a single per-peer limit:
 
 1. **Before authentication:** global concurrent-handshake cap, per-source-IP token bucket, bounded frame/stream sizes, and a single absolute handshake deadline. Keep the current pre-allocation length checks.
 2. **After authenticated hello:** maintain a bounded per-identity connection/sync budget plus a global sync-work budget. Charge an attempt before parsing; impose a cooldown for failed or unchanged-tip requests.
 3. **Tip-first protocol:** exchange chain ID/genesis pin, height, and tip hash in a bounded authenticated status message. If the known tip matches, do no chain replay. If it differs, request bounded missing blocks (or a bounded checkpoint/snapshot format only after it has its own validation design). Validate each received block once against the local tip; never trust a peer's claimed height/hash as proof.
 4. **Bound work:** cap outstanding syncs, response bytes, blocks per batch, and total validation work/time. Reject over-budget requests before allocating or replaying a chain. Make limits configurable only within safe hard ceilings.
-5. **Observability:** expose counters for rejected connections, redundant syncs, bytes, blocks validated, and budget exhaustion; avoid logging private keys or full sensitive payloads.
+5. **Outbound retry backoff (implemented):** `--every` is the minimum retry interval. After consecutive failed `--peer` rounds, the delay is `base × 2^(failures−1)`, capped at 300 seconds (never below the configured base). A successful round resets the failure count and returns to the base interval. `--retries` still limits consecutive failed rounds; `--retries 0` keeps retrying. This reduces repeated connection attempts but does not replace per-identity or global budgets.
+6. **Observability:** expose counters for rejected connections, redundant syncs, bytes, blocks validated, and budget exhaustion; avoid logging private keys or full sensitive payloads.
 
 ### Tests required before the remaining F4 work is accepted
 
