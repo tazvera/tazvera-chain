@@ -82,4 +82,43 @@ void PeerRateLimiter::record_result(std::string_view source, bool success, TimeP
     }
 }
 
+
+AuthenticatedPeerSyncLimiter::AuthenticatedPeerSyncLimiter(Config config) : config_(std::move(config)) {
+    if (config_.max_attempts_per_window == 0) config_.max_attempts_per_window = 1;
+    if (config_.window <= std::chrono::seconds::zero()) config_.window = std::chrono::seconds(1);
+    if (config_.max_tracked_identities == 0) config_.max_tracked_identities = 1;
+}
+
+void AuthenticatedPeerSyncLimiter::prune(TimePoint now) {
+    for (auto it = entries_.begin(); it != entries_.end();) {
+        if (now - it->second.last_seen >= config_.window)
+            it = entries_.erase(it);
+        else
+            ++it;
+    }
+}
+
+bool AuthenticatedPeerSyncLimiter::allow(std::string_view identity, TimePoint now) {
+    if (identity.empty()) return false;
+    auto it = entries_.find(identity);
+    if (it == entries_.end()) {
+        prune(now);
+        if (entries_.size() >= config_.max_tracked_identities) return false;
+        Entry fresh;
+        fresh.window_started = now;
+        fresh.last_seen = now;
+        it = entries_.emplace(std::string(identity), fresh).first;
+    }
+
+    Entry& entry = it->second;
+    if (now - entry.window_started >= config_.window) {
+        entry.window_started = now;
+        entry.attempts = 0;
+    }
+    if (entry.attempts >= config_.max_attempts_per_window) return false;
+    entry.last_seen = now;
+    ++entry.attempts;
+    return true;
+}
+
 }  // namespace taz
