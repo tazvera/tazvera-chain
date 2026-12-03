@@ -150,7 +150,7 @@ static void ca_client_requires_peer_name(Fixture& f) {
 static void wrong_ca_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     TlsConfig server_config; server_config.certificate_file=f.a_cert; server_config.private_key_file=f.a_key; server_config.ca_file=f.a_cert;
-    TlsConfig client_config; client_config.certificate_file=f.b_cert; client_config.private_key_file=f.b_key; client_config.ca_file=f.b_cert;
+    TlsConfig client_config; client_config.certificate_file=f.b_cert; client_config.private_key_file=f.b_key; client_config.ca_file=f.b_cert; client_config.peer_name="tazvera-test-a";
     auto server_ctx=TlsContext::make_server(server_config,&err);
     auto client_ctx=TlsContext::make_client(client_config,&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
