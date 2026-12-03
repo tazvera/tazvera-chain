@@ -52,4 +52,35 @@ private:
     std::map<std::string, Entry, std::less<>> entries_;
 };
 
+
+// Post-authentication sync-attempt budget. Anonymous peers remain covered by the source-IP limiter.
+class AuthenticatedPeerSyncLimiter {
+public:
+    using Clock = std::chrono::steady_clock;
+    using TimePoint = Clock::time_point;
+
+    struct Config {
+        std::size_t max_attempts_per_window{4};
+        std::chrono::seconds window{60};
+        std::size_t max_tracked_identities{1024};
+    };
+
+    AuthenticatedPeerSyncLimiter() = default;
+    explicit AuthenticatedPeerSyncLimiter(Config config);
+
+    bool allow(std::string_view identity, TimePoint now = Clock::now());
+    std::size_t tracked_identities() const noexcept { return entries_.size(); }
+
+private:
+    struct Entry {
+        TimePoint window_started{};
+        TimePoint last_seen{};
+        std::size_t attempts{0};
+    };
+
+    void prune(TimePoint now);
+    Config config_;
+    std::map<std::string, Entry, std::less<>> entries_;
+};
+
 }  // namespace taz

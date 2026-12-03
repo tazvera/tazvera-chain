@@ -82,8 +82,36 @@ int main() {
         CHECK(outbound_retry_delay_seconds(10, 5, 25) == 25);
     }
 
+    // Authenticated identities receive an independent post-proof sync-attempt budget.
+    {
+        AuthenticatedPeerSyncLimiter::Config cfg;
+        cfg.max_attempts_per_window = 2;
+        cfg.window = 60s;
+        AuthenticatedPeerSyncLimiter limits(cfg);
+        CHECK(!limits.allow("", start));
+        CHECK(limits.allow("peer-A", start));
+        CHECK(limits.allow("peer-A", start + 1s));
+        CHECK(!limits.allow("peer-A", start + 2s));
+        CHECK(limits.allow("peer-B", start + 2s));
+        CHECK(limits.allow("peer-A", start + 60s));
+    }
+
+    // Identity tracking is bounded; stale identities can be evicted for new peers.
+    {
+        AuthenticatedPeerSyncLimiter::Config cfg;
+        cfg.max_attempts_per_window = 1;
+        cfg.max_tracked_identities = 1;
+        AuthenticatedPeerSyncLimiter limits(cfg);
+        CHECK(limits.allow("peer-A", start));
+        CHECK(!limits.allow("peer-A", start + 1s));
+        CHECK(!limits.allow("peer-A", start + 30s));
+        CHECK(!limits.allow("peer-B", start + 30s));
+        CHECK(limits.allow("peer-B", start + 60s));
+        CHECK(limits.tracked_identities() == 1);
+    }
+
     if (failures == 0) {
-        std::cout << "peer rate-limit tests: all passed (4 cases)\n";
+        std::cout << "peer rate-limit tests: all passed (6 cases)\n";
         return 0;
     }
     std::cerr << "peer rate-limit tests: " << failures << " failure(s)\n";
