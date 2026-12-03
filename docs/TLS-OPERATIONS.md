@@ -35,7 +35,7 @@ Start node A as the server (replace the placeholders with the real chain file, g
 
 ```sh
 taznode --chain node-a-chain.json --expect-genesis <GENESIS_64_HEX> \
-  --serve 7001 --tls-cert node-a.crt --tls-key node-a.key \
+  --serve 7001 --listen-on 0.0.0.0 --tls-cert node-a.crt --tls-key node-a.key \
   --tls-fingerprint <NODE_B_CERT_SHA256_64_HEX> \
   --require-identity --identity node-a-identity.key \
   --allow-peer <NODE_B_40_HEX_ADDRESS>
@@ -66,7 +66,7 @@ Server:
 
 ```sh
 taznode --chain node-a-chain.json --expect-genesis <GENESIS_64_HEX> \
-  --serve 7001 --tls-cert node-a.crt --tls-key node-a.key --tls-ca trusted-ca.pem \
+  --serve 7001 --listen-on 0.0.0.0 --tls-cert node-a.crt --tls-key node-a.key --tls-ca trusted-ca.pem \
   --require-identity --identity node-a-identity.key \
   --allow-peer <NODE_B_40_HEX_ADDRESS>
 ```
