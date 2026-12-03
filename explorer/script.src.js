@@ -622,6 +622,78 @@ function renderBlocks(c, more) {
   shown = Math.min(order.length, shown + PAGE); $("btn-more").hidden = shown >= order.length;
 }
 
+function apiBlockCard(raw) {
+  const d = el("details"), s = el("summary");
+  const txs = Array.isArray(raw.transactions) ? raw.transactions : [];
+  s.append(el("span", "", "ब्लॉक #" + String(raw.height) + " · " + txs.length + " लेन-देन"));
+  s.append(el("span", "mono muted", short(String(raw.hash || ""))));
+  d.append(s);
+  const dl = el("dl");
+  const add = (k, v, mono = false) => { dl.append(el("dt", "", k)); dl.append(el("dd", mono ? "mono" : "", String(v ?? ""))); };
+  add("hash", raw.hash || "", true); add("previous hash", raw.previous_hash || "", true);
+  add("state root", raw.state_root || "", true);
+  add("समय", raw.timestamp === "0" ? "genesis (0)" : String(raw.timestamp || ""));
+  for (const tx of txs) {
+    add("लेन-देन " + short(String(tx.txid || ""), 8), "", false);
+    const dd = dl.lastChild;
+    dd.append(el("div", "mono", "से: " + String(tx.from || "")));
+    if (tx.to) dd.append(el("div", "mono", "को: " + String(tx.to)));
+    if (tx.amount !== undefined) dd.append(el("div", "", String(tx.amount) + " utzv · फ़ीस " + String(tx.fee ?? "0")));
+  }
+  d.append(dl); return d;
+}
+
+async function fetchLiveChain(baseUrl, fetcher = fetch) {
+  const base = baseUrl.replace(/\\/$/, "");
+  const get = async (path) => {
+    const response = await fetcher(base + path, { headers: { Accept: "application/json" }, cache: "no-store" });
+    if (!response.ok) throw new Error("API " + path + " ने HTTP " + response.status दिया");
+    return response.json();
+  };
+  const status = await get("/status");
+  need(status && status.chain_id === CHAIN_ID, "नोड का chain_id इस explorer से मेल नहीं खाता");
+  need(Number(status.protocol_version) === PROTOCOL_VERSION, "नोड का protocol version इस explorer से मेल नहीं खाता");
+  const height = dec(String(status.height), "node height");
+  need(height <= 100000n, "नोड की height अभी explorer की 100000-block सीमा से बड़ी है");
+  const blocks = [];
+  for (let start = 0; start <= Number(height); start += 8) {
+    const end = Math.min(Number(height), start + 7);
+    const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, i) => get("/block/" + (start + i))));
+    for (let i = 0; i < batch.length; i++) {
+      need(String(batch[i].height) === String(start + i), "नोड ने गलत block height लौटाई");
+      blocks.push(batch[i]);
+    }
+  }
+  return { status, blocks };
+}
+
+async function showLiveNode(baseUrl) {
+  const label = $("node-status");
+  label.textContent = "नोड से डेटा लिया जा रहा है…";
+  try {
+    const live = await fetchLiveChain(baseUrl);
+    const { status, blocks } = live;
+    $("result").hidden = false;
+    const v = el("div", "verdict ok");
+    v.append(el("div", "big", "चलता हुआ नोड कनेक्ट है"));
+    v.append(el("p", "", "API: " + baseUrl + " · Chain: " + status.chain_id));
+    v.append(el("p", "", "Node-reported height: " + status.height + " · API blocks loaded: " + blocks.length));
+    $("result").replaceChildren(v);
+    $("accounts-panel").hidden = true; $("stmt-panel").hidden = true;
+    $("blocks-panel").hidden = false;
+    const box = $("blocks"); box.replaceChildren();
+    for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block));
+    $("btn-more").hidden = true;
+    const txCount = blocks.reduce((n, b) => n + (b.transactions || []).length, 0);
+    label.textContent = "LIVE API · height " + status.height + " · " + txCount + " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।";
+    window.__tazveraLiveSnapshot = { status, blocks };
+  } catch (e) {
+    label.textContent = "नोड उपलब्ध नहीं: " + (e && e.message ? e.message : e) + " · सुरक्षित डेमो डेटा दिखाया जा रहा है।";
+    window.__tazveraLiveSnapshot = null;
+    await openChain($("demo-data").textContent);
+  }
+}
+
 async function openChain(text) {
   const result = $("result"); result.hidden = false; result.replaceChildren(el("p", "muted", "जाँच चल रही है…"));
   for (const id of ["accounts-panel", "stmt-panel", "blocks-panel"]) $(id).hidden = true;
@@ -638,6 +710,11 @@ async function openChain(text) {
     result.replaceChildren(v);
   }
 }
+
+$("node-form").addEventListener("submit", (ev) => {
+  ev.preventDefault();
+  showLiveNode($("node-url").value.trim());
+});
 
 $("file-input").addEventListener("change", async (ev) => {
   const f = ev.target.files[0]; if (!f) return;
