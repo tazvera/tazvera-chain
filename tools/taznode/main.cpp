@@ -1102,9 +1102,17 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (every == 0) break;
-                if (round_ok) std::cout << "taznode: round " << round << " done, our height is "
-                                        << chain.height() << "; waiting " << every << "s\n";
-                std::this_thread::sleep_for(std::chrono::seconds(every));
+                const std::uint64_t retry_delay = round_ok
+                    ? every
+                    : taz::outbound_retry_delay_seconds(every, failures);
+                if (round_ok) {
+                    std::cout << "taznode: round " << round << " done, our height is "
+                              << chain.height() << "; waiting " << retry_delay << "s\n";
+                } else {
+                    std::cout << "taznode: retrying after " << retry_delay
+                              << "s (exponential backoff after " << failures << " consecutive failure(s))\n";
+                }
+                std::this_thread::sleep_for(std::chrono::seconds(retry_delay));
             }
         } else {
             taz::Listener listener;
