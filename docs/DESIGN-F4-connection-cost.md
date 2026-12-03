@@ -6,7 +6,7 @@ Reviewed against main at `28d790b`.
 
 **Current behavior:** the node has a block-based sync path, not the old whole-chain transfer path. It compares peer height and tip hash, skips transfer when the tip matches, and otherwise exchanges bounded batches (up to 200 blocks per batch). Receive work is bounded by a 60-second deadline and 4 MiB byte budget; each received block is parsed and validated against the local chain. These are useful per-sync work limits, but they are not connection/request rate limits. The CLI now supports remote IPv4 dialing with `--peer <address>:<port>`; the legacy `--peer <port>` form still dials `127.0.0.1:<port>`. Remote dialing does not itself prove cross-machine sync/TLS readiness; that requires a recorded two-machine test.
 
-**Still open (F4):** inbound per-source attempt throttling and outbound retry backoff are implemented. Authenticated-peer budgets, global work budgets, and redundant-sync cooldown remain open. Repeated attempts from distributed sources can still consume bounded work repeatedly. This document is a design proposal for the remaining resource-abuse controls, not a claim that all F4 protections exist. Recheck the implementation before applying this design to a later commit.
+**Still open (F4):** inbound per-source attempt throttling, outbound retry backoff, and a bounded post-authentication per-identity inbound session budget are implemented. Global work budgets and redundant-sync cooldown remain open. Repeated attempts from distributed identities can still consume bounded work repeatedly, and identity budgets are process-local rather than network-wide. This document is a design proposal for the remaining resource-abuse controls, not a claim that all F4 protections exist.
 
 ## Implemented first slice — inbound attempt throttle
 
@@ -17,7 +17,7 @@ The node now applies the following hard-coded limits to inbound `--listen` and `
 - The in-memory source table is capped at 1,024 entries; when full, expired entries are pruned and new unknown sources are refused if no safe slot is available.
 - The current server accepts and processes peers serially, so at most one handshake/sync exchange is active in the process.
 
-The inbound throttle and outbound retry backoff are deliberately partial F4 slices. They do not provide a global CPU/byte budget, authenticated-identity budgets, or redundant-tip cooldown. The server currently processes accepted peers serially, so active inbound handshake/sync concurrency is one per process; that is not a process-wide budget across multiple node instances. IP-based throttling can affect multiple honest nodes behind one NAT and can be bypassed by distributed source addresses. These limits must be measured and revisited before public testnet use.
+The inbound throttle, outbound retry backoff, and authenticated-identity budget are deliberately partial F4 slices. They do not provide a global CPU/byte budget or redundant-tip cooldown. The server currently processes accepted peers serially, so active inbound handshake/sync concurrency is one per process; that is not a process-wide budget across multiple node instances. IP-based throttling can affect multiple honest nodes behind one NAT and can be bypassed by distributed source addresses. These limits must be measured and revisited before public testnet use.
 
 ## Threat and invariants
 
