@@ -11,6 +11,8 @@
 #include "taz/fork.hpp"
 #include "taz/auth.hpp"
 #include "taz/api.hpp"
+#include "taz/tls.hpp"
+#include "taz/tls_transport.hpp"
 #include <algorithm>
 #include <atomic>
 #include <chrono>
@@ -24,6 +26,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <utility>
 
 namespace {
 
@@ -47,7 +50,7 @@ constexpr const char* kUsage =
     "                            the key must be the asset's current owner\n"
     "  --listen <port>           wait for one peer on 127.0.0.1:<port>, sync, then stop\n"
     "  --listen-on <address>     with --listen or --serve: the IPv4 address to wait on instead of 127.0.0.1\n"
-    "                            (0.0.0.0 = every interface; the connection is not encrypted)\n"
+    "                            (0.0.0.0 = every interface; plaintext unless TLS options are supplied)\n"
     "  --serve <port>            stay up: accept peers one at a time (see --max-peers)\n"
     "  --produce-every <seconds> with --serve (1..3600): make an empty block every N seconds, signed with --key-file\n"
     "                            (a chain that declares producers needs the key of one of them); then --max-peers\n"
@@ -56,6 +59,10 @@ constexpr const char* kUsage =
     "  --api-allow-origin <origin> allow exact browser Origin (repeatable; default: none)\n"
     "  --max-peers <n>           how many peers --serve accepts before stopping (default 5)\n"
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
+    "  --tls-cert <path>         TLS local certificate PEM (requires --tls-key and one peer trust option)\n"
+    "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
+    "  --tls-ca <path>           verify peer certificates against this CA PEM (mutually exclusive with fingerprint)\n"
+    "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
     "  --every <seconds>         with --peer: keep reconnecting at that interval (poll gossip)\n"
@@ -186,6 +193,8 @@ int main(int argc, char** argv) {
     bool allowlist_enabled = false;
     bool require_identity = false;
     std::string peer_port;       // --peer as given: "<port>" or "<address>:<port>"
+    taz::TlsConfig tls_config;
+    bool seen_tls_cert=false, seen_tls_key=false, seen_tls_ca=false, seen_tls_fingerprint=false;
     bool seen_peer = false;
     bool seen_chain = false, seen_pin = false, seen_key = false, seen_transfer = false, seen_api = false;
     bool seen_register = false, seen_transfer_asset = false;
@@ -250,6 +259,22 @@ int main(int argc, char** argv) {
         if (a == "--allow-peer" && i + 1 < argc) { allowlist_enabled = true; allow_peer_texts.emplace_back(argv[++i]); continue; }
         if (a == "--allow-peer-file" && i + 1 < argc) { allowlist_enabled = true; allow_peer_files.emplace_back(argv[++i]); continue; }
         if (a == "--require-identity") { require_identity = true; continue; }
+        if (a == "--tls-cert" && i + 1 < argc) {
+            if (seen_tls_cert) return usage_error("--tls-cert was given twice");
+            seen_tls_cert=true; tls_config.certificate_file=argv[++i]; continue;
+        }
+        if (a == "--tls-key" && i + 1 < argc) {
+            if (seen_tls_key) return usage_error("--tls-key was given twice");
+            seen_tls_key=true; tls_config.private_key_file=argv[++i]; continue;
+        }
+        if (a == "--tls-ca" && i + 1 < argc) {
+            if (seen_tls_ca) return usage_error("--tls-ca was given twice");
+            seen_tls_ca=true; tls_config.ca_file=argv[++i]; continue;
+        }
+        if (a == "--tls-fingerprint" && i + 1 < argc) {
+            if (seen_tls_fingerprint) return usage_error("--tls-fingerprint was given twice");
+            seen_tls_fingerprint=true; tls_config.peer_fingerprint=argv[++i]; continue;
+        }
         if (a == "--peer" && i + 1 < argc) {
             if (seen_peer) return usage_error("--peer was given twice");
             seen_peer = true; peer_port = argv[++i];
@@ -280,6 +305,15 @@ int main(int argc, char** argv) {
     }
     if (!api_allow_origins.empty() && api_port_text.empty())
         return usage_error("--api-allow-origin requires --api");
+    const bool tls_enabled = seen_tls_cert || seen_tls_key || seen_tls_ca || seen_tls_fingerprint;
+    if (tls_enabled) {
+        if (!seen_tls_cert || !seen_tls_key)
+            return usage_error("TLS requires both --tls-cert and --tls-key");
+        if (seen_tls_ca == seen_tls_fingerprint)
+            return usage_error("TLS requires exactly one of --tls-ca or --tls-fingerprint");
+        if (listen_port.empty() && serve_port.empty() && peer_port.empty())
+            return usage_error("TLS options require --listen, --serve or --peer");
+    }
     // --transfer, --register-asset and --transfer-asset each make one block and stop: one of them per run.
     const bool production_asked = seen_transfer || seen_register || seen_transfer_asset;
     if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) > 1)
@@ -327,7 +361,7 @@ int main(int argc, char** argv) {
     // Making a key needs no chain, so this is handled before that check and then stops.
     if (!new_key_file.empty()) {
         if (seen_chain || !init_specs.empty() || production_asked || seen_listen_on || !peer_port.empty() || !listen_port.empty() ||
-            !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty())
+            !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty() || tls_enabled)
             return usage_error("--new-key makes a key and stops; it cannot be combined with other actions");
         if (std::ifstream(new_key_file)) return usage_error("the key file already exists; refusing to overwrite it");
         taz::PrivKey sk{};
@@ -356,7 +390,8 @@ int main(int argc, char** argv) {
     // Creating a chain: no pin is needed, because there is nothing to trust yet. The commitment this prints is
     // what an operator hands to everyone else, and what this node will demand on every later start.
     if (!init_specs.empty()) {
-        if (!api_port_text.empty()) return usage_error("--api needs an existing chain; it cannot be combined with --init-genesis");
+        if (!api_port_text.empty() || tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty())
+            return usage_error("--init-genesis creates a chain and cannot be combined with API, TLS or peer networking");
         if (init_specs.size() != 2) return usage_error("--init-genesis must be given exactly twice");
         taz::Address a0{}, a1{};
         taz::Amount n0 = 0, n1 = 0;
@@ -439,7 +474,7 @@ int main(int argc, char** argv) {
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
     // block production or peer sync, so its concurrent readers always observe a stable Chain object.
     if (!api_port_text.empty()) {
-        if (!listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset ||
+        if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset ||
             !every_text.empty() || !retries_text.empty() || !max_peers_text.empty() || !serve_timeout_text.empty())
             return usage_error("--api is a read-only service mode; do not combine it with peer sync, --transfer, --register-asset or --transfer-asset");
         unsigned int value = 0;
@@ -564,6 +599,17 @@ int main(int argc, char** argv) {
 
         std::string net_err;
         if (!taz::net_startup(&net_err)) return usage_error("network start failed: " + net_err);
+        if (tls_enabled) {
+            std::string tls_check_error;
+            auto preflight = peer_port.empty()
+                ? taz::TlsContext::make_server(tls_config, &tls_check_error)
+                : taz::TlsContext::make_client(tls_config, &tls_check_error);
+            if (!preflight) {
+                std::cerr << "taznode: TLS configuration failed: " << tls_check_error << "\n";
+                taz::net_cleanup();
+                return 3;
+            }
+        }
 
         // Built per peer, not once: after adopting a peer's chain our height changes, and telling the next peer
         // the old height would be a lie it acts on.
@@ -963,8 +1009,8 @@ int main(int argc, char** argv) {
             // wait, repeat. It is not gossip in the academic sense and it does not scale, but it means a new
             // block reaches the other node without anyone typing a command — which is the point.
             std::uint64_t round = 0, failures = 0;
-            if (peer_address.compare(0, 4, "127.") != 0)
-                std::cerr << "taznode: warning: connecting to " << peer_address << ":" << port << "; the connection is not encrypted, "
+            if (!tls_enabled && peer_address.compare(0, 4, "127.") != 0)
+                std::cerr << "taznode: warning: connecting to " << peer_address << ":" << port << "; the connection is plaintext, "
                              "so consider --identity (and --allow-peer) to know who answers\n";
             for (;;) {
                 ++round;
@@ -974,8 +1020,25 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: " << net_err << "\n";
                 } else {
                     const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-                    taz::PlainTransport transport(socket);   // the bytes of this connection go straight onto the socket
-                    round_ok = handle_peer(transport, true, auth_deadline);
+                    if (tls_enabled) {
+                        auto context = taz::TlsContext::make_client(tls_config, &net_err);
+                        if (!context) {
+                            std::cerr << "taznode: TLS configuration failed: " << net_err << "\n";
+                            round_ok = false;
+                        } else {
+                            auto connection = context->connect(socket, &net_err, auth_deadline);
+                            if (!connection) {
+                                std::cerr << "taznode: TLS connection refused: " << net_err << "\n";
+                                round_ok = false;
+                            } else {
+                                taz::TlsTransport transport(socket, std::move(context), std::move(connection));
+                                round_ok = handle_peer(transport, true, auth_deadline);
+                            }
+                        }
+                    } else {
+                        taz::PlainTransport transport(socket);
+                        round_ok = handle_peer(transport, true, auth_deadline);
+                    }
                     socket.close();
                 }
                 if (round_ok) {
@@ -1009,9 +1072,9 @@ int main(int argc, char** argv) {
             const bool unlimited = produce_every != 0 && max_peers_text.empty();
             const std::uint64_t wanted = unlimited ? std::numeric_limits<std::uint64_t>::max() : (listen_port.empty() ? max_peers : 1);
             // Anything other than 127.x is reachable from other machines; say so, and say what is missing.
-            if (listen_on_address.compare(0, 4, "127.") != 0)
+            if (!tls_enabled && listen_on_address.compare(0, 4, "127.") != 0)
                 std::cerr << "taznode: warning: listening on " << listen_on_address << " makes this node reachable beyond this machine; "
-                             "the connection is not encrypted, so consider --identity with --require-identity\n";
+                             "the connection is plaintext, so consider --identity with --require-identity\n";
             std::cout << "taznode: listening on " << listen_on_address << ":" << listener.port << " - will serve ";
             if (unlimited) std::cout << "peers until stopped"; else std::cout << wanted << " peer" << (wanted == 1 ? "" : "s");
             if (produce_every != 0) std::cout << " and make a block every " << produce_every << "s";
@@ -1079,14 +1142,30 @@ int main(int argc, char** argv) {
                 }
                 // The ten seconds start when the connection is accepted, not at each read.
                 const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-                taz::PlainTransport transport(peer);   // the bytes of this connection go straight onto the socket
-                if (handle_peer(transport, false, auth_deadline)) {
+                bool peer_ok = false;
+                if (tls_enabled) {
+                    auto context = taz::TlsContext::make_server(tls_config, &net_err);
+                    if (!context) {
+                        std::cerr << "taznode: TLS configuration failed: " << net_err << "\n";
+                    } else {
+                        auto connection = context->accept(peer, &net_err, auth_deadline);
+                        if (!connection) {
+                            std::cerr << "taznode: TLS peer refused: " << net_err << "\n";
+                        } else {
+                            taz::TlsTransport transport(peer, std::move(context), std::move(connection));
+                            peer_ok = handle_peer(transport, false, auth_deadline);
+                        }
+                    }
+                } else {
+                    taz::PlainTransport transport(peer);
+                    peer_ok = handle_peer(transport, false, auth_deadline);
+                }
+                if (peer_ok) {
                     ++served;
                     std::cout << "taznode: served " << served << quota()
                               << ", our height is now " << chain.height() << std::endl;
                 } else {
                     all_ok = false;
-                    // Flushed: a node that writes its progress into a buffer looks dead to anything watching it.
                     std::cout << "taznode: refused one connection; still waiting for "
                               << (unlimited ? std::string("peers") : std::to_string(wanted - served) + " peer(s)") << std::endl;
                 }

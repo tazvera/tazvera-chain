@@ -7,15 +7,22 @@
 
 namespace taz {
 
-// v9.3: TLS 1.3 for the wire. Foundation only — nothing calls it yet, so the chain behaves exactly as before.
+// TLS 1.3 transport configuration. Identity and peer trust are always supplied by the node operator.
+struct TlsConfig {
+    std::string certificate_file;
+    std::string private_key_file;
+    std::string ca_file;
+    std::string peer_fingerprint; // SHA-256 of the peer leaf certificate, 64 hexadecimal characters
+};
+
 class TlsContext {
 public:
     ~TlsContext();
     TlsContext(const TlsContext&) = delete;
     TlsContext& operator=(const TlsContext&) = delete;
 
-    static std::unique_ptr<TlsContext> make_server(std::string* error);
-    static std::unique_ptr<TlsContext> make_client(std::string* error);
+    static std::unique_ptr<TlsContext> make_server(const TlsConfig& config, std::string* error);
+    static std::unique_ptr<TlsContext> make_client(const TlsConfig& config, std::string* error);
 
     struct Conn;
     std::unique_ptr<Conn> accept(const Socket& socket, std::string* error, Deadline deadline = no_deadline());

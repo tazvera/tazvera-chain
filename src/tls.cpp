@@ -5,6 +5,8 @@
 #include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
+#include <openssl/pem.h>
+#include <openssl/crypto.h>
 
 #ifdef _WIN32
 #include <winsock2.h>
@@ -121,68 +123,114 @@ struct CtxDeleter { void operator()(SSL_CTX* p) const { if (p) SSL_CTX_free(p); 
 struct SslDeleter { void operator()(SSL* p) const { if (p) SSL_free(p); } };
 struct CertDeleter { void operator()(X509* p) const { if (p) X509_free(p); } };
 struct KeyDeleter { void operator()(EVP_PKEY* p) const { if (p) EVP_PKEY_free(p); } };
-struct PkeyCtxDeleter { void operator()(EVP_PKEY_CTX* p) const { if (p) EVP_PKEY_CTX_free(p); } };
 
 using CtxPtr = std::unique_ptr<SSL_CTX, CtxDeleter>;
 using SslPtr = std::unique_ptr<SSL, SslDeleter>;
 using CertPtr = std::unique_ptr<X509, CertDeleter>;
 using KeyPtr = std::unique_ptr<EVP_PKEY, KeyDeleter>;
 
-// A throwaway self-signed certificate. It proves nothing on its own; it exists so the peer can pin its
-// fingerprint. Identity stays with the signed hello, which uses the node's own Ed25519 key.
-CertPtr make_self_signed(KeyPtr& key, std::string* error) {
-    std::unique_ptr<EVP_PKEY_CTX, PkeyCtxDeleter> gen(EVP_PKEY_CTX_new_id(EVP_PKEY_EC, nullptr));
-    if (!gen || EVP_PKEY_keygen_init(gen.get()) <= 0 ||
-        EVP_PKEY_CTX_set_ec_paramgen_curve_nid(gen.get(), NID_X9_62_prime256v1) <= 0) {
-        if (error) *error = "could not start TLS key generation: " + last_error();
-        return nullptr;
+bool parse_fingerprint(std::string_view text, Hash32& out) {
+    if (text.size() != 64) return false;
+    auto nibble = [](char c) -> int {
+        if (c >= '0' && c <= '9') return c - '0';
+        if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+        if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+        return -1;
+    };
+    for (std::size_t i = 0; i < out.size(); ++i) {
+        const int hi = nibble(text[i * 2]), lo = nibble(text[i * 2 + 1]);
+        if (hi < 0 || lo < 0) return false;
+        out[i] = static_cast<std::uint8_t>((hi << 4) | lo);
     }
-    EVP_PKEY* raw_key = nullptr;
-    if (EVP_PKEY_keygen(gen.get(), &raw_key) <= 0) {
-        if (error) *error = "could not generate TLS key: " + last_error();
-        return nullptr;
-    }
-    key.reset(raw_key);
-
-    CertPtr cert(X509_new());
-    if (!cert) { if (error) *error = "could not allocate TLS certificate"; return nullptr; }
-    if (!X509_set_version(cert.get(), 2) ||
-        ASN1_INTEGER_set(X509_get_serialNumber(cert.get()), 1) == 0 ||
-        !X509_gmtime_adj(X509_getm_notBefore(cert.get()), 0) ||
-        !X509_gmtime_adj(X509_getm_notAfter(cert.get()), 60L * 60L * 24L * 365L) ||
-        !X509_set_pubkey(cert.get(), key.get())) {
-        if (error) *error = "could not build TLS certificate: " + last_error();
-        return nullptr;
-    }
-    X509_NAME* name = const_cast<X509_NAME*>(X509_get_subject_name(cert.get()));
-    const char* common_name = "tazvera-node";
-    if (!name || X509_NAME_add_entry_by_txt(name, "CN", MBSTRING_ASC,
-                                            reinterpret_cast<const unsigned char*>(common_name), -1, -1, 0) == 0 ||
-        !X509_set_issuer_name(cert.get(), name)) {
-        if (error) *error = "could not name TLS certificate: " + last_error();
-        return nullptr;
-    }
-    if (!X509_sign(cert.get(), key.get(), EVP_sha256())) {
-        if (error) *error = "could not sign TLS certificate: " + last_error();
-        return nullptr;
-    }
-    return cert;
+    return true;
 }
 
-Hash32 fingerprint_of(X509* cert) {
-    Hash32 out{};
-    if (!cert) return out;
+int defer_untrusted_chain_to_pin(int preverify_ok, X509_STORE_CTX* store) {
+    if (preverify_ok == 1) return 1;
+    if (store == nullptr) return 0;
+    // Pin mode deliberately trusts the exact leaf hash after the handshake. Only issuer-chain errors
+    // are deferred; validity dates, malformed certificates, revocation and other verification errors fail.
+    switch (X509_STORE_CTX_get_error(store)) {
+        case X509_V_ERR_DEPTH_ZERO_SELF_SIGNED_CERT:
+        case X509_V_ERR_SELF_SIGNED_CERT_IN_CHAIN:
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT:
+        case X509_V_ERR_UNABLE_TO_GET_ISSUER_CERT_LOCALLY:
+        case X509_V_ERR_UNABLE_TO_VERIFY_LEAF_SIGNATURE:
+            return 1;
+        default:
+            return 0;
+    }
+}
+
+bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, std::string* error) {
+    if (config.certificate_file.empty() || config.private_key_file.empty()) {
+        if (error) *error = "TLS requires both --tls-cert and --tls-key";
+        return false;
+    }
+    if (SSL_CTX_use_certificate_chain_file(ctx, config.certificate_file.c_str()) != 1) {
+        if (error) *error = "cannot load TLS certificate file: " + last_error();
+        return false;
+    }
+    if (SSL_CTX_use_PrivateKey_file(ctx, config.private_key_file.c_str(), SSL_FILETYPE_PEM) != 1) {
+        if (error) *error = "cannot load TLS private key file: " + last_error();
+        return false;
+    }
+    if (SSL_CTX_check_private_key(ctx) != 1) {
+        if (error) *error = "TLS certificate and private key do not match: " + last_error();
+        return false;
+    }
+    BIO* raw = BIO_new_file(config.certificate_file.c_str(), "r");
+    if (!raw) {
+        if (error) *error = "cannot read TLS certificate file: " + last_error();
+        return false;
+    }
+    std::unique_ptr<BIO, decltype(&BIO_free)> bio(raw, BIO_free);
+    cert.reset(PEM_read_bio_X509(bio.get(), nullptr, nullptr, nullptr));
+    if (!cert) {
+        if (error) *error = "TLS certificate file contains no readable leaf certificate: " + last_error();
+        return false;
+    }
+    return true;
+}
+
+bool configure_peer_verification(SSL_CTX* ctx, const TlsConfig& config, Hash32& expected,
+                                 bool& pin_mode, std::string* error) {
+    const bool has_ca = !config.ca_file.empty();
+    const bool has_pin = !config.peer_fingerprint.empty();
+    if (has_ca == has_pin) {
+        if (error) *error = "TLS requires exactly one of --tls-ca or --tls-fingerprint";
+        return false;
+    }
+    pin_mode = has_pin;
+    if (has_ca) {
+        if (SSL_CTX_load_verify_locations(ctx, config.ca_file.c_str(), nullptr) != 1) {
+            if (error) *error = "cannot load TLS CA file: " + last_error();
+            return false;
+        }
+        SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, nullptr);
+        return true;
+    }
+    if (!parse_fingerprint(config.peer_fingerprint, expected)) {
+        if (error) *error = "--tls-fingerprint must be exactly 64 hexadecimal SHA-256 characters";
+        return false;
+    }
+    SSL_CTX_set_verify(ctx, SSL_VERIFY_PEER, defer_untrusted_chain_to_pin);
+    return true;
+}
+
+bool fingerprint_of(X509* cert, Hash32& out) {
+    out.fill(0);
+    if (!cert) return false;
     unsigned char* der = nullptr;
     const int len = i2d_X509(cert, &der);
-    if (len <= 0 || der == nullptr) return out;
-    const Hash32 digest = sha256(std::span<const std::uint8_t>(der, static_cast<std::size_t>(len)));
+    if (len <= 0 || der == nullptr) {
+        OPENSSL_free(der);
+        return false;
+    }
+    out = sha256(std::span<const std::uint8_t>(der, static_cast<std::size_t>(len)));
     OPENSSL_free(der);
-    return digest;
+    return true;
 }
-
-// Accept any certificate: the question here is not "is this trusted" but "which key is this", and the answer
-// is compared with the allowlist by the caller.
-int accept_any_certificate(int /*preverify_ok*/, X509_STORE_CTX* /*store*/) { return 1; }
 
 // A stalled peer and a broken connection both surface as SSL_ERROR_SYSCALL. The errno is what tells them apart,
 // and blaming the deadline for a reset connection would hide a real fault.
@@ -242,9 +290,10 @@ bool run_handshake(SSL* ssl, socket_t fd, bool server, Deadline deadline, std::s
 
 struct TlsContext::Impl {
     CtxPtr ctx;
-    KeyPtr key;
     CertPtr cert;
     bool server{false};
+    bool pin_mode{false};
+    Hash32 expected_peer_fingerprint{};
 };
 
 struct TlsContext::Conn::Impl {
@@ -254,7 +303,7 @@ struct TlsContext::Conn::Impl {
 TlsContext::TlsContext() : impl_(std::make_unique<Impl>()) {}
 TlsContext::~TlsContext() = default;
 
-std::unique_ptr<TlsContext> TlsContext::make_server(std::string* error) {
+std::unique_ptr<TlsContext> TlsContext::make_server(const TlsConfig& config, std::string* error) {
     init_once();
     std::unique_ptr<TlsContext> self(new TlsContext());
     self->impl_->server = true;
@@ -265,20 +314,19 @@ std::unique_ptr<TlsContext> TlsContext::make_server(std::string* error) {
         if (error) *error = "could not pin TLS 1.3: " + last_error();
         return nullptr;
     }
-    self->impl_->cert = make_self_signed(self->impl_->key, error);
-    if (!self->impl_->cert) return nullptr;
-    if (SSL_CTX_use_certificate(self->impl_->ctx.get(), self->impl_->cert.get()) != 1 ||
-        SSL_CTX_use_PrivateKey(self->impl_->ctx.get(), self->impl_->key.get()) != 1) {
-        if (error) *error = "could not load TLS certificate into the context: " + last_error();
+    if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
+        !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
+                                     self->impl_->pin_mode, error)) return nullptr;
+    SSL_CTX_set_verify(self->impl_->ctx.get(), SSL_VERIFY_PEER | SSL_VERIFY_FAIL_IF_NO_PEER_CERT,
+                       self->impl_->pin_mode ? defer_untrusted_chain_to_pin : nullptr);
+    if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
+        if (error) *error = "could not calculate local TLS certificate fingerprint";
         return nullptr;
     }
-    // Ask the peer for its certificate so its fingerprint can be pinned, but treat it as untrusted.
-    SSL_CTX_set_verify(self->impl_->ctx.get(), SSL_VERIFY_PEER, accept_any_certificate);
-    self->fingerprint_ = fingerprint_of(self->impl_->cert.get());
     return self;
 }
 
-std::unique_ptr<TlsContext> TlsContext::make_client(std::string* error) {
+std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std::string* error) {
     init_once();
     std::unique_ptr<TlsContext> self(new TlsContext());
     self->impl_->ctx.reset(SSL_CTX_new(TLS_client_method()));
@@ -288,17 +336,34 @@ std::unique_ptr<TlsContext> TlsContext::make_client(std::string* error) {
         if (error) *error = "could not pin TLS 1.3: " + last_error();
         return nullptr;
     }
-    // The client presents a certificate too, so the server can pin it — and verifies nothing itself.
-    self->impl_->cert = make_self_signed(self->impl_->key, error);
-    if (!self->impl_->cert) return nullptr;
-    if (SSL_CTX_use_certificate(self->impl_->ctx.get(), self->impl_->cert.get()) != 1 ||
-        SSL_CTX_use_PrivateKey(self->impl_->ctx.get(), self->impl_->key.get()) != 1) {
-        if (error) *error = "could not load TLS certificate into the context: " + last_error();
+    if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
+        !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
+                                     self->impl_->pin_mode, error)) return nullptr;
+    if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
+        if (error) *error = "could not calculate local TLS certificate fingerprint";
         return nullptr;
     }
-    SSL_CTX_set_verify(self->impl_->ctx.get(), SSL_VERIFY_NONE, nullptr);
-    self->fingerprint_ = fingerprint_of(self->impl_->cert.get());
     return self;
+}
+
+bool verify_peer_pin(SSL* ssl, const Hash32& expected, std::string* error) {
+    X509* peer = SSL_get_peer_certificate(ssl);
+    if (!peer) {
+        if (error) *error = "TLS peer did not present a certificate";
+        return false;
+    }
+    Hash32 actual{};
+    const bool fingerprint_ok = fingerprint_of(peer, actual);
+    X509_free(peer);
+    if (!fingerprint_ok) {
+        if (error) *error = "could not calculate TLS peer certificate fingerprint";
+        return false;
+    }
+    if (CRYPTO_memcmp(actual.data(), expected.data(), expected.size()) != 0) {
+        if (error) *error = "TLS peer certificate fingerprint mismatch";
+        return false;
+    }
+    return true;
 }
 
 std::unique_ptr<TlsContext::Conn> TlsContext::accept(const Socket& socket, std::string* error, Deadline deadline) {
@@ -311,6 +376,7 @@ std::unique_ptr<TlsContext::Conn> TlsContext::accept(const Socket& socket, std::
         return nullptr;
     }
     if (!run_handshake(conn->impl_->ssl.get(), socket.raw(), true, deadline, error)) return nullptr;
+    if (impl_->pin_mode && !verify_peer_pin(conn->impl_->ssl.get(), impl_->expected_peer_fingerprint, error)) return nullptr;
     return conn;
 }
 
@@ -324,6 +390,7 @@ std::unique_ptr<TlsContext::Conn> TlsContext::connect(const Socket& socket, std:
         return nullptr;
     }
     if (!run_handshake(conn->impl_->ssl.get(), socket.raw(), false, deadline, error)) return nullptr;
+    if (impl_->pin_mode && !verify_peer_pin(conn->impl_->ssl.get(), impl_->expected_peer_fingerprint, error)) return nullptr;
     return conn;
 }
 
@@ -334,7 +401,8 @@ Hash32 TlsContext::Conn::peer_certificate_fingerprint() const {
     if (!impl_->ssl) return Hash32{};
     X509* peer = SSL_get_peer_certificate(impl_->ssl.get());
     if (!peer) return Hash32{};
-    const Hash32 out = fingerprint_of(peer);
+    Hash32 out{};
+    (void)fingerprint_of(peer, out);
     X509_free(peer);
     return out;
 }

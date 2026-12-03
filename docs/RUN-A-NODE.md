@@ -1,7 +1,7 @@
 # Run a TAZVERA node on your machine
 
 This guide builds the node from repository source using CMake; no downloadable release has been published yet.
-The current CLI provides `--produce-every`; with `--serve`, it attempts to produce a block every N seconds. The `--tls` flag/transport is not implemented yet.
+The current CLI provides `--produce-every`; with `--serve`, it attempts to produce a block every N seconds. TLS 1.3 is available for `--listen`, `--serve`, and `--peer` when explicit certificate and peer-trust options are supplied. Without TLS options, these connections remain plaintext.
 Note: `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
 This is a local development prototype, not a public testnet or payment service. Balances/transactions here are test data, not economic value. Do not share private keys/seeds. In this guide, both nodes run **on the same computer**.
 
@@ -81,11 +81,57 @@ In Windows Command Prompt, run `copy local-chain.json peer-chain.json`.
 
 On Windows, use `build/taznode.exe` as the executable. Keep both server and peer terminals open; check the logs for connection/sync. Give the peer a separate copy of the producer's chain file; do not let two processes write to the same file.
 
-## 6. Important note about separate machines
+## 6. Enable TLS 1.3 for peer connections
+
+TLS is optional at the CLI boundary, but once any TLS option is supplied the node requires a complete configuration and will fail closed. It never falls back to plaintext after a TLS configuration or handshake error.
+
+Each node needs its own certificate and matching private key. For a disposable local test only, create two self-signed identities with OpenSSL (do not reuse these commands as production certificate management):
+
+```sh
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
+  -keyout node-a.key -out node-a.crt -subj "/CN=tazvera-node-a"
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 30 \
+  -keyout node-b.key -out node-b.crt -subj "/CN=tazvera-node-b"
+```
+
+Print each certificate's SHA-256 fingerprint (the SHA-256 hash of its DER-encoded leaf certificate):
+
+```sh
+openssl x509 -in node-a.crt -outform DER | openssl dgst -sha256
+openssl x509 -in node-b.crt -outform DER | openssl dgst -sha256
+```
+
+Use the other node's fingerprint as the pin. The server checks the connecting client's certificate; the client checks the server's certificate.
+
+**Terminal 1 — TLS server:**
+```sh
+./build/taznode --chain local-chain.json --expect-genesis <pin> --serve 7001 \
+  --tls-cert node-a.crt --tls-key node-a.key --tls-fingerprint <NODE_B_CERT_SHA256>
+```
+
+**Terminal 2 — TLS peer:**
+```sh
+./build/taznode --chain peer-chain.json --expect-genesis <pin> --peer 7001 \
+  --tls-cert node-b.crt --tls-key node-b.key --tls-fingerprint <NODE_A_CERT_SHA256>
+```
+
+Replace the placeholders with the actual fingerprints printed above. Do not include the `SHA2-256(stdin)=` label.
+
+CLI options:
+- `--tls-cert <path>`: local certificate PEM.
+- `--tls-key <path>`: matching local private key PEM. The node never generates this key or certificate.
+- `--tls-fingerprint <hex>`: pin the peer's leaf certificate SHA-256 fingerprint (exactly 64 hexadecimal characters).
+- `--tls-ca <path>`: alternatively, validate peer certificates against a CA PEM bundle. Use exactly one trust option: `--tls-ca` or `--tls-fingerprint`.
+
+For a CA deployment, both nodes must present certificates that validate against the configured CA bundle. Keep private keys secret and protect certificate/key files with restrictive filesystem permissions. TLS is mutually authenticated: a server also requires the client to present a trusted certificate.
+
+If no TLS flags are supplied, the existing plaintext transport is used. Supplying only part of the TLS configuration, an unreadable certificate/key/CA file, a mismatched key, or an invalid/wrong fingerprint stops the node or rejects that peer; it does not downgrade to plaintext.
+
+## 7. Important note about separate machines
 
 `--listen-on <IPv4-address>` is available; use it with `--serve <port>` or `--listen <port>`. The default listener address is `127.0.0.1`. `--peer <port>` currently connects only to `127.0.0.1:<port>`; the remote-address option `--peer <address>:<port>` is not available yet. Therefore, run two nodes on the same machine.
 
-## 7. Common mistakes
+## 8. Common mistakes
 
 - **Genesis pin mismatch:** Use the same complete pin on both nodes; genesis inputs must also match.
 - **Port busy / bind failed:** Stop the old node or choose an unused port; use the same port in both commands.
