@@ -328,3 +328,26 @@ A producer could try to take the next slot early by **stamping its block later t
 5. **No command-line way to create a slot chain yet.** `taznode --init-genesis` makes chains without producers; producer chains are made through the library (as the existing producer tests do). A flag for producers and `D` is the natural next step; not asked.
 6. **`adopt_producer_set` is unchanged** (it is for chains without slots; a slot chain always declares its producers in the genesis).
 7. **The 100% time-based rule can be gamed only within `D/4`** (see above); a version with an absolute slot clock (`genesis_time + k·D`, as in the design document) would not drift after long stalls but needs a genesis time. Deliberately not done here: the relative rule needs no new genesis field beyond `D`.
+
+---
+
+# `taznode --init-genesis ... --producers <a,b,...> [--slot-seconds <n>]`
+
+This closes item 5 of the F7 section ("no command-line way to create a slot chain"). Until now a producer chain could only be made through the library.
+
+## What it does
+
+- `--producers a,b,c` (with `--init-genesis`): 1..64 addresses, 40 hex each, **in this order** (the order is the round robin and is part of the genesis commitment). No spaces, no empty entries, no zero address, no duplicates.
+- `--slot-seconds n` (needs `--producers`): 4..86400, see the F7 section. Without it the chain has no slots (the v9 round robin) and the commitment is the old one.
+- Printed line: `created chain=... height=0 genesis=<hash> producers=<n> slot=<n>` (the last two only when used). **The genesis hash is the pin** every other node must be given (`--expect-genesis`); it now covers the producer list and the slot length, so two operators who typed a different order or a different `n` get different pins and will not connect.
+- Both flags are **only valid with `--init-genesis`**: they are part of a new chain's genesis and cannot be changed later. Every wrong value is a usage error (exit 2) and no file is written.
+
+## Rule of thumb for `--slot-seconds`
+
+About **4 × the block interval** (F7 picked N = 4): `--produce-every 10` → `--slot-seconds 40`. Smaller values make a producer that is only a little late lose its turn (and fork at the slot edge); larger ones make a dead producer cost more time per turn.
+
+## To decide
+
+- **A producer's key is not created by this command.** Use `taznode --new-key <file>` on each producer's machine and send only the printed address to whoever runs `--init-genesis`. (I did not add a "make N keys" shortcut: it would put several private keys in one place.)
+- **Producer 0 must start first** (the first block is exempt from slots, F7 section item 1). In practice: start the producer whose address is first in the list before the others.
+- **A running chain's producer set cannot be changed** (as before). Replacing a dead producer permanently still means a new genesis.

@@ -34,6 +34,9 @@ constexpr const char* kUsage =
     "  --chain <file>            the chain file to load or create\n"
     "  --expect-genesis <hex>    the genesis commitment you trust, taken from outside the file\n"
     "  --init-genesis <a>:<n>    create a new chain with these two genesis accounts (use exactly twice)\n"
+    "  --producers <a,b,...>     with --init-genesis: 1..64 producer addresses (40 hex each, in this order) that alone may sign blocks\n"
+    "  --slot-seconds <n>        with --producers (4..86400): a producer silent for n seconds loses its turn to the next one (F7);\n"
+    "                            use about 4 x the block interval. Part of the genesis: every node of the chain must use the same\n"
     "  --key-file <path>         prototype key file: line 1 = 64 hex private seed, line 2 = 64 hex public key\n"
     "  --new-key <path>          make a new key file and print its address, then stop (never overwrites)\n"
     "  --transfer <a>:<n>        produce one block with a transfer from the key's address to <a>\n"
@@ -171,6 +174,8 @@ int main(int argc, char** argv) {
     std::string max_peers_text;
     std::string serve_timeout_text;
     std::string produce_every_text;   // --produce-every
+    std::string producers_text, slot_seconds_text;   // --producers, --slot-seconds (only with --init-genesis)
+    bool seen_producers = false, seen_slot_seconds = false;
     bool seen_produce_every = false;
     std::string every_text;
     std::string retries_text;
@@ -196,6 +201,14 @@ int main(int argc, char** argv) {
         if (a == "--expect-genesis" && i + 1 < argc) {
             if (seen_pin) return usage_error("--expect-genesis was given twice");
             seen_pin = true; expect_hex = argv[++i]; continue;
+        }
+        if (a == "--producers" && i + 1 < argc) {
+            if (seen_producers) return usage_error("--producers was given twice");
+            seen_producers = true; producers_text = argv[++i]; continue;
+        }
+        if (a == "--slot-seconds" && i + 1 < argc) {
+            if (seen_slot_seconds) return usage_error("--slot-seconds was given twice");
+            seen_slot_seconds = true; slot_seconds_text = argv[++i]; continue;
         }
         if (a == "--init-genesis" && i + 1 < argc) { init_specs.push_back(argv[++i]); continue; }
         if (a == "--key-file" && i + 1 < argc) {
@@ -271,6 +284,10 @@ int main(int argc, char** argv) {
     const bool production_asked = seen_transfer || seen_register || seen_transfer_asset;
     if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) > 1)
         return usage_error("--transfer, --register-asset and --transfer-asset each do one thing and stop; use one of them");
+    if ((seen_producers || seen_slot_seconds) && init_specs.empty())
+        return usage_error("--producers and --slot-seconds belong to --init-genesis: they are part of a new chain's genesis and cannot be changed later");
+    if (seen_slot_seconds && !seen_producers)
+        return usage_error("--slot-seconds needs --producers: slots decide which producer's turn it is");
     if (seen_produce_every && serve_port.empty())
         return usage_error("--produce-every needs --serve: it is what a node that stays up does between peers");
     if (seen_listen_on && listen_port.empty() && serve_port.empty())
@@ -350,8 +367,32 @@ int main(int argc, char** argv) {
             return usage_error("a genesis address must be 40 hex characters");
         if (!parse_amount(init_specs[0].substr(c0 + 1), n0) || !parse_amount(init_specs[1].substr(c1 + 1), n1))
             return usage_error("a genesis amount must be a decimal number");
+        std::vector<taz::Address> producers;
+        std::uint32_t slot_seconds = 0;
+        if (seen_producers) {
+            std::size_t from = 0;
+            for (;;) {
+                const std::size_t comma = producers_text.find(',', from);
+                const std::string one = producers_text.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                taz::Address p{};
+                if (!parse_address(one, p)) return usage_error("--producers wants 40-hex addresses separated by commas (no spaces, no empty entries)");
+                if (p == taz::Address{}) return usage_error("a producer cannot be the zero address");
+                for (const taz::Address& q : producers)
+                    if (q == p) return usage_error("the same producer is listed twice");
+                producers.push_back(p);
+                if (producers.size() > 64) return usage_error("--producers: at most 64 producers");
+                if (comma == std::string::npos) break;
+                from = comma + 1;
+            }
+        }
+        if (seen_slot_seconds) {
+            taz::Amount v = 0;
+            if (!parse_amount(slot_seconds_text, v) || v < taz::MIN_SLOT_SECONDS || v > taz::MAX_SLOT_SECONDS)
+                return usage_error("--slot-seconds must be a whole number between 4 and 86400");
+            slot_seconds = static_cast<std::uint32_t>(v);
+        }
         taz::Chain fresh;
-        if (!fresh.init_genesis(a0, n0, a1, n1)) return usage_error("genesis could not be created (same address twice?)");
+        if (!fresh.init_genesis(a0, n0, a1, n1, producers, slot_seconds)) return usage_error("genesis could not be created (same address twice?)");
         std::string save_err;
         if (!taz::save_chain_json(fresh, chain_file, &save_err, true)) {
             std::cerr << "taznode: cannot write " << chain_file << ": " << save_err << "\n";
@@ -359,7 +400,10 @@ int main(int argc, char** argv) {
         }
         std::cout << "taznode: created chain=" << chain_file
                   << " height=" << fresh.height()
-                  << " genesis=" << taz::to_hex(fresh.genesis_commitment()) << "\n";
+                  << " genesis=" << taz::to_hex(fresh.genesis_commitment());
+        if (!producers.empty()) std::cout << " producers=" << producers.size();
+        if (slot_seconds != 0) std::cout << " slot=" << slot_seconds;
+        std::cout << "\n";
         return 0;
     }
     if (expect_hex.empty()) return usage_error("--expect-genesis is required: a node must be able to name its chain");
