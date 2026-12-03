@@ -185,6 +185,11 @@ int main() {
         " --tls-fingerprint " + fp_a +
         " --identity " + quote(b_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk0));
 
+    const std::string invalid_name_args = client_common + " --peer 127.0.0.1:1 --tls-cert " +
+        quote(b_cert) + " --tls-key " + quote(b_key) + " --tls-fingerprint " + fp_a +
+        " --tls-server-name tazvera-test-a";
+    CHECK(run(exe, invalid_name_args, (dir / "invalid-tls-name.log").string()) == 2);
+
     int server_rc = -1;
     std::thread server_thread([&] { server_rc = run(exe, server, server_log); });
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
