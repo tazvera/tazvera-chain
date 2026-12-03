@@ -79,7 +79,7 @@ static void write_file(const fs::path& path, const std::string& value) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << value;
 }
-static std::string quote(const std::string& s) { return "\\\"" + s + "\\\""; }
+static std::string quote(const std::string& s) { return "\"" + s + "\""; }
 #ifdef _WIN32
 static std::string quote_windows_arg(const std::string& value) {
     std::string out = "\\\"";
@@ -166,13 +166,12 @@ int main() {
     const std::string exe = TAZ_NODE_BINARY;
     const std::string server_common = " --chain " + quote(server_chain_file) + " --expect-genesis " + genesis;
     const std::string client_common = " --chain " + quote(client_chain_file) + " --expect-genesis " + genesis;
-    const std::string server = exe + server_common + " --serve " + std::to_string(port) +
+    const std::string server = server_common + " --serve " + std::to_string(port) +
         " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
-        " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b +
-        " > " + quote(server_log) + " 2>&1";
-    const std::string client = exe + client_common + " --peer 127.0.0.1:" + std::to_string(port) +
+        " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b;
+    const std::string client = client_common + " --peer 127.0.0.1:" + std::to_string(port) +
         " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
-        " --tls-fingerprint " + fp_a + " > " + quote(client_log) + " 2>&1";
+        " --tls-fingerprint " + fp_a;
 
     int server_rc = -1;
     std::thread server_thread([&] { server_rc = run(exe, server, server_log); });
