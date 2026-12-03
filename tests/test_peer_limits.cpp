@@ -110,8 +110,53 @@ int main() {
         CHECK(limits.tracked_identities() == 1);
     }
 
+    // Aggregate work is shared by every peer handled by this node process.
+    {
+        GlobalSyncBudget::Config cfg;
+        cfg.max_bytes_per_window = 10;
+        cfg.max_blocks_per_window = 2;
+        cfg.window = 60s;
+        GlobalSyncBudget budget(cfg);
+        CHECK(budget.consume(6, 1, start));
+        CHECK(!budget.consume(5, 1, start + 1s)); // rejected charge is atomic
+        CHECK(budget.used_bytes() == 6);
+        CHECK(budget.used_blocks() == 1);
+        CHECK(budget.consume(4, 1, start + 2s));
+        CHECK(!budget.consume(0, 1, start + 3s));
+        CHECK(budget.used_bytes() == 10);
+        CHECK(budget.used_blocks() == 2);
+        CHECK(budget.consume(10, 2, start + 60s)); // fixed window reset
+        CHECK(budget.used_bytes() == 10);
+        CHECK(budget.used_blocks() == 2);
+    }
+
+    // A single oversized payload must not partially consume either counter.
+    {
+        GlobalSyncBudget::Config cfg;
+        cfg.max_bytes_per_window = 8;
+        cfg.max_blocks_per_window = 4;
+        GlobalSyncBudget budget(cfg);
+        CHECK(!budget.consume(9, 1, start));
+        CHECK(budget.used_bytes() == 0);
+        CHECK(budget.used_blocks() == 0);
+        CHECK(budget.consume(8, 4, start + 1s));
+        CHECK(!budget.consume(1, 1, start + 2s));
+    }
+
+    // Same-height fork validation charges the local prefix replay as work.
+    {
+        GlobalSyncBudget::Config cfg;
+        cfg.max_bytes_per_window = 20;
+        cfg.max_blocks_per_window = 10;
+        GlobalSyncBudget budget(cfg);
+        CHECK(budget.consume(5, 8, start));
+        CHECK(!budget.consume(1, 3, start + 1s));
+        CHECK(budget.used_bytes() == 5);
+        CHECK(budget.used_blocks() == 8);
+    }
+
     if (failures == 0) {
-        std::cout << "peer rate-limit tests: all passed (6 cases)\n";
+        std::cout << "peer rate-limit tests: all passed (9 cases)\n";
         return 0;
     }
     std::cerr << "peer rate-limit tests: " << failures << " failure(s)\n";
