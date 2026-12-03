@@ -21,7 +21,7 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | 9 | Explicitly reject deep forks. | ✅ There is a refusal/non-zero failure path for an unrepairable peer tip. |
 | 10 | Resolve forks through reorganization. | ❌ No common-ancestor search or multi-block atomic reorganization; deep forks are rejected. |
 | 11 | Chain continues if a producer stops (F7). | ❌ No producer failover/consensus takeover. |
-| 12 | A slow/hostile peer cannot stall the network (F4). | ⚠️ First inbound per-source attempt throttle and failure cooldown are implemented; global work budgets, authenticated-identity sync budgets, redundant-sync cooldown, and outbound retry backoff remain open. |
+| 12 | A slow/hostile peer cannot stall the network (F4). | ⚠️ Inbound per-source attempt throttle/failure cooldown and outbound exponential retry backoff are implemented; global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain open. |
 | 13 | Encrypt peer traffic with TLS. | ⚠️ TLS 1.3 is wired into `taznode` peer paths with operator certificate/key and CA or fingerprint trust; a cross-machine TLS test is still required. TLS is opt-in and does not imply consensus/finality. |
 | 14 | Guardian recovery. | ✅ Guardian recovery logic exists. |
 | 15 | RWA asset record. | ⚠️ Asset registry/registration/transfer exists; this is not legal title or a complete RWA platform. |
