@@ -121,4 +121,34 @@ bool AuthenticatedPeerSyncLimiter::allow(std::string_view identity, TimePoint no
     return true;
 }
 
+
+GlobalSyncBudget::GlobalSyncBudget(Config config) : config_(std::move(config)) {
+    if (config_.max_bytes_per_window == 0) config_.max_bytes_per_window = 1;
+    if (config_.max_blocks_per_window == 0) config_.max_blocks_per_window = 1;
+    if (config_.window <= std::chrono::seconds::zero()) config_.window = std::chrono::seconds(1);
+}
+
+void GlobalSyncBudget::reset_if_expired(TimePoint now) {
+    if (!window_started_set_) {
+        window_started_ = now;
+        window_started_set_ = true;
+        return;
+    }
+    if (now - window_started_ >= config_.window) {
+        window_started_ = now;
+        used_bytes_ = 0;
+        used_blocks_ = 0;
+    }
+}
+
+bool GlobalSyncBudget::consume(std::size_t bytes, std::size_t blocks, TimePoint now) {
+    reset_if_expired(now);
+    if (bytes > config_.max_bytes_per_window - used_bytes_ ||
+        blocks > config_.max_blocks_per_window - used_blocks_)
+        return false;
+    used_bytes_ += bytes;
+    used_blocks_ += blocks;
+    return true;
+}
+
 }  // namespace taz
