@@ -140,6 +140,12 @@ add_executable(taz_tls_tests tests/test_tls.cpp)
 target_link_libraries(taz_tls_tests PRIVATE tazcore Threads::Threads)
 add_test(NAME taz_tls_tests COMMAND taz_tls_tests)
 
+add_executable(taz_node_tls_tests tests/test_node_tls.cpp)
+target_link_libraries(taz_node_tls_tests PRIVATE tazcore Threads::Threads)
+target_compile_definitions(taz_node_tls_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
+add_dependencies(taz_node_tls_tests taznode)
+add_test(NAME taz_node_tls_tests COMMAND taz_node_tls_tests)
+
 add_executable(taz_tls_transport_tests tests/test_tls_transport.cpp)
 target_link_libraries(taz_tls_transport_tests PRIVATE tazcore)
 add_test(NAME taz_tls_transport_tests COMMAND taz_tls_transport_tests)
