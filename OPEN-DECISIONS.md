@@ -10,7 +10,7 @@
 
 1. **Common-ancestor reorganization:** a separate PR must define and test how to locate the highest common ancestor, validate every replacement block in order, and commit the replacement atomically. Until then, deeper forks are refused.
 2. **Fork choice and finality:** the existing height/tip-hash selection rule is only a deterministic tie-break, not consensus or finality. It must not be described as consensus.
-3. **Peer retry policy:** whether a node should automatically retry a refused deep fork, and with what backoff/limit, remains a separate networking decision. This PR only guarantees that the failed sync is not reported as success.
+3. **Peer retry policy:** `--peer --every` now uses bounded exponential backoff after consecutive failed rounds. Whether a refused deep fork should be retried automatically, and how deep-fork retries interact with per-identity/global work budgets, remains a separate networking decision.
 4. **Unequal-height divergent histories:** this PR's regression tests cover equal-height deep forks only. A separate test/review must define behavior when a longer peer chain diverges before the local tip; no common-ancestor reorg is introduced here.
 
 ## Validation boundary
@@ -308,7 +308,7 @@ So the normal producer has `D` seconds after the parent block to make its block.
 
 A normal producer who is slow and the next producer (whose slot opened) can both make a block for the same parent: the first at `T-P = D-1`, the second at `T-P = D`. Each block is valid; **no chain can hold both** (the second has the wrong height for the first's tip). So this is a fork, resolved by the **existing rule of `choose_chain`: the lower tip hash wins** (tested both ways round: both nodes pick the same one, and the loser can truncate and take the winner). No new rule. Consequences you should know:
 - The winner is random, not "the normal producer". That is the same as before slots: two blocks of equal height were always a coin toss by hash.
-- The producer who loses has made a block for nothing; its transactions (taznode has no mempool) are simply not in the chain.
+- The producer who loses has made a block for nothing; transactions from the abandoned tip are resubmitted to the local mempool when they remain valid. They are not automatically relayed to peers.
 - This can happen only inside the one-second boundary of a slot, and only if the slow producer is very late, not absent.
 
 ## Early skip and the clock (limits, please read)

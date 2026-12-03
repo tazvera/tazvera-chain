@@ -5,8 +5,8 @@ This checklist determines whether starting the testnet is authorized. Check an i
 ## 1. Code and security
 
 - [ ] The behavior of `--listen-on <IPv4-address>` has been checked. It sets the listener address with `--serve <port>` or `--listen <port>`; the default is `127.0.0.1`.
-- [ ] `--produce-every <seconds>` is available with `--serve` and produces empty blocks only. The CLI's `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
-- [ ] **F7 is open:** producer availability/slot skipping has not been implemented or verified. The chain may stop if the producer stops; do not treat this issue as closed.
+- [ ] `--produce-every <seconds>` is available with `--serve`; when the producer API mode is enabled with `--api`, valid signed transactions from `POST /tx` are selected from the mempool for blocks. Without that mode, scheduled blocks may be empty. The CLI's `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
+- [ ] **F7 slot skipping is implemented:** a later configured producer can produce after a full slot interval has elapsed since the parent block. Verify this across multiple machines and clock-skew cases. This is not consensus/finality and does not guarantee progress when no eligible producer is online.
 - [ ] **F4 is partial:** inbound per-source attempt throttling/failure cooldown and outbound exponential retry backoff exist. Global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain open; do not mark F4 complete.
 - [ ] All new and existing network tests have been run; no test has been removed, skipped, or changed to use a weaker assertion.
 - [ ] Build and test results are recorded for Linux and Windows; sanitizer/fuzz tests pass where applicable.

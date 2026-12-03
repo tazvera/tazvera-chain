@@ -3,7 +3,7 @@
 This repository contains a local prototype built from source with CMake; no downloadable release has been published yet.
 `--produce-every <seconds>` is available: with `--serve`, the producer attempts to create a block every N seconds. TLS 1.3 is integrated into `taznode` peer connections and is enabled by supplying an operator certificate/key plus a peer trust option; it is not enabled by default.
 `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
-The Explorer testnet page, `explorer/testnet.html`, shows sample/demo data and is not connected to a running node.
+The Explorer testnet landing page, `explorer/testnet.html`, is a static guide with demo content; it is not the live node explorer.
 
 ## What is this?
 
@@ -28,7 +28,7 @@ taznode --chain a.json --expect-genesis <pin> --key-file a.key --serve 7001 --pr
 ```
 
 - Blocks are scheduled every N seconds, but timing may drift: the node is single-threaded, and a long peer exchange can delay a tick.
-- Blocks will be empty; `taznode` has no mempool, so transactions are not automatically included in these blocks.
+- Without producer API mode, scheduled blocks may be empty. With `--serve --produce-every --api`, the node accepts already-signed transactions through `POST /tx` and selects valid pending transactions for produced blocks.
 - A producer-enabled chain requires the configured producer's key. A tick may be refused/skipped when using another producer's key.
 - If the tip timestamp is 120 seconds or more ahead of the local clock, the node issues a warning and skips that tick; it waits until the clock catches up.
 - If a block cannot be saved, the node exits with code 3.
@@ -42,17 +42,17 @@ taznode --chain a.json --expect-genesis <pin> --key-file a.key --serve 7001 --pr
 - Create local blocks, save/load them in the chain file, and check chain state/hash.
 - Sync blocks with a peer; localhost sync has been exercised. Remote IPv4 dialing is implemented, but cross-machine sync remains unverified.
 - Authenticated hello/peer identity handshake and configured peer identity allowlist.
-- Optional read-only HTTP API; disabled by default and listens only on loopback.
-- The CLI includes `--listen-on`, `--serve`, `--listen`, `--peer`, `--api`, `--register-asset`, `--transfer-asset`, and `--produce-every`.
+- Optional loopback HTTP API: standalone `--api` mode is read-only; producer mode with `--serve --produce-every --api` accepts signed `POST /tx` and exposes `GET /pending/{address}`.
+- The CLI includes `--listen-on`, `--serve`, `--listen`, `--peer`, `--api`, `--api-allow-origin`, `--register-asset`, `--transfer-asset`, and `--produce-every`.
 
 ## What is not available yet / what not to rely on
 
 - This is not a public testnet or production network; there is no public endpoint or public peer network.
 - Cross-machine peer connectivity/sync has not yet been demonstrated on two separate machines.
-- No production-grade consensus/finality or fault-tolerant producer availability.
+- Genesis-committed F7 slot skipping allows the next eligible configured producer to take over after a full slot interval; no production-grade consensus/finality or guaranteed progress when no eligible producer is online.
 - F4 resource controls are partial: inbound per-source attempt limits/failure cooldown and outbound exponential retry backoff exist, but global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain unfinished.
 - TLS 1.3 is available when explicitly configured, but has not yet been validated in a real cross-machine test.
-- The HTTP API has no transaction submit/write endpoint.
+- `POST /tx` is available only when the API is attached to a block-producing `--serve --produce-every` node; the API remains loopback-only and does not sign transactions.
 - The prototype transfer fee is 1000 utzv and is burned in the local model; this is not a final or approved fee.
 - Passing local builds/tests is not evidence of a security audit or production readiness.
 

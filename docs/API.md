@@ -1,44 +1,80 @@
 # TAZVERA Chain HTTP API
 
-The optional HTTP API is **read-only** and intended for local tools and wallet development. It is disabled unless the node is started with `--api <port>`.
+The optional HTTP API is disabled by default and always binds to **127.0.0.1**. It has two modes:
+
+- **Standalone mode:** `--api <port>` provides read-only GET endpoints.
+- **Producer mode:** `--serve <port> --produce-every <seconds> --api <port>` also enables `POST /tx` and `GET /pending/{address}`. Accepted signed transactions enter this node's mempool and can be included in its next produced block.
+
+This is a local development API, not a public or LAN endpoint. It does not manage private keys and does not create or sign transactions for wallets.
 
 ## Start and network safety
 
-```sh
+### Standalone read-only mode
+
+~~~sh
 taznode --chain <file> --expect-genesis <64-hex-genesis> --api 8765
-```
+~~~
 
-- The server binds only to **127.0.0.1**. It is not a LAN or public-network API.
+### Producer mode with transaction submission
+
+~~~sh
+taznode --chain <file> --expect-genesis <64-hex-genesis> \\
+  --key-file <producer-key> --serve 7001 --produce-every 5 --api 8765
+~~~
+
+To allow a browser origin to read responses and submit transactions, add one or more exact `--api-allow-origin <origin>` arguments:
+
+~~~sh
+taznode --chain <file> --expect-genesis <64-hex-genesis> \\
+  --key-file <producer-key> --serve 7001 --produce-every 5 --api 8765 \\
+  --api-allow-origin https://app.tazvera.com
+~~~
+
+- The API binds only to **127.0.0.1**. It is not a LAN or public-network API.
 - Requests with a supplied `Host` header are accepted only for `127.0.0.1:<port>` or `localhost:<port>`.
-- CORS is **disabled by default**. Browser clients receive no `Access-Control-Allow-Origin` header unless an exact origin is allowlisted.
-- To allow a browser origin, add one or more `--api-allow-origin <origin>` arguments. Example:
-
-```sh
-taznode --chain <file> --expect-genesis <64-hex-genesis> --api 8765 --api-allow-origin https://app.tazvera.com
-```
-
-Origins must be exact `http://` or `https://` origins; `*` is rejected. CORS does not make the API remotely reachable: the listener remains bound to loopback.
+- CORS is **disabled by default**. Origins must be exact `http://` or `https://` origins; `*` is rejected.
+- A browser-originated `POST /tx` is rejected with 403 unless its exact Origin is allowlisted. A native client with no Origin header can submit directly.
+- CORS does not make the API remotely reachable: the listener remains bound to loopback.
+- Producer mode requires `--produce-every`; `--api` alongside `--serve` without it is a usage error. The producer key must belong to a producer configured in the chain.
 
 ## Endpoints
 
-All data endpoints use `GET` and return JSON.
+### Read endpoints
 
-| Endpoint | Success response |
-|---|---|
-| `GET /status` | `chain_id`, numeric `protocol_version`, string `height`, and `genesis` commitment |
-| `GET /balance/{address}` | `balance` and `nonce` for a 40-hex-character address; both are strings |
-| `GET /assets/{address}` | JSON array of assets currently owned by that address |
-| `GET /asset/{asset_id}` | One asset record, or 404 if it does not exist |
-| `GET /assets` | Registry-wide, cursor-paginated asset listing; see below |
-| `GET /block/{height}` | One block in the chain's block JSON format |
+All endpoints below use `GET` and return JSON.
+
+| Endpoint | Mode | Success response |
+|---|---|---|
+| `GET /status` | Both | `chain_id`, numeric `protocol_version`, string `height`, and `genesis` commitment |
+| `GET /chain` | Both | `chain_id`, numeric `protocol_version`, string `transfer_fee`, and string `height` |
+| `GET /balance/{address}` | Both | `balance` and `nonce` for a 40-hex-character address; both are strings |
+| `GET /assets/{address}` | Both | JSON array of assets currently owned by that address |
+| `GET /asset/{asset_id}` | Both | One asset record, or 404 if it does not exist |
+| `GET /assets` | Both | Registry-wide, cursor-paginated asset listing; see below |
+| `GET /block/{height}` | Both | One block in the chain's block JSON format |
+| `GET /pending/{address}` | Producer | Pending transaction count and next nonce for the address |
 
 Addresses are exactly 40 hexadecimal characters. Asset IDs and document hashes are exactly 64 hexadecimal characters. Hexadecimal input accepts upper- or lowercase.
+
+### Pending nonce
+
+In producer mode, `GET /pending/{address}` returns the pending count and the next nonce the wallet should use when signing:
+
+~~~json
+{
+  "address": "40-hex-characters",
+  "pending": "1",
+  "next_nonce": "4"
+}
+~~~
+
+Both numeric values are JSON strings. The result is calculated from the node's current chain state and its pending mempool.
 
 ### Registry-wide asset listing
 
 `GET /assets` returns an object:
 
-```json
+~~~json
 {
   "assets": [
     {
@@ -50,7 +86,7 @@ Addresses are exactly 40 hexadecimal characters. Asset IDs and document hashes a
   ],
   "next_after": "last-returned-asset-id-or-null"
 }
-```
+~~~
 
 - Default page size: 100.
 - `limit` is optional and must be an integer from 1 through 100.
@@ -61,41 +97,75 @@ Addresses are exactly 40 hexadecimal characters. Asset IDs and document hashes a
 
 Unknown, duplicate, malformed, or out-of-range query parameters return 400.
 
+## Submit a signed transaction
+
+`POST /tx` is available only in producer mode. It accepts one already-signed transaction per request. The node parses it and submits it to the mempool using the same chain-state, signature, nonce, fee, expiry, and balance checks applied to local transactions. The node never receives the sender's private key.
+
+The JSON body must contain exactly one transaction in the same format used inside a block in the chain export format. Include the `txid`; integer fields are decimal strings, and byte/address fields are hexadecimal strings. Use `Content-Type: application/json` and a correct `Content-Length`. Maximum body size: 8,192 bytes. Transfer-Encoding/chunked requests are not accepted.
+
+Example request shape (illustrative values only):
+
+~~~http
+POST /tx HTTP/1.1
+Host: localhost:8765
+Content-Type: application/json
+Content-Length: <body-length>
+
+{"txid":"...","protocol_version":"3","chain_id":"...","kind":"0","from":"...","to":"...","amount":"100","fee":"1000","nonce":"0","expiry_height":"0","daily_limit":"0","hold_threshold":"0","hold_blocks":"0","ref":"...","new_owner":"...","veto":"...","guardian_threshold":"0","guardians":[],"pubkey":"...","signature":"..."}
+~~~
+
+An accepted transaction returns HTTP 202:
+
+~~~json
+{"accepted":true,"txid":"64-hex-characters","pending":1}
+~~~
+
+The `pending` response field is a JSON number (a bounded pool count). The node may later include the transaction in a produced block; acceptance into the mempool is not confirmation or finality.
+
 ## Integer representation
 
-**Wallet developers: every 64-bit integer value is encoded as a JSON string**, not a JSON number. This avoids precision loss in JavaScript and other clients whose number type cannot exactly represent every 64-bit integer.
+**Wallet developers: 64-bit integer values in chain data are encoded as JSON strings**, not JSON numbers. This avoids precision loss in JavaScript and other clients whose number type cannot exactly represent every 64-bit integer.
 
-Examples include `height`, `balance`, `nonce`, `created_at`, and the 64-bit integer fields in block responses. `protocol_version` and the small `asset_kind` enum are JSON numbers.
+Examples include `height`, `balance`, `nonce`, `transfer_fee`, `created_at`, and 64-bit integer fields in block/transaction responses. `protocol_version`, small enums, and the bounded `pending` count are JSON numbers.
 
 ## HTTP status codes
 
 | Status | Meaning |
 |---|---|
-| `200 OK` | Request succeeded |
+| `200 OK` | GET request succeeded |
+| `202 Accepted` | Signed transaction accepted into the mempool |
 | `204 No Content` | Valid `OPTIONS` preflight; no response body |
-| `400 Bad Request` | Malformed request/headers, invalid address or ID, invalid query parameters, or disallowed/duplicate `Host` |
+| `400 Bad Request` | Malformed request/body/headers, invalid address or ID, invalid query parameters, or disallowed/duplicate `Host` |
+| `403 Forbidden` | A browser Origin is not allowlisted for `POST /tx` |
 | `404 Not Found` | Unknown endpoint, asset ID, or block height |
-| `405 Method Not Allowed` | Method other than `GET` or `OPTIONS`; API is read-only |
+| `405 Method Not Allowed` | Method is not supported for that endpoint/mode |
+| `411 Length Required` | `POST /tx` has no `Content-Length` |
+| `413 Payload Too Large` | Transaction body exceeds 8,192 bytes |
+| `415 Unsupported Media Type` | `Content-Type` is not `application/json` |
+| `409 Conflict` | Duplicate transaction |
+| `422 Unprocessable Entity` | Transaction fails signature or chain-state validation |
+| `429 Too Many Requests` | Sender's pending-transaction limit is reached |
+| `503 Service Unavailable` | Mempool is full |
 
-Error responses use JSON: `{"error":"description"}`. The API does not expose write endpoints.
+Error responses use JSON: `{"error":"description"}`. In standalone mode, the API has no write endpoint. In producer mode, `POST /tx` is the only write endpoint.
 
 ## Wallet integration
 
-Wallets can use the current read-only API to display:
+A wallet can:
 
-- **Balance and nonce:** `GET /balance/{address}` returns the balance and next nonce for the supplied 40-character address. Both 64-bit values are JSON strings.
-- **Assets owned by an address:** `GET /assets/{address}` returns the assets owned by that address.
-- **Registry-wide assets:** `GET /assets?limit=100` returns registered assets in pages. To request the next page, pass the previous response's `next_after` value: `GET /assets?after=<next_after>&limit=100`.
+- Read the chain ID, protocol version, transfer fee, and height from `GET /chain`.
+- Read a balance and confirmed nonce from `GET /balance/{address}`.
+- Read pending count and the next nonce from `GET /pending/{address}` in producer mode.
+- Read assets owned by an address with `GET /assets/{address}`, or browse the registry with `GET /assets?limit=100`.
+- Build and sign a transaction locally, then submit the signed JSON with `POST /tx` in producer mode.
 
-### Transferring asset ownership
-
-Changing ownership requires creating a `TransferAsset` transaction and signing it with the current owner's authority. **This can currently be done only through `taznode`; wallet transaction creation and submission are not available.**
-
-**Important:** This HTTP API is read-only. It has no write endpoint. A wallet can read balances and assets through this API, but cannot submit a transfer or any other transaction through it.
+For asset ownership changes, the wallet must create and sign a valid `TransferAsset` transaction using the current owner's authority. The API only accepts the already-signed transaction; it does not sign on behalf of the wallet.
 
 ## Known limitations
 
-- The HTTP API is read-only; it has no write or transaction-submission endpoint.
-- CORS is disabled by default.
-- The API listens only on `127.0.0.1`; it is not available over a LAN or public network.
-- All 64-bit integer values are returned as strings rather than JSON numbers.
+- The API is loopback-only and disabled by default; it is not a remote public RPC service.
+- Standalone mode is read-only. Transaction submission requires a producer node started with `--serve`, `--produce-every`, and `--api`.
+- CORS is disabled by default. An allowlisted browser origin does not make the loopback listener remotely reachable.
+- A 202 response means accepted into the mempool, not included in a block, finalized, or irreversible.
+- The node prototype has no production-grade consensus/finality and is not suitable for real funds.
+- All 64-bit integer values in chain data are returned as strings rather than JSON numbers.
