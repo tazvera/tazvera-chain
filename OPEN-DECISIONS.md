@@ -351,6 +351,9 @@ About **4 × the block interval** (F7 picked N = 4): `--produce-every 10` → `-
 - **A producer's key is not created by this command.** Use `taznode --new-key <file>` on each producer's machine and send only the printed address to whoever runs `--init-genesis`. (I did not add a "make N keys" shortcut: it would put several private keys in one place.)
 - **Producer 0 must start first** (the first block is exempt from slots, F7 section item 1). In practice: start the producer whose address is first in the list before the others.
 - **A running chain's producer set cannot be changed** (as before). Replacing a dead producer permanently still means a new genesis.
+
+---
+
 # `POST /tx` (a wallet hands a signed transaction to the node)
 
 ## What it is
