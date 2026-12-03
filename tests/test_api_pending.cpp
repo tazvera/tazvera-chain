@@ -101,10 +101,12 @@ int main() {
         CHECK(status(post(port, tx_json(transfer(a, other.address, 12, 3)))) == 202);
         CHECK(status(post(port, tx_json(transfer(a, other.address, 13, 3)))) == 422);
     }
-    // 3. a block that includes them empties the pending count (the pool is the node's to maintain; here the test does it)
+    // 3. a block arrives with a different transaction using a's nonce 1: the pooled nonce-1 transaction can never apply
+    //    any more, and must not be counted or move the next nonce; the two behind it still apply
     {
-        std::vector<Transaction> txs = pool.select(chain.state(), chain.height(), 100);
-        CHECK(txs.size() == 3);
+        CHECK(chain.append_block({transfer(a, other.address, 99, 1)}, 3).ok);
+        const std::string r = pending(a.address);
+        CHECK(has(body(r), "\"pending\":\"2\"") && has(body(r), "\"next_nonce\":\"4\""));
     }
     // 4. bad input: 400 with a reason, never a 200 with made-up numbers
     for (const std::string& bad : std::vector<std::string>{"/pending/", "/pending/zz", "/pending/" + to_hex(a.address).substr(2), "/pending/" + to_hex(a.address) + "00", "/pending/" + to_hex(a.address) + "/x", "/pending/" + to_hex(a.address) + "?x=1"}) {
