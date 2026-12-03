@@ -118,11 +118,14 @@ int main() {
         CHECK(fork.append_block({other0}, g_ts++).ok);
         Mempool back(100, 8);
         const std::vector<Transaction> abandoned{t0, t1, t2};
-        CHECK(back.resubmit(abandoned, fork.state(), fork.height()) == 0);     // nonce 0 is gone, so 1 and 2 cannot follow it either
-        CHECK(back.size() == 0);
+        CHECK(back.resubmit(abandoned, fork.state(), fork.height()) == 2);     // nonce 0 was used by the winner: t0 is gone, t1 and t2 are next in line
+        CHECK(back.size() == 2);
+        Mempool gap(100, 8);
+        CHECK(gap.resubmit({t1, t2}, Chain().state(), 0) == 0);                   // a state where the sender has nothing: nothing can be put back
         Chain fork2; CHECK(fork2.init_genesis(alice.addr, INITIAL, bob.addr, 5000000));
         CHECK(fork2.append_block({t0}, g_ts++).ok);                              // the winning chain already has t0
-        CHECK(back.resubmit(abandoned, fork2.state(), fork2.height()) == 2);   // t1, t2 apply in order; t0 does not
+        back.clear();
+        CHECK(back.resubmit(abandoned, fork2.state(), fork2.height()) == 2);   // t1, t2 apply in order; t0 (already in the chain) does not
         CHECK(back.size() == 2);
         CHECK(back.resubmit(abandoned, fork2.state(), fork2.height()) == 0);   // asking twice adds nothing (duplicates)
         CHECK(back.size() == 2);

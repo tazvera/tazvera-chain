@@ -1012,11 +1012,22 @@ int main(int argc, char** argv) {
                               << " - stopping rather than running ahead of the file\n";
                     std::exit(3);
                 }
+                // Our old tip loses; its transactions are not lost with it if they still apply to the winning chain.
+                const std::vector<taz::Transaction> abandoned = chain.blocks().back().transactions;
                 {
                     std::unique_lock<std::shared_mutex> writing(chain_lock);
                     chain = std::move(candidate);
                 }
                 prune_pool();
+                if (!abandoned.empty()) {
+                    std::size_t back = 0;
+                    {
+                        std::lock_guard<std::mutex> guard(pool_lock);
+                        back = pool.resubmit(abandoned, chain.state(), chain.height());
+                    }
+                    std::cout << "taznode: " << back << " of " << abandoned.size()
+                              << " transaction(s) from our abandoned block went back into the pool\n";
+                }
                 std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
                           << ", took the peer's chain (tip " << taz::to_hex(chain.blocks().back().hash()) << ")\n";
                 return true;

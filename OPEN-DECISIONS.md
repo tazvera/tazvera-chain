@@ -417,7 +417,7 @@ Status: **done**, for a node that produces. `taznode --serve P --produce-every N
 | Fork switch | The pool is pruned after the chain is replaced; transactions that no longer apply are dropped. A transaction that was in the abandoned block is **not** put back (see below). |
 
 NOT done / please decide:
-1. A transaction in a block that loses a fork is gone; the wallet must send it again. Re-adding it to the pool needs a decision on how far back to look.
+1. ~~A transaction in a block that loses a fork is gone.~~ Done for the one-block fork this node resolves today: the abandoned tip's transactions go through `Mempool::resubmit` against the winning chain's state and are kept when they still apply (the node prints how many). Deeper reorganisations do not exist yet, so nothing more is needed; when they do, the same call applies to every abandoned block.
 2. The pool is in memory only. A restart forgets pending transactions (a wallet that got 202 and no block should look at the nonce and resend).
 3. Transactions are not relayed to peers (no gossip): a transaction posted to a node that is not the producer waits in that node's pool and is never included. Only the producing node's API is useful for sending, until relay exists.
 4. Several producers (F7 slots): a transaction waits for the node that holds the turn; the node posted to only includes it when it is its own turn.

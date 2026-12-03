@@ -101,6 +101,15 @@ void Mempool::remove_included(const std::vector<Transaction>& included) {
     txs_.swap(keep);
 }
 
+std::size_t Mempool::resubmit(const std::vector<Transaction>& txs, const State& state, std::uint64_t current_height) {
+    std::size_t back = 0;
+    for (const auto& tx : txs) {
+        std::string ignored;
+        if (submit(tx, state, current_height, &ignored)) ++back;
+    }
+    return back;
+}
+
 void Mempool::drop_expired(std::uint64_t current_height) {
     std::vector<Transaction> keep;
     for (const auto& tx : txs_) {
