@@ -109,6 +109,27 @@ int main() {
       CHECK(p.submit(transfer(alice, bob.addr, 1, 0, 3), c3.state(), c3.height(), &err));
       CHECK(p.select(c3.state(), 5, 10).empty()); p.drop_expired(5); CHECK(p.size() == 0); }
 
+    // resubmit(): transactions of a block that lost a fork go back into the pool when they still apply to the new
+    // chain, and only then. The ones the new chain already used, or can no longer afford, are dropped.
+    {
+        Chain fork; CHECK(fork.init_genesis(alice.addr, INITIAL, bob.addr, 5000000));
+        const Transaction t0 = transfer(alice, bob.addr, 10, 0), t1 = transfer(alice, bob.addr, 11, 1), t2 = transfer(alice, bob.addr, 12, 2);
+        const Transaction other0 = transfer(alice, bob.addr, 99, 0);          // the winning chain used nonce 0 differently
+        CHECK(fork.append_block({other0}, g_ts++).ok);
+        Mempool back(100, 8);
+        const std::vector<Transaction> abandoned{t0, t1, t2};
+        CHECK(back.resubmit(abandoned, fork.state(), fork.height()) == 0);     // nonce 0 is gone, so 1 and 2 cannot follow it either
+        CHECK(back.size() == 0);
+        Chain fork2; CHECK(fork2.init_genesis(alice.addr, INITIAL, bob.addr, 5000000));
+        CHECK(fork2.append_block({t0}, g_ts++).ok);                              // the winning chain already has t0
+        CHECK(back.resubmit(abandoned, fork2.state(), fork2.height()) == 2);   // t1, t2 apply in order; t0 does not
+        CHECK(back.size() == 2);
+        CHECK(back.resubmit(abandoned, fork2.state(), fork2.height()) == 0);   // asking twice adds nothing (duplicates)
+        CHECK(back.size() == 2);
+        const auto picked = back.select(fork2.state(), fork2.height(), 10);
+        CHECK(picked.size() == 2 && picked[0].txid() == t1.txid() && picked[1].txid() == t2.txid());
+    }
+
     const std::string path = "taz_mempool_test_chain.json";
     CHECK(save_chain_json(chain, path, &err));
     { std::ifstream in(path, std::ios::binary); std::string body((std::istreambuf_iterator<char>(in)), {}); CHECK(body == to_json(chain)); }
