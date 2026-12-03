@@ -315,7 +315,7 @@ bool connect_to(std::string_view address, std::uint16_t port, Socket& out, std::
     return true;
 }
 
-bool accept_one(const Socket& listener, Socket& out, std::string* error, Deadline deadline) {
+bool accept_one(const Socket& listener, Socket& out, std::string* error, Deadline deadline, std::string* peer_ipv4) {
     if (deadline != no_deadline()) {
         // select() is the portable way to wait for a connection with a limit; accept() alone blocks for ever, and
         // a node that can only be stopped by killing it is a node that leaks processes in CI.
@@ -358,6 +358,14 @@ bool accept_one(const Socket& listener, Socket& out, std::string* error, Deadlin
     }
     Socket socket(handle);
     if (!set_timeout(socket, error)) return false;
+    if (peer_ipv4 != nullptr) {
+        char text[INET_ADDRSTRLEN]{};
+        if (::inet_ntop(AF_INET, &peer.sin_addr, text, sizeof(text)) == nullptr) {
+            if (error) *error = "could not read the connecting peer's IPv4 address";
+            return false;
+        }
+        *peer_ipv4 = text;
+    }
     out = std::move(socket);
     return true;
 }

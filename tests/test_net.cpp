@@ -578,6 +578,14 @@ static void n32_payload_limit_is_enforced() {
     CHECK(!sent || oversize_sender_err.empty());
 }
 
+static void n33_accept_reports_remote_ipv4() {
+    Listener listener; Socket server, client; std::string err, source;
+    CHECK(listen_loopback(0, listener, &err));
+    CHECK(connect_loopback(listener.port, client, &err));
+    CHECK(accept_one(listener.socket, server, &err, no_deadline(), &source));
+    CHECK(source == "127.0.0.1");
+}
+
 int main() {
     std::string err;
     if (!net_startup(&err)) { std::cerr << "net_startup failed: " << err << "\n"; return 1; }
@@ -607,6 +615,7 @@ int main() {
     n29_impossible_oversize_stream_refused_before_growth();
     n30_stream_over_32_mib_is_rejected_at_growth_boundary();
     n32_payload_limit_is_enforced();
+    n33_accept_reports_remote_ipv4();
     net_cleanup();
     if (failures == 0) { std::cout << "net tests: all passed\n"; return 0; }
     std::cerr << "net tests: " << failures << " failure(s)\n";
