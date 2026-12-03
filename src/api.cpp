@@ -497,6 +497,7 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
             return;
         }
         bool body_read = false;
+        guard.armed = true;   // a POST with no Content-Length may still send a body; take it before closing (Windows resets otherwise)
         const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline, body_read);
         if (r.status != 0) send_response(socket, r, cors_origin);
         if (body_read) guard.armed = false;
