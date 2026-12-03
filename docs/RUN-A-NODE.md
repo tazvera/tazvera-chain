@@ -3,7 +3,7 @@
 This guide builds the node from repository source using CMake; no downloadable release has been published yet.
 The current CLI provides `--produce-every`; with `--serve`, it attempts to produce a block every N seconds. TLS 1.3 is available for `--listen`, `--serve`, and `--peer` when explicit certificate and peer-trust options are supplied. Without TLS options, these connections remain plaintext.
 Note: `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
-This is a local development prototype, not a public testnet or payment service. Balances/transactions here are test data, not economic value. Do not share private keys/seeds. In this guide, both nodes run **on the same computer**.
+This is a local development prototype, not a public testnet or payment service. Balances/transactions here are test data, not economic value. Do not share private keys/seeds. The examples cover both same-machine loopback testing and a two-machine test on a trusted private network.
 
 ## 1. Build from source
 
@@ -127,9 +127,36 @@ For a CA deployment, both nodes must present certificates that validate against 
 
 If no TLS flags are supplied, the existing plaintext transport is used. Supplying only part of the TLS configuration, an unreadable certificate/key/CA file, a mismatched key, or an invalid/wrong fingerprint stops the node or rejects that peer; it does not downgrade to plaintext.
 
-## 7. Important note about separate machines
+## 7. Run two nodes on separate machines
 
-`--listen-on <IPv4-address>` is available; use it with `--serve <port>` or `--listen <port>`. The default listener address is `127.0.0.1`. `--peer <port>` currently connects only to `127.0.0.1:<port>`; the remote-address option `--peer <address>:<port>` is not available yet. Therefore, run two nodes on the same machine.
+The current CLI supports remote IPv4 peers. The listener still defaults to `127.0.0.1`; on the server machine, use `--listen-on <SERVER_LAN_IPV4>` with `--serve <port>` to accept connections on its private-network address. On the peer machine, use `--peer <SERVER_LAN_IPV4>:<port>`. A bare `--peer <port>` remains a loopback connection to `127.0.0.1:<port>`.
+
+Before starting, make sure both machines:
+- are on the same trusted private network (do not use public Wi-Fi or expose this prototype directly to the internet);
+- run binaries built from the same repository commit;
+- use the same genesis inputs and verify the same complete genesis pin;
+- use separate chain files, so two processes never write to the same file;
+- have the server's TCP port allowed through its host firewall only from the intended private-network peers.
+
+**Machine A — server/producer:** use the producer command from section 4, add `--listen-on <SERVER_LAN_IPV4>`, and keep `--serve 7001`. For example:
+
+```sh
+./build/taznode --chain local-chain.json --expect-genesis <pin> --key-file node-a.key \\
+  --listen-on 192.168.1.10 --serve 7001 --produce-every 5
+```
+
+Replace `192.168.1.10` with Machine A's actual private IPv4 address. Keep the server terminal running.
+
+**Machine B — peer:** copy the same initial chain file to Machine B as `peer-chain.json`, then run:
+
+```sh
+./build/taznode --chain peer-chain.json --expect-genesis <pin> \\
+  --peer 192.168.1.10:7001
+```
+
+Replace the address with Machine A's private IPv4 address. For a remote TLS connection, follow section 6 and replace the bare `--peer 7001` with `--peer <SERVER_LAN_IPV4>:7001`; configure each node with its own certificate/key and the other node's fingerprint (or the same trusted CA bundle). Do not disable certificate verification to make a connection work.
+
+The `--peer` address format is IPv4 address plus port. DNS names and IPv6 addresses are not supported by this CLI. Keep the firewall enabled and do not forward the peer port from your router to the public internet.
 
 ## 8. Common mistakes
 
