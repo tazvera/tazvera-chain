@@ -896,7 +896,7 @@ int main(int argc, char** argv) {
             if (!we_speak_first && !authenticated_peer_id.empty() &&
                 !authenticated_sync_limits.allow(authenticated_peer_id)) {
                 const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
-                std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\\n";
+                std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\n";
                 (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
                 return false;
             }
