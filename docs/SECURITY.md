@@ -9,11 +9,11 @@ This document describes the current prototype, not a production or mainnet secur
 - **Bounded message framing:** network messages have explicit size limits.
 - **Inbound peer attempt control (F4, first slice):** the single-threaded server allows at most 12 accepted attempts per source IPv4 address in a rolling 60-second window. Three failed peer handshakes/sync exchanges trigger a 30-second source cooldown. The source table is capped at 1,024 entries. This is a basic abuse throttle, not a complete request/work budget.
 - **Writer lock:** the node protects its chain-file writer against concurrent writers. This does not protect against a hostile peer or a compromised machine.
-- **TLS groundwork exists, but TLS is not wired into the node transport.** The network connection is plaintext today.
+- **TLS 1.3 transport:** `taznode` can use TLS for `--listen`, `--serve`, and `--peer`. TLS requires an operator-supplied certificate and private key, plus exactly one peer trust mode: a CA file or a pinned SHA-256 leaf-certificate fingerprint. TLS is not enabled automatically.
 
 ## What it does not provide
 
-- **No TLS encryption:** network traffic can be read by anyone able to observe the path. Do not send secrets over this connection.
+- **TLS trust-mode limitation:** CA mode validates the certificate chain against the supplied CA, but the current implementation does not verify a DNS/IP subject name. Use fingerprint pinning when you need to bind the remote endpoint to one exact certificate, or deploy CA certificates only in a tightly controlled trust domain. Certificates and private keys are operator-managed; the node does not issue or rotate them.
 - **F4 is incomplete:** inbound source-IP attempt limits and failure cooldown are implemented, but there is no global CPU/byte/work budget, no authenticated-identity sync budget, no redundant-sync cooldown, and no exponential backoff for outbound retries. IP-based limits can group honest peers behind NAT and do not stop distributed Sybil sources.
 - **No independent producer availability (F7):** if the producer is stopped, the chain stops advancing. This prototype does not provide production-grade consensus or fault-tolerant block production.
 - **No real-world payment path:** local prototype transactions and balances are test data only; they do not represent funds or a payment service. The prototype has no production payment path.
@@ -23,9 +23,9 @@ This document describes the current prototype, not a production or mainnet secur
 
 The node listener defaults to `127.0.0.1`. Use `--listen-on <IPv4-address>` with `--serve <port>` or `--listen <port>` to select the listener address. Without it, the listener remains loopback-only. `--listen-on` does not change the `--peer` destination behavior.
 
-Passing `--listen-on 0.0.0.0` means **listen on every IPv4 network interface on that machine**. Other devices on the same network—and potentially devices beyond it, depending on router/firewall rules—may be able to connect. The connection remains unencrypted on the current main branch until the separate TLS runtime change is reviewed and merged. Do not use this setting on a public network or expose the port to the internet.
+Passing `--listen-on 0.0.0.0` means **listen on every IPv4 network interface on that machine**. Other devices on the same network—and potentially devices beyond it, depending on router/firewall rules—may be able to connect. Without TLS options, the connection is plaintext. For remote use, configure TLS on both peers with matching trust settings. Do not expose an unauthenticated plaintext listener to the internet.
 
-An explicit LAN address is narrower than `0.0.0.0`, but it is still plaintext and should only be used on a network you trust.
+An explicit LAN address is narrower than `0.0.0.0`. TLS protects the transport only when both ends are configured correctly; it does not provide consensus, availability, or protection from a compromised endpoint.
 
 ## Testnet operating advice
 
