@@ -143,6 +143,7 @@ int main() {
     const auto ca_bundle_file = (dir / "trusted-ca.pem").string();
     const auto a_cert = (dir / "a.crt").string(), a_key = (dir / "a.key").string();
     const auto b_cert = (dir / "b.crt").string(), b_key = (dir / "b.key").string();
+    const auto a_identity = (dir / "a-identity.key").string(), b_identity = (dir / "b-identity.key").string();
     const auto server_log = (dir / "server.log").string(), client_log = (dir / "client.log").string();
     const auto ca_server_log = (dir / "ca-server.log").string(), ca_client_log = (dir / "ca-client.log").string();
     fs::remove(server_chain_file, ec); fs::remove(client_chain_file, ec);
@@ -160,6 +161,8 @@ int main() {
     CHECK(taz::save_chain_json(chain, server_chain_file, &error, true));
     write_file(a_cert, cert_a); write_file(a_key, key_a);
     write_file(b_cert, cert_b); write_file(b_key, key_b);
+    write_file(a_identity, taz::to_hex(sk0) + "\\n" + taz::to_hex(pk0) + "\\n");
+    write_file(b_identity, taz::to_hex(sk1) + "\\n" + taz::to_hex(pk1) + "\\n");
     write_file(ca_bundle_file, std::string(cert_a) + std::string(cert_b));
 
     // Derive the expected pins from the exact fixture certificates, avoiding stale or hand-copied hashes.
@@ -175,10 +178,12 @@ int main() {
     const std::string client_common = " --chain " + quote(client_chain_file) + " --expect-genesis " + genesis;
     const std::string server = server_common + " --serve " + std::to_string(port) +
         " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
-        " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b;
+        " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b +
+        " --identity " + quote(a_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk1));
     const std::string client = client_common + " --peer 127.0.0.1:" + std::to_string(port) +
         " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
-        " --tls-fingerprint " + fp_a;
+        " --tls-fingerprint " + fp_a +
+        " --identity " + quote(b_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk0));
 
     int server_rc = -1;
     std::thread server_thread([&] { server_rc = run(exe, server, server_log); });
@@ -204,11 +209,13 @@ int main() {
     ca_reserved.socket.close();
     const std::string ca_server = server_common + " --serve " + std::to_string(ca_port) +
         " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
-        " --tls-key " + quote(a_key) + " --tls-ca " + quote(ca_bundle_file);
+        " --tls-key " + quote(a_key) + " --tls-ca " + quote(ca_bundle_file) +
+        " --identity " + quote(a_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk1));
     const std::string ca_client_common = " --chain " + quote(ca_client_chain_file) + " --expect-genesis " + genesis;
     const std::string ca_client = ca_client_common + " --peer 127.0.0.1:" + std::to_string(ca_port) +
         " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
-        " --tls-ca " + quote(ca_bundle_file);
+        " --tls-ca " + quote(ca_bundle_file) +
+        " --identity " + quote(b_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk0));
     int ca_server_rc = -1;
     std::thread ca_server_thread([&] { ca_server_rc = run(exe, ca_server, ca_server_log); });
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
@@ -221,7 +228,7 @@ int main() {
     CHECK(ca_synced.height() == 1);
     if (ca_client_rc != 0 || ca_server_rc != 0) {
         std::ifstream s(ca_server_log), c(ca_client_log);
-        std::cerr << "CA server log:\\n" << s.rdbuf() << "\\nCA client log:\\n" << c.rdbuf() << "\\n";
+        std::cerr << "CA server log:\n" << s.rdbuf() << "\nCA client log:\n" << c.rdbuf() << "\n";
     }
     if (client_rc != 0 || server_rc != 0) {
         std::ifstream s(server_log), c(client_log);
