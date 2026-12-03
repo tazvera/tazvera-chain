@@ -68,6 +68,7 @@ constexpr const char* kUsage =
     "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
     "  --tls-ca <path>           verify peer chain and server DNS/IP name against this CA PEM (mutually exclusive with fingerprint)\n"
     "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
+    "  --tls-server-name <name>  with --peer and --tls-ca: expected DNS identity; defaults to the peer IPv4 address\\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
     "  --every <seconds>         with --peer: minimum reconnect interval; failures back off to 300s (or base if higher)\n"
