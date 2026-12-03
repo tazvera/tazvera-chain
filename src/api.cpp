@@ -153,6 +153,17 @@ Response route_get(const Chain& chain, std::string_view path, std::string_view q
             ",\"genesis\":" + json_string(to_hex(chain.genesis_commitment())) + "}"};
     }
 
+    // What a wallet needs to build a valid transaction, from the node itself. Every value comes from types.hpp (or the
+    // chain's height); nothing here is a number of its own. Numbers that can be large are strings, as in /balance and
+    // /status; the protocol version is a small number, as in /status.
+    if (path == "/chain") {
+        return {200, "OK",
+            "{\"chain_id\":" + json_string(CHAIN_ID) +
+            ",\"protocol_version\":" + std::to_string(PROTOCOL_VERSION) +
+            ",\"transfer_fee\":" + json_string(std::to_string(FEE_TRANSFER_V1)) +
+            ",\"height\":" + json_string(std::to_string(chain.height())) + "}"};
+    }
+
     constexpr std::string_view balance_prefix = "/balance/";
     if (path.starts_with(balance_prefix)) {
         Address address{};
