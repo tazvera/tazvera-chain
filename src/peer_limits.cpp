@@ -5,6 +5,23 @@
 
 namespace taz {
 
+std::uint64_t outbound_retry_delay_seconds(std::uint64_t base_seconds,
+                                           std::uint64_t consecutive_failures,
+                                           std::uint64_t max_seconds) noexcept {
+    if (base_seconds == 0) return 0;
+    if (consecutive_failures == 0) return base_seconds;
+
+    // Never shorten the operator's requested polling interval. Saturate before multiplying
+    // so even hostile/invalidly large counters cannot overflow the delay calculation.
+    const std::uint64_t cap = std::max(base_seconds, max_seconds);
+    std::uint64_t delay = base_seconds;
+    for (std::uint64_t failure = 1; failure < consecutive_failures && delay < cap; ++failure) {
+        if (delay > cap / 2) return cap;
+        delay *= 2;
+    }
+    return std::min(delay, cap);
+}
+
 PeerRateLimiter::PeerRateLimiter(Config config) : config_(std::move(config)) {
     if (config_.max_attempts_per_window == 0) config_.max_attempts_per_window = 1;
     if (config_.window <= std::chrono::seconds::zero()) config_.window = std::chrono::seconds(1);
