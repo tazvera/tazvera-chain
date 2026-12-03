@@ -12,6 +12,8 @@ This document describes the current prototype, not a production or mainnet secur
 - **Local HTTP API:** the listener binds only to `127.0.0.1`. Standalone `--api` mode is read-only; producer mode with `--serve --produce-every --api` accepts already-signed `POST /tx` transactions. CORS is disabled by default and browser-originated submissions require an exact allowlisted Origin. The API never receives wallet private keys.
 - **TLS 1.3 transport:** `taznode` can use TLS for `--listen`, `--serve`, and `--peer`. TLS requires an operator-supplied certificate and private key, plus exactly one peer trust mode: a CA file or a pinned SHA-256 leaf-certificate fingerprint. TLS is not enabled automatically.
 
+For certificate setup, fingerprint pinning, CA mode, and node command examples, see [TLS-OPERATIONS.md](TLS-OPERATIONS.md).
+
 ## What it does not provide
 
 - **TLS CA identity:** outbound CA mode validates both the certificate chain and the expected DNS/IP identity. For `--peer <IPv4>:<port>`, the server certificate must contain a matching IP subjectAltName; a DNS name can be supplied through the library API as `TlsConfig::peer_name`. Inbound server mode validates the client certificate chain against the configured CA; use `--require-identity` and `--allow-peer` as an additional application-level identity/authorization check. Fingerprint mode pins the exact leaf certificate and deliberately does not use CA name matching. Certificates and private keys are operator-managed; the node does not issue or rotate them.
