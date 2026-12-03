@@ -362,7 +362,7 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
         }
         X509_VERIFY_PARAM* verify = SSL_CTX_get0_param(self->impl_->ctx.get());
         // Do not fall back to the legacy subject Common Name; endpoint identities belong in subjectAltName.
-        X509_VERIFY_PARAM_set_hostflags(verify, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT);
+        X509_VERIFY_PARAM_set_hostflags(verify, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT | X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
         const int name_ok = is_ipv4_address(config.peer_name)
             ? X509_VERIFY_PARAM_set1_ip_asc(verify, config.peer_name.c_str())
             : X509_VERIFY_PARAM_set1_host(verify, config.peer_name.c_str(), config.peer_name.size());
