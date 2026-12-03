@@ -59,7 +59,7 @@ Use this mode when a CA issues and rotates certificates for a managed group of n
 
 - Put the trusted CA certificate(s) in a PEM bundle on each node.
 - Issue each node a certificate with the correct key usage: the server certificate needs `serverAuth`; client certificates need `clientAuth`. Nodes act as both client and server, so using both extended key usages is suitable.
-- The server certificate must contain the connecting `--peer` IPv4 address as an IP entry in `subjectAltName`. A DNS identity can be supplied through the library API as `TlsConfig::peer_name`; the CLI currently connects by IPv4 address.
+- By default, the server certificate must contain the connecting `--peer` IPv4 address as an IP entry in `subjectAltName`. To verify a DNS identity instead, pass `--tls-server-name node-a.example.com` with `--peer` and `--tls-ca`; the socket still connects to the IPv4 address, while TLS sends DNS SNI and verifies the DNS subjectAltName. The library API uses `TlsConfig::peer_name` for the same purpose.
 - The client verifies both the CA chain and the server's DNS/IP identity. The server verifies the connecting client's CA chain. Keep `--require-identity` and `--allow-peer` enabled to authorize the application-level node key too.
 
 Server:
