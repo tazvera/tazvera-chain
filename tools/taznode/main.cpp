@@ -644,6 +644,7 @@ int main(int argc, char** argv) {
         // message each. The receiver knows how many to expect from the hello heights, so no end marker is
         // needed, and every block goes through accept_block() — the same validation a block from disk gets.
         constexpr std::uint64_t kMaxBlocksPerSync = 200;   // keeps one conversation short; the next poll continues
+        taz::GlobalSyncBudget global_sync_budget;          // one aggregate budget shared across all peer sessions
         // announced is the height this node put in the hello, and it is what the receiver counted with. Using
         // chain.height() here instead would send one block too many whenever this node produced a block between
         // the hello and the send, and that extra block would sit in the socket and be read as the next
@@ -706,6 +707,11 @@ int main(int argc, char** argv) {
                 }
                 if (type != taz::kMsgBlocks) {
                     std::cerr << "taznode: the peer sent a message we did not ask for\n";
+                    ok = false;
+                    break;
+                }
+                if (!global_sync_budget.consume(payload.size())) {
+                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or 800 blocks per 60-second window); retry after the window resets\n";
                     ok = false;
                     break;
                 }
@@ -957,14 +963,16 @@ int main(int argc, char** argv) {
                 return false;
             }
             {
+                // One absolute deadline covers the entire fork-tip exchange, including both sends and reads.
+                const taz::Deadline fork_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
                 const std::string want = std::to_string(chain.height());
-                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err)) {
+                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
                 std::uint8_t type = 0;
                 std::string payload;
-                if (!taz::recv_message(sock, type, payload, &net_err)) {
+                if (!taz::recv_message(sock, type, payload, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -973,7 +981,7 @@ int main(int argc, char** argv) {
                               << static_cast<int>(type) << "\n";
                     return false;
                 }
-                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err)) {
+                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -989,6 +997,12 @@ int main(int argc, char** argv) {
                 if (type != taz::kMsgBlocks) {
                     std::cerr << "taznode: expected the peer's tip block, got message type "
                               << static_cast<int>(type) << "\n";
+                    return false;
+                }
+                // Fork comparison replays the local prefix before checking the received tip.
+                const std::size_t fork_replay_blocks = static_cast<std::size_t>(chain.height());
+                if (!global_sync_budget.consume(payload.size(), fork_replay_blocks)) {
+                    std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the 800-unit/60-second cap; refusing safely\n";
                     return false;
                 }
                 taz::Block theirs_tip;
