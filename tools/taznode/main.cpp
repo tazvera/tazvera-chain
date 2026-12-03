@@ -946,13 +946,13 @@ int main(int argc, char** argv) {
             }
             {
                 const std::string want = std::to_string(chain.height());
-                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err)) {
+                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err, deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
                 std::uint8_t type = 0;
                 std::string payload;
-                if (!taz::recv_message(sock, type, payload, &net_err)) {
+                if (!taz::recv_message(sock, type, payload, &net_err, deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -961,7 +961,7 @@ int main(int argc, char** argv) {
                               << static_cast<int>(type) << "\n";
                     return false;
                 }
-                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err)) {
+                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err, deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
