@@ -294,6 +294,7 @@ struct TlsContext::Impl {
     bool server{false};
     bool pin_mode{false};
     Hash32 expected_peer_fingerprint{};
+    std::string expected_peer_name;
 };
 
 struct TlsContext::Conn::Impl {
@@ -339,6 +340,7 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
     if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
         !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
                                      self->impl_->pin_mode, error)) return nullptr;
+    self->impl_->expected_peer_name = config.peer_name;
     // A CA chain proves that a certificate was issued by a trusted CA; it does not prove that
     // it belongs to the address this client intended to contact. Require and verify that identity.
     if (!self->impl_->pin_mode) {
@@ -403,6 +405,13 @@ std::unique_ptr<TlsContext::Conn> TlsContext::connect(const Socket& socket, std:
     if (!conn->impl_->ssl) { if (error) *error = "could not create TLS session: " + last_error(); return nullptr; }
     if (SSL_set_fd(conn->impl_->ssl.get(), static_cast<int>(socket.raw())) != 1) {
         if (error) *error = "could not attach the socket to TLS: " + last_error();
+        return nullptr;
+    }
+    // Send SNI for DNS-based CA identities. IP literals are verified against IP subjectAltName
+    // and must not be sent as DNS SNI values.
+    if (!impl_->pin_mode && !is_ipv4_address(impl_->expected_peer_name) &&
+        SSL_set_tlsext_host_name(conn->impl_->ssl.get(), impl_->expected_peer_name.c_str()) != 1) {
+        if (error) *error = "could not configure TLS server name indication";
         return nullptr;
     }
     if (!run_handshake(conn->impl_->ssl.get(), socket.raw(), false, deadline, error)) return nullptr;
