@@ -1,0 +1,127 @@
+// Process-level TLS CLI integration test: two real taznode processes sync over mutual TLS 1.3.
+#include "taz/crypto.hpp"
+#include "taz/persist.hpp"
+#include <chrono>
+#include <filesystem>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <thread>
+#include <cstdlib>
+#ifndef TAZ_NODE_BINARY
+#error "TAZ_NODE_BINARY must be defined"
+#endif
+#ifndef _WIN32
+#include <sys/wait.h>
+#endif
+
+namespace fs = std::filesystem;
+static int failures = 0;
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\n"; ++failures; } } while (0)
+
+static constexpr const char* cert_a = R"PEM(-----BEGIN CERTIFICATE-----
+MIIBhjCCAS2gAwIBAgIUCDr3bu1eCmVjJP0PDQfYB2WpKREwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWEwHhcNMjYxMjAyMTkwMjIwWhcNMzYx
+MTI5MTkwMjIwWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYTBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABNRNdUx8wkRaubFk9syVLCmMe4UhrCUTz/GW/vCBJb0q
+a6Ls1jnZueNVXwK7wPgg/m6vxDu5qJXL8F3372VbmfKjUzBRMB0GA1UdDgQWBBQT
+0cSgrBlQPgwAGdnGQX4bqeEJsDAfBgNVHSMEGDAWgBQT0cSgrBlQPgwAGdnGQX4b
+qeEJsDAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0cAMEQCIAwQycDaM69W
+iX/beijLtitNT9KO9r4ZQtmQ5eGKxNFWAiAp2oMegMjoMyGZI+j25FtnZGa4Lwpw
+vns6pkeByrN0RQ==
+-----END CERTIFICATE-----
+)PEM";
+static constexpr const char* key_a = R"PEM(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgV4ztbHwMK/JRllOz
+VmglPZhJRCM7YbVLtQMU+r/KBi6hRANCAATUTXVMfMJEWrmxZPbMlSwpjHuFIawl
+E8/xlv7wgSW9Kmui7NY52bnjVV8Cu8D4IP5ur8Q7uaiVy/Bd9+9lW5ny
+-----END PRIVATE KEY-----
+)PEM";
+static constexpr const char* cert_b = R"PEM(-----BEGIN CERTIFICATE-----
+MIIBhzCCAS2gAwIBAgIUaHtt8e5UfimqOHTZGrPWfbwVMGQwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWIwHhcNMjYxMjAyMTkwMjIwWhcNMzYx
+MTI5MTkwMjIwWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYjBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABJkt/+lgptO9q6+TZvM5r+Tej9jmJsLCLyl1E7jykwlR
+KMyEzNxjEYYJ+vcBI6HbbqWJn4JBFGNSVgYo4C1zAfKjUzBRMB0GA1UdDgQWBBQT
+7+FyRiiF4pghI0DMmfoiZT0wcTAfBgNVHSMEGDAWgBQT7+FyRiiF4pghI0DMmfoi
+ZT0wcTAPBgNVHRMBAf8EBTADAQH/MAoGCCqGSM49BAMCA0gAMEUCIQDgckQTjGy7
+IeOIrsQzFMhRbTsdq8tOb6qmr4/FWzg6ZAIgIfsOPjA5sMH4zqpvEj4KDi+DmPXI
+V3TKo17x384gK7w=
+-----END CERTIFICATE-----
+)PEM";
+static constexpr const char* key_b = R"PEM(-----BEGIN PRIVATE KEY-----
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQggfWSBnd5TWWkxyVz
+lnfWZ0gaUotAfr95rZ8Zaf6OMj2hRANCAASZLf/pYKbTvauvk2bzOa/k3o/Y5ibC
+wi8pdRO48pMJUSjMhMzcYxGGCfr3ASOh226liZ+CQRRjUlYGKOAtcwHy
+-----END PRIVATE KEY-----
+)PEM";
+
+static void write_file(const fs::path& path, const std::string& value) {
+    std::ofstream out(path, std::ios::binary | std::ios::trunc);
+    out << value;
+}
+static std::string quote(const std::string& s) { return "\"" + s + "\""; }
+static int run(const std::string& command) {
+#ifdef _WIN32
+    const std::string full = "\"" + command + "\"";
+#else
+    const std::string& full = command;
+#endif
+    const int rc = std::system(full.c_str());
+    if (rc == -1) return -1;
+#ifdef _WIN32
+    return rc;
+#else
+    return WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
+#endif
+}
+int main() {
+    const fs::path dir = fs::temp_directory_path() / "taz-node-tls-cli-tests";
+    std::error_code ec;
+    fs::create_directories(dir, ec);
+    const auto chain_file = (dir / "chain.json").string();
+    const auto a_cert = (dir / "a.crt").string(), a_key = (dir / "a.key").string();
+    const auto b_cert = (dir / "b.crt").string(), b_key = (dir / "b.key").string();
+    const auto server_log = (dir / "server.log").string(), client_log = (dir / "client.log").string();
+    fs::remove(chain_file, ec);
+    taz::PrivKey sk0{}, sk1{}; taz::PubKey pk0{}, pk1{};
+    CHECK(taz::generate_keypair(sk0, pk0)); CHECK(taz::generate_keypair(sk1, pk1));
+    taz::Chain chain;
+    CHECK(chain.init_genesis(taz::address_from_pubkey(pk0), 1000, taz::address_from_pubkey(pk1), 0));
+    std::string error;
+    CHECK(taz::save_chain_json(chain, chain_file, &error, true));
+    const std::string genesis = taz::to_hex(chain.genesis_commitment());
+    write_file(a_cert, cert_a); write_file(a_key, key_a);
+    write_file(b_cert, cert_b); write_file(b_key, key_b);
+
+    // Certificate fingerprints are fixed test-fixture values; each side pins the other side's leaf.
+    constexpr const char* fp_a = "597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317";
+    constexpr const char* fp_b = "0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31";
+    constexpr unsigned short port = 39271;
+    const std::string exe = quote(TAZ_NODE_BINARY);
+    const std::string common = " --chain " + quote(chain_file) + " --expect-genesis " + genesis;
+    const std::string server = exe + common + " --serve " + std::to_string(port) +
+        " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
+        " --tls-key " + quote(a_key) + " --tls-fingerprint " + fp_b +
+        " > " + quote(server_log) + " 2>&1";
+    const std::string client = exe + common + " --peer 127.0.0.1:" + std::to_string(port) +
+        " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
+        " --tls-fingerprint " + fp_a + " > " + quote(client_log) + " 2>&1";
+
+    int server_rc = -1;
+    std::thread server_thread([&] { server_rc = run(server); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    const int client_rc = run(client);
+    server_thread.join();
+    CHECK(client_rc == 0);
+    CHECK(server_rc == 0);
+    if (client_rc != 0 || server_rc != 0) {
+        std::ifstream s(server_log), c(client_log);
+        std::cerr << "server log:\n" << s.rdbuf() << "\nclient log:\n" << c.rdbuf() << "\n";
+    }
+    taz::secure_wipe(sk0); taz::secure_wipe(sk1);
+    fs::remove_all(dir, ec);
+    if (failures == 0) { std::cout << "node TLS CLI tests: all passed\n"; return 0; }
+    std::cerr << "node TLS CLI tests: " << failures << " failure(s)\n";
+    return 1;
+}
