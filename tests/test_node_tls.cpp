@@ -161,8 +161,8 @@ int main() {
     CHECK(taz::save_chain_json(chain, server_chain_file, &error, true));
     write_file(a_cert, cert_a); write_file(a_key, key_a);
     write_file(b_cert, cert_b); write_file(b_key, key_b);
-    write_file(a_identity, taz::to_hex(sk0) + "\\n" + taz::to_hex(pk0) + "\\n");
-    write_file(b_identity, taz::to_hex(sk1) + "\\n" + taz::to_hex(pk1) + "\\n");
+    write_file(a_identity, taz::to_hex(sk0) + "\n" + taz::to_hex(pk0) + "\n");
+    write_file(b_identity, taz::to_hex(sk1) + "\n" + taz::to_hex(pk1) + "\n");
     write_file(ca_bundle_file, std::string(cert_a) + std::string(cert_b));
 
     // Derive the expected pins from the exact fixture certificates, avoiding stale or hand-copied hashes.
