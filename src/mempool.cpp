@@ -90,6 +90,21 @@ std::vector<Transaction> Mempool::select(const State& state,
     return out;
 }
 
+Mempool::PendingInfo Mempool::pending_for(const Address& who, const State& state, std::uint64_t current_height) const {
+    PendingInfo info;
+    if (current_height == std::numeric_limits<std::uint64_t>::max()) { info.next_nonce = state.nonce(who); return info; }
+    State trial = state;
+    const std::uint64_t apply_h = current_height + 1;
+    trial.begin_block(apply_h);
+    for (const auto& tx : txs_) {
+        if (tx.expiry_height != 0 && apply_h > tx.expiry_height) continue;
+        if (!trial.apply(tx, apply_h).ok) continue;
+        if (tx.from == who) ++info.pending;
+    }
+    info.next_nonce = trial.nonce(who);
+    return info;
+}
+
 void Mempool::remove_included(const std::vector<Transaction>& included) {
     for (const auto& tx : included) seen_.erase(tx.txid());
 
