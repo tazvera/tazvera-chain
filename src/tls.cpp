@@ -487,9 +487,10 @@ bool TlsContext::Conn::recv_exact(std::size_t count, std::string& out, std::stri
     out.assign(count, '\0');
     std::size_t got = 0;
     while (got < count) {
-        if (expired(deadline)) { if (error) *error = "TLS read deadline expired"; return false; }
+        if (expired(deadline)) { out.clear(); if (error) *error = "TLS read deadline expired"; return false; }
         if (!apply_socket_timeout(fd, remaining_ms(deadline))) {
             if (error) *error = "could not set the socket timeout for TLS I/O";
+            out.clear();
             return false;
         }
         const int n = SSL_read(impl_->ssl.get(), &out[got],
@@ -503,6 +504,7 @@ bool TlsContext::Conn::recv_exact(std::size_t count, std::string& out, std::stri
                          : "TLS read failed: " +
                                (code == SSL_ERROR_SYSCALL ? syscall_error_text() : last_error());
         }
+        out.clear();
         return false;
     }
     return true;
