@@ -139,9 +139,12 @@ int main() {
     fs::create_directories(dir, ec);
     const auto server_chain_file = (dir / "server-chain.json").string();
     const auto client_chain_file = (dir / "client-chain.json").string();
+    const auto ca_client_chain_file = (dir / "client-ca-chain.json").string();
+    const auto ca_bundle_file = (dir / "trusted-ca.pem").string();
     const auto a_cert = (dir / "a.crt").string(), a_key = (dir / "a.key").string();
     const auto b_cert = (dir / "b.crt").string(), b_key = (dir / "b.key").string();
     const auto server_log = (dir / "server.log").string(), client_log = (dir / "client.log").string();
+    const auto ca_server_log = (dir / "ca-server.log").string(), ca_client_log = (dir / "ca-client.log").string();
     fs::remove(server_chain_file, ec); fs::remove(client_chain_file, ec);
     taz::PrivKey sk0{}, sk1{}; taz::PubKey pk0{}, pk1{};
     CHECK(taz::generate_keypair(sk0, pk0)); CHECK(taz::generate_keypair(sk1, pk1));
@@ -157,6 +160,7 @@ int main() {
     CHECK(taz::save_chain_json(chain, server_chain_file, &error, true));
     write_file(a_cert, cert_a); write_file(a_key, key_a);
     write_file(b_cert, cert_b); write_file(b_key, key_b);
+    write_file(ca_bundle_file, std::string(cert_a) + std::string(cert_b));
 
     // Derive the expected pins from the exact fixture certificates, avoiding stale or hand-copied hashes.
     const std::string fp_a = certificate_fingerprint(a_cert, a_key);
@@ -189,6 +193,36 @@ int main() {
     load_options.require_genesis_pin = true;
     CHECK(taz::load_chain_json(client_chain_file, synced, &error, load_options));
     CHECK(synced.height() == 1);
+    // Repeat the full two-process sync using CA validation. The CLI must bind CA verification
+    // to 127.0.0.1, and the server certificate fixture carries that exact IP in subjectAltName.
+    taz::Chain ca_client_chain;
+    CHECK(ca_client_chain.init_genesis(taz::address_from_pubkey(pk0), 1000, taz::address_from_pubkey(pk1), 0));
+    CHECK(taz::save_chain_json(ca_client_chain, ca_client_chain_file, &error, true));
+    taz::Listener ca_reserved;
+    CHECK(taz::listen_loopback(0, ca_reserved, &error));
+    const unsigned short ca_port = ca_reserved.port;
+    ca_reserved.socket.close();
+    const std::string ca_server = server_common + " --serve " + std::to_string(ca_port) +
+        " --max-peers 1 --serve-timeout 10 --tls-cert " + quote(a_cert) +
+        " --tls-key " + quote(a_key) + " --tls-ca " + quote(ca_bundle_file);
+    const std::string ca_client_common = " --chain " + quote(ca_client_chain_file) + " --expect-genesis " + genesis;
+    const std::string ca_client = ca_client_common + " --peer 127.0.0.1:" + std::to_string(ca_port) +
+        " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
+        " --tls-ca " + quote(ca_bundle_file);
+    int ca_server_rc = -1;
+    std::thread ca_server_thread([&] { ca_server_rc = run(exe, ca_server, ca_server_log); });
+    std::this_thread::sleep_for(std::chrono::milliseconds(500));
+    const int ca_client_rc = run(exe, ca_client, ca_client_log);
+    ca_server_thread.join();
+    CHECK(ca_client_rc == 0);
+    CHECK(ca_server_rc == 0);
+    taz::Chain ca_synced;
+    CHECK(taz::load_chain_json(ca_client_chain_file, ca_synced, &error, load_options));
+    CHECK(ca_synced.height() == 1);
+    if (ca_client_rc != 0 || ca_server_rc != 0) {
+        std::ifstream s(ca_server_log), c(ca_client_log);
+        std::cerr << "CA server log:\\n" << s.rdbuf() << "\\nCA client log:\\n" << c.rdbuf() << "\\n";
+    }
     if (client_rc != 0 || server_rc != 0) {
         std::ifstream s(server_log), c(client_log);
         std::cerr << "server log:\n" << s.rdbuf() << "\nclient log:\n" << c.rdbuf() << "\n";
