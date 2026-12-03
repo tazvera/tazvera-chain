@@ -13,22 +13,22 @@ static int failures = 0;
 #define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\n"; ++failures; } } while (0)
 
 static constexpr const char* cert_a = R"PEM(-----BEGIN CERTIFICATE-----
-MIIByjCCAW+gAwIBAgIUJdD1w9ZbZmCGxRndJ1l7+NlFaEwwCgYIKoZIzj0EAwIw
-GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWEwHhcNMjYxMjAzMTYzMjQ3WhcNMzYx
-MTMwMTYzMjQ3WjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYTBZMBMGByqGSM49
-AgEGCCqGSM49AwEHA0IABFYkJFMG/vJ184xxMIBQ3pmUKCm5dfBfDObjvY6o0fLn
-90Bavk+Mld4M5T2EjudjrauADB6dV1SO2cysSTXrs6qjgZQwgZEwHQYDVR0OBBYE
-FGIx16Ldf1CVesh6OST+JP6wRmh4MB8GA1UdIwQYMBaAFGIx16Ldf1CVesh6OST+
-JP6wRmh4MA8GA1UdEQQIMAaHBH8AAAEwDwYDVR0TAQH/BAUwAwEB/zAOBgNVHQ8B
-Af8EBAMCAYYwHQYDVR0lBBYwFAYIKwYBBQUHAwEGCCsGAQUFBwMCMAoGCCqGSM49
-BAMCA0kAMEYCIQDNX52BNIojYgygVLMiQC6TiI3yzrGgl5sSFhrtKiFxgAIhAOob
-tCyMcwr0XGRq/oMW52ALnOntq
+MIIB2TCCAX+gAwIBAgIULWdPH6MFw7cOH5fUFEYjX3qroKYwCgYIKoZIzj0EAwIw
+GTEXMBUGA1UEAwwOdGF6dmVyYS10ZXN0LWEwHhcNMjYxMjAzMTYzMzMyWhcNMzYx
+MTMwMTYzMzMyWjAZMRcwFQYDVQQDDA50YXp2ZXJhLXRlc3QtYTBZMBMGByqGSM49
+AgEGCCqGSM49AwEHA0IABPkVozV/kihp8qW+JYeIW+lMorRCqliHeNslc2Ruhh7N
+WSo0pvz5Es5fAPt5AMy6IsZQQO+0CHERUpZhhP/h4Z+jgaQwgaEwHQYDVR0OBBYE
+FCccIcFsXh3SXDz2tItJXEqe1ajeMB8GA1UdIwQYMBaAFCccIcFsXh3SXDz2tItJ
+XEqe1ajeMB8GA1UdEQQYMBaHBH8AAAGCDnRhenZlcmEtdGVzdC1hMA8GA1UdEwEB
+/wQFMAMBAf8wDgYDVR0PAQH/BAQDAgGGMB0GA1UdJQQWMBQGCCsGAQUFBwMBBggr
+BgEFBQcDAjAKBggqhkjOPQQDAgNIADBFAiBOF3+ZwgpNRvYqsquXbzqIF0kiDIZC
+CirhxUt6CWp+YwIhANkN4gMviZsbYcnON/JxBru5KRQcRHO393wG72RqY52D
 -----END CERTIFICATE-----
 )PEM";
 static constexpr const char* key_a = R"PEM(-----BEGIN PRIVATE KEY-----
-MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQg9CchgOYFq48BS0kD
-RMwWUARVtpxW48dpqBoWS4/tPGyhRANCAARWJCRTBv7ydfOMcTCAUN6ZlCgpuXXw
-Xwzm472OqNHy5/dAWr5PjJXeDOU9hI7nY62rgAwenVdUjtnMrEk167Oq
+MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgSsREijGxy0z+ba5l
+QkIooGklLqw8/L2yeVAd4dV2zqyhRANCAAT5FaM1f5IoafKlviWHiFvpTKK0QqpY
+h3jbJXNkboYezVkqNKb8+RLOXwD7eQDMuiLGUEDvtAhxEVKWYYT/4eGf
 -----END PRIVATE KEY-----
 )PEM";
 static constexpr const char* cert_b = R"PEM(-----BEGIN CERTIFICATE-----
@@ -69,7 +69,7 @@ static TlsConfig config(const std::string& cert, const std::string& key, const s
 static void valid_pair(Fixture& f) {
     std::string err, server_err, server_seen; Listener listener;
     CHECK(listen_loopback(0, listener, &err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     bool server_ok=false; Hash32 server_saw_client{};
@@ -89,7 +89,7 @@ static void valid_pair(Fixture& f) {
 }
 static void plaintext_client_is_refused(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     CHECK(server_ctx!=nullptr); if(!server_ctx)return;
     bool refused=false; const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,d))return;
@@ -101,7 +101,7 @@ static void plaintext_client_is_refused(Fixture& f) {
 }
 static void stalled_handshake_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     CHECK(server_ctx!=nullptr); if(!server_ctx)return;
     bool refused=false; long long elapsed=-1;
     std::thread server([&]{Socket peer; const Deadline a=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -116,7 +116,7 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
 }
 static void stalled_client_handshake_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     CHECK(client_ctx!=nullptr); if(!client_ctx)return;
     std::thread server([&]{Socket peer; const Deadline accept_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         if(!accept_one(listener.socket,peer,&server_err,accept_deadline))return;
@@ -133,7 +133,7 @@ static void stalled_client_handshake_is_cut_off(Fixture& f) {
 static void stalled_tls_read_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline handshake_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,handshake_deadline))return;
@@ -215,7 +215,7 @@ static void wrong_ca_rejected(Fixture& f) {
 }
 static void wrong_fingerprint_rejected(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,std::string(64,'0')),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline d=std::chrono::steady_clock::now()+std::chrono::seconds(5);
@@ -236,7 +236,7 @@ static void wrong_peer_certificate_rejected(Fixture& f) {
 }
 static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
-    auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759"),&err);
+    auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338"),&err);
     CHECK(mismatch==nullptr); CHECK(err.find("private key file")!=std::string::npos || err.find("do not match")!=std::string::npos);
     TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
     auto no_trust=TlsContext::make_server(missing,&err);
@@ -244,7 +244,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     TlsConfig malformed=config(f.a_cert,f.a_key,"not-a-fingerprint");
     auto bad_pin=TlsContext::make_client(malformed,&err);
     CHECK(bad_pin==nullptr); CHECK(err.find("64 hexadecimal")!=std::string::npos);
-    TlsConfig absent=config((f.dir/"missing.crt").string(),f.a_key,"77943f33a5048babfd36784c3e86ed825364b38b45125cf18fbda73baad29759");
+    TlsConfig absent=config((f.dir/"missing.crt").string(),f.a_key,"af07bf3c184c2c90ea4576f54dbd926b8e7bf4954dfe0f0058707d61ca254338");
     auto bad_cert=TlsContext::make_server(absent,&err);
     CHECK(bad_cert==nullptr); CHECK(err.find("certificate file")!=std::string::npos);
 }
