@@ -5,12 +5,12 @@ This checklist determines whether starting the testnet is authorized. Check an i
 ## 1. Code and security
 
 - [ ] The behavior of `--listen-on <IPv4-address>` has been checked. It sets the listener address with `--serve <port>` or `--listen <port>`; the default is `127.0.0.1`.
-- [ ] `--produce-every` has not been implemented yet; do not treat it as an available feature or tested behavior. The CLI's `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
+- [ ] `--produce-every <seconds>` is available with `--serve` and produces empty blocks only. The CLI's `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
 - [ ] **F7 is open:** producer availability/slot skipping has not been implemented or verified. The chain may stop if the producer stops; do not treat this issue as closed.
-- [ ] **F4 is open:** bounded frame/message and sync batch/time/byte limits exist, but connection/request rate limiting does not. Do not mark this complete; only consider it complete after the rate-limit/cooldown design and abuse tests are implemented.
+- [ ] **F4 is partial:** inbound per-source attempt throttling and failure cooldown exist. Global work budgets, authenticated-identity sync budgets, redundant-sync cooldown, and outbound retry backoff remain open; do not mark F4 complete.
 - [ ] All new and existing network tests have been run; no test has been removed, skipped, or changed to use a weaker assertion.
 - [ ] Build and test results are recorded for Linux and Windows; sanitizer/fuzz tests pass where applicable.
-- [ ] The help/usage and error behavior for `--listen-on` are correct. `--produce-every` has not been implemented yet; do not claim any available CLI behavior for it.
+- [ ] The help/usage and error behavior for `--listen-on`, `--peer <IPv4>:<port>`, TLS options, and `--produce-every` are correct.
 
 ## 2. Testing on two separate machines
 
@@ -19,7 +19,7 @@ This checklist determines whether starting the testnet is authorized. Check an i
 - [ ] Both nodes complete hello/authentication and check the expected identity/chain information of the other.
 - [ ] After a block is produced on one node, the other syncs it; both chain files and heights have been checked.
 - [ ] Disconnect/reconnect, slow peer, invalid message, and sync interruption tests have been run; the node does not hang or corrupt the chain.
-- [ ] This LAN test was performed **without TLS**, and its limitation is understood; it is not evidence of a secure connection over the public internet.
+- [ ] The LAN test is performed with mutual TLS 1.3 using operator-managed certificates and explicit peer fingerprint/CA trust. TLS failure must not fall back to plaintext.
 
 ## 3. Run instructions
 
@@ -32,7 +32,7 @@ This checklist determines whether starting the testnet is authorized. Check an i
 
 - [ ] **Test data only:** balances/transactions have no declared economic value and there is no real-world payment path; do not treat them as payments or funds.
 - [ ] The local prototype transfer is not presented as a real payment or wallet/payment service.
-- [ ] **No TLS:** transport is not encrypted. Restrict it to controlled, trusted LAN testing; do not run it on public Wi-Fi or the internet.
+- [ ] **TLS is opt-in:** peer traffic is encrypted only when both nodes are correctly configured with TLS 1.3 and explicit trust. Never expose plaintext peer traffic to an untrusted network.
 - [ ] **No consensus:** production-grade consensus/finality between nodes does not exist. Seeing the same chain or completing sync does not guarantee a canonical chain/finality.
 - [ ] The testnet is not presented as a production, secure, decentralized, or economically usable network.
 
