@@ -1,6 +1,7 @@
 // Process-level TLS CLI integration test: two real taznode processes sync over mutual TLS 1.3.
 #include "taz/crypto.hpp"
 #include "taz/persist.hpp"
+#include "taz/net.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -97,7 +98,11 @@ int main() {
     // Certificate fingerprints are fixed test-fixture values; each side pins the other side's leaf.
     constexpr const char* fp_a = "597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317";
     constexpr const char* fp_b = "0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31";
-    constexpr unsigned short port = 39271;
+    CHECK(taz::net_startup(&error));
+    taz::Listener reserved;
+    CHECK(taz::listen_loopback(0, reserved, &error));
+    const unsigned short port = reserved.port;
+    reserved.socket.close();
     const std::string exe = quote(TAZ_NODE_BINARY);
     const std::string common = " --chain " + quote(chain_file) + " --expect-genesis " + genesis;
     const std::string server = exe + common + " --serve " + std::to_string(port) +
@@ -120,6 +125,7 @@ int main() {
         std::cerr << "server log:\n" << s.rdbuf() << "\nclient log:\n" << c.rdbuf() << "\n";
     }
     taz::secure_wipe(sk0); taz::secure_wipe(sk1);
+    taz::net_cleanup();
     fs::remove_all(dir, ec);
     if (failures == 0) { std::cout << "node TLS CLI tests: all passed\n"; return 0; }
     std::cerr << "node TLS CLI tests: " << failures << " failure(s)\n";
