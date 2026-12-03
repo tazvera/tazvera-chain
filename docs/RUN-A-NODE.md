@@ -106,12 +106,12 @@ Use the other node's fingerprint as the pin. The server checks the connecting cl
 **Terminal 1 — TLS server:**
 ```sh
 ./build/taznode --chain local-chain.json --expect-genesis <pin> --serve 7001 \
-  --tls-cert node-a.crt --tls-key node-a.key --tls-fingerprint <NODE_B_CERT_SHA256>
+  --listen-on <SERVER_LAN_IPV4> --tls-cert node-a.crt --tls-key node-a.key --tls-fingerprint <NODE_B_CERT_SHA256>
 ```
 
 **Terminal 2 — TLS peer:**
 ```sh
-./build/taznode --chain peer-chain.json --expect-genesis <pin> --peer 7001 \
+./build/taznode --chain peer-chain.json --expect-genesis <pin> --peer <SERVER_LAN_IPV4>:7001 \
   --tls-cert node-b.crt --tls-key node-b.key --tls-fingerprint <NODE_A_CERT_SHA256>
 ```
 
