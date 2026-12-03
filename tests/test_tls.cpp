@@ -115,7 +115,7 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
 }
 static void stalled_client_handshake_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
     CHECK(client_ctx!=nullptr); if(!client_ctx)return;
     std::thread server([&]{Socket peer; const Deadline accept_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
         if(!accept_one(listener.socket,peer,&server_err,accept_deadline))return;
@@ -131,8 +131,8 @@ static void stalled_client_handshake_is_cut_off(Fixture& f) {
 }
 static void stalled_tls_read_is_cut_off(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
-    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
-    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
     CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
     const Deadline handshake_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
     std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,handshake_deadline))return;
