@@ -164,6 +164,8 @@ int defer_untrusted_chain_to_pin(int preverify_ok, X509_STORE_CTX* store) {
     }
 }
 
+int reject_password_prompt(char*, int, int, void*) { return 0; }
+
 bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, std::string* error) {
     if (config.certificate_file.empty() || config.private_key_file.empty()) {
         if (error) *error = "TLS requires both --tls-cert and --tls-key";
@@ -173,6 +175,9 @@ bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, st
         if (error) *error = "cannot load TLS certificate file: " + last_error();
         return false;
     }
+    // Nodes must never block on an interactive terminal prompt for a private-key passphrase.
+    // Encrypted PEM keys are rejected; operators protect the unencrypted key file with OS permissions.
+    SSL_CTX_set_default_passwd_cb(ctx, reject_password_prompt);
     if (SSL_CTX_use_PrivateKey_file(ctx, config.private_key_file.c_str(), SSL_FILETYPE_PEM) != 1) {
         if (error) *error = "cannot load TLS private key file: " + last_error();
         return false;
