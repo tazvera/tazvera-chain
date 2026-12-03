@@ -6,6 +6,7 @@
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
 #include <openssl/x509_vfy.h>
+#include <openssl/x509v3.h>
 #include <openssl/pem.h>
 #include <openssl/crypto.h>
 
@@ -350,6 +351,8 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
             return nullptr;
         }
         X509_VERIFY_PARAM* verify = SSL_CTX_get0_param(self->impl_->ctx.get());
+        // Do not fall back to the legacy subject Common Name; endpoint identities belong in subjectAltName.
+        X509_VERIFY_PARAM_set_hostflags(verify, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT);
         const int name_ok = is_ipv4_address(config.peer_name)
             ? X509_VERIFY_PARAM_set1_ip_asc(verify, config.peer_name.c_str())
             : X509_VERIFY_PARAM_set1_host(verify, config.peer_name.c_str(), config.peer_name.size());
