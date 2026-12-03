@@ -153,6 +153,28 @@ static void stalled_tls_read_is_cut_off(Fixture& f) {
     }
     peer.close(); server.join();
 }
+static void stalled_tls_write_is_cut_off(Fixture& f) {
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"6a198825bd82a8b431d94bc47a24a4fe64276411a52716690ff3c107d6b6bc26"),&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    const Deadline handshake_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,handshake_deadline))return;
+        auto c=server_ctx->accept(peer,&server_err,handshake_deadline);
+        if(c) std::this_thread::sleep_for(std::chrono::seconds(2));});
+    Socket peer; CHECK(connect_loopback(listener.port,peer,&err));
+    auto c=client_ctx->connect(peer,&err,handshake_deadline); CHECK(c!=nullptr);
+    if(c) {
+        const std::string payload(32u*1024u*1024u,'x');
+        const Deadline write_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+        const auto began=std::chrono::steady_clock::now();
+        CHECK(!c->send_all(payload,&err,write_deadline));
+        const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-began).count();
+        CHECK(err.find("deadline")!=std::string::npos);
+        CHECK(elapsed>=0 && elapsed<1800);
+    }
+    peer.close(); server.join();
+}
 static void ca_bundle_mode_connects(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     TlsConfig server_config; server_config.certificate_file=f.a_cert; server_config.private_key_file=f.a_key; server_config.ca_file=f.ca_bundle;
@@ -288,7 +310,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
 }
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
-    Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f); stalled_client_handshake_is_cut_off(f); stalled_tls_read_is_cut_off(f);
+    Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f); stalled_client_handshake_is_cut_off(f); stalled_tls_read_is_cut_off(f); stalled_tls_write_is_cut_off(f);
     wrong_ca_rejected(f); ca_ip_subject_alt_name_connects(f); ca_name_mismatch_rejected(f); ca_common_name_without_san_rejected(f); ca_client_requires_peer_name(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); encrypted_private_key_is_rejected_without_prompt(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
     if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
