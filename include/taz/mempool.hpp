@@ -32,6 +32,11 @@ public:
     std::vector<Transaction> select(const State& state, std::uint64_t current_height,
                                     std::size_t limit) const;
 
+    // What a wallet needs before signing: how many transactions from `who` are waiting, and the nonce the next one
+    // must carry (the account's nonce after every pending transaction that still applies has been applied, in pool order).
+    struct PendingInfo { std::size_t pending{0}; std::uint64_t next_nonce{0}; };
+    PendingInfo pending_for(const Address& who, const State& state, std::uint64_t current_height) const;
+
     void remove_included(const std::vector<Transaction>& included);
     void drop_expired(std::uint64_t current_height);
     // Remove entries that can no longer apply (their nonce was used by another transaction, the balance is gone,

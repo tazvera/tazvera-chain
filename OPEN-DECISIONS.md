@@ -423,3 +423,13 @@ NOT done / please decide:
 4. Several producers (F7 slots): a transaction waits for the node that holds the turn; the node posted to only includes it when it is its own turn.
 
 Also fixed on the way (found by ThreadSanitizer, older than this change): `ApiServer` could destroy its condition variable while a finishing request thread was still notifying it, at shutdown.
+
+---
+
+## `GET /pending/<address>`
+
+Status: **done** (only on a server that has a mempool, i.e. next to `POST /tx`; a read-only `--api` answers 404).
+
+`{"address":"<40 hex>","pending":"<n>","next_nonce":"<m>"}` — numbers are decimal strings like everywhere else. `next_nonce` is the account's nonce after every pending transaction that still applies has been applied in pool order: it is the number a wallet must sign next. Entries that can no longer apply (their nonce was taken by a block) are neither counted nor move it. An address nobody has used is a fresh account (0, 0), not an error. Bad address: 400. `POST` there: 405.
+
+NOT done: no list of the pending transactions themselves (`GET /mempool`) and no `GET /tx/<id>` status; a wallet learns that its transaction was included from `/balance` and the block list.

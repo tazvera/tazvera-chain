@@ -507,6 +507,29 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         if (body_read) guard.armed = false;
         return;
     }
+    constexpr std::string_view pending_prefix = "/pending/";
+    if (pool != nullptr && path.starts_with(pending_prefix)) {
+        if (method != "GET") {
+            send_response(socket, error_response(405, "Method Not Allowed", "Only GET is allowed on /pending"), cors_origin);
+            return;
+        }
+        Address who{};
+        if (!parse_hex(path.substr(pending_prefix.size()), who)) {
+            send_response(socket, error_response(400, "Bad Request", "address must be exactly 40 hexadecimal characters"), cors_origin);
+            return;
+        }
+        Mempool::PendingInfo info;
+        {
+            // Chain first, then pool: the order everything else uses.
+            std::shared_lock<std::shared_mutex> chain_guard;
+            if (chain_lock != nullptr) chain_guard = std::shared_lock<std::shared_mutex>(*chain_lock);
+            std::lock_guard lock(*pool_mutex);
+            info = pool->pending_for(who, chain.state(), chain.height());
+        }
+        send_response(socket, {200, "OK", "{\"address\":" + json_string(to_hex(who)) + ",\"pending\":" + json_string(std::to_string(info.pending)) +
+                                           ",\"next_nonce\":" + json_string(std::to_string(info.next_nonce)) + "}"}, cors_origin);
+        return;
+    }
     if (pool != nullptr && path == "/tx") {
         send_response(socket, error_response(405, "Method Not Allowed", "Only POST is allowed on /tx"), cors_origin);
         return;
