@@ -543,6 +543,8 @@ int main(int argc, char** argv) {
                     return usage_error("--peer wants <address>:<port> with a dotted-quad IPv4 address such as 192.0.2.10:7001, not \"" + peer_port + "\"");
             }
         }
+        if (!peer_port.empty() && seen_tls_ca)
+            tls_config.peer_name = peer_address; // CA mode must authenticate the exact --peer destination.
         if (!parse_port(port_text, port)) return usage_error("the port must be a number between 1 and 65535");
 
         std::uint64_t serve_timeout = 0;      // 0 = wait for ever, as a real node does
