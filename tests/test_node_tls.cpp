@@ -214,7 +214,7 @@ int main() {
     const std::string ca_client_common = " --chain " + quote(ca_client_chain_file) + " --expect-genesis " + genesis;
     const std::string ca_client = ca_client_common + " --peer 127.0.0.1:" + std::to_string(ca_port) +
         " --tls-cert " + quote(b_cert) + " --tls-key " + quote(b_key) +
-        " --tls-ca " + quote(ca_bundle_file) +
+        " --tls-ca " + quote(ca_bundle_file) + " --tls-server-name tazvera-test-a" +
         " --identity " + quote(b_identity) + " --require-identity --allow-peer " + taz::to_hex(taz::address_from_pubkey(pk0));
     int ca_server_rc = -1;
     std::thread ca_server_thread([&] { ca_server_rc = run(exe, ca_server, ca_server_log); });
