@@ -100,8 +100,11 @@ static std::string quote_windows_arg(const std::string& value) {
     return out;
 }
 static int run(const std::string& executable, const std::string& arguments, const std::string& log_path) {
+    SECURITY_ATTRIBUTES security{};
+    security.nLength = sizeof(security);
+    security.bInheritHandle = TRUE;
     HANDLE log = CreateFileA(log_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
-        nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+        &security, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
     if (log == INVALID_HANDLE_VALUE) return -1;
     STARTUPINFOA startup{};
     startup.cb = sizeof(startup);
