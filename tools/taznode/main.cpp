@@ -763,9 +763,11 @@ int main(int argc, char** argv) {
         // on our chain or misbehaves; the caller decides whether that ends the program or just this peer.
         // Returns true only when the peer proved an identity (or none was required) and the exchange finished.
         // The serve loop counts that, not the bare fact that a socket opened.
+        taz::AuthenticatedPeerSyncLimiter authenticated_sync_limits;
         auto handle_peer = [&](taz::Transport& sock, bool we_speak_first, taz::Deadline deadline) -> bool {
             taz::Hello ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
             taz::Hello theirs;
+            std::string authenticated_peer_id;
             if (require_identity) {
                 // Strict mode uses the shared, tested API: it refreshes our nonce, signs the hello, checks the
                 // peer's hello, and verifies the connection-bound identity proof. The CLI still performs the
@@ -775,8 +777,9 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: authenticated handshake refused: " << net_err << "\n";
                     return false;
                 }
+                authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs.pubkey));
                 std::cout << "taznode: peer identity="
-                          << taz::to_hex(taz::address_from_pubkey(theirs.pubkey))
+                          << authenticated_peer_id
                           << " (proof verified on this connection)\n";
             } else {
                 // Optional-identity mode intentionally retains anonymous-peer compatibility. It still verifies
@@ -863,7 +866,8 @@ int main(int argc, char** argv) {
                         std::cerr << "taznode: the peer's identity proof does not verify; refused\n";
                         return false;
                     }
-                    std::cout << "taznode: peer identity=" << taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey))
+                    authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey));
+                    std::cout << "taznode: peer identity=" << authenticated_peer_id
                               << " (proof verified on this connection)\n";
                 }
             }
@@ -885,6 +889,23 @@ int main(int argc, char** argv) {
                     }
                     return false;
                 }
+            }
+
+            // Charge authenticated peers only after the connection-bound proof and allowlist check. Anonymous
+            // peers remain covered by the pre-authentication source-IP limiter.
+            if (!authenticated_peer_id.empty() && !authenticated_sync_limits.allow(authenticated_peer_id)) {
+                const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
+                std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\\n";
+                if (!we_speak_first) {
+                    (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
+                } else {
+                    std::uint8_t refusal_type = 0;
+                    std::string refusal_payload;
+                    if (taz::recv_message(sock, refusal_type, refusal_payload, &net_err, deadline) &&
+                        refusal_type == taz::kMsgNoBlock)
+                        std::cerr << "taznode: remote peer refused: " << refusal_payload << "\\n";
+                }
+                return false;
             }
 
             // A refusal must be visible to the other side. Without this the connecting node had already read its
