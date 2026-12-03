@@ -39,7 +39,7 @@ global.window = { addEventListener() {}, matchMedia: () => ({ matches: false, ad
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const src = fs.readFileSync(path.join(__dirname, "script.src.js"), "utf8");
-const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard };")(
+const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, fetchLiveChain };")(
   global.document, global.window, global.localStorage, global.navigator);
 
 // v8.10: any directories given on the command line are checked too — CI passes the chains that
@@ -59,6 +59,21 @@ const report = (ok, label, detail) => {
 
 (async () => {
   const assert = (ok, label, detail) => report(!!ok, label, detail || "");
+  const liveStatus = { chain_id: "tazvera-local-prototype-v1", protocol_version: 3, height: "1", genesis: "0".repeat(64) };
+  const fakeBlocks = [
+    { height: "0", transactions: [] },
+    { height: "1", transactions: [{ txid: "a".repeat(64), amount: "7" }] },
+  ];
+  const live = await api.fetchLiveChain("http://node.test", async (url) => ({
+    ok: true, json: async () => url.endsWith("/status") ? liveStatus : fakeBlocks[Number(url.split("/").pop())],
+  }));
+  assert(live.blocks.length === 2 && live.blocks[1].transactions.length === 1,
+    "live API adapter height और block transactions लोड करे");
+  let unavailable = false;
+  try { await api.fetchLiveChain("http://offline.test", async () => { throw new Error("offline"); }); }
+  catch { unavailable = true; }
+  assert(unavailable, "नोड बंद होने पर API adapter साफ़ failure दे ताकि demo fallback चले");
+
   const identityBase = JSON.parse(fs.readFileSync(path.join(__dirname, "demo_chain.json"), "utf8"));
   const rejects = (j, label) => {
     let message = "";

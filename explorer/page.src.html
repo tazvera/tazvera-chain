@@ -129,6 +129,15 @@ h2 + .entry { margin-top: 0; }
     </div>
   </header>
 
+  <section class="panel" aria-labelledby="node-h">
+    <h2 id="node-h">चलते नोड से कनेक्ट करें</h2>
+    <form id="node-form" class="row">
+      <input type="text" id="node-url" value="http://127.0.0.1:8765" aria-label="नोड API पता" spellcheck="false">
+      <button type="submit" class="primary">नोड कनेक्ट करें</button>
+    </form>
+    <p id="node-status" class="note" aria-live="polite">नोड उपलब्ध होने पर उसकी असली height, blocks और transactions दिखेंगे। कनेक्शन न हुआ तो डेमो चेन अपने-आप खुल जाएगी।</p>
+  </section>
+
   <section class="panel" aria-labelledby="load-h">
     <h2 id="load-h">चेन खोलें</h2>
     <div class="group">
