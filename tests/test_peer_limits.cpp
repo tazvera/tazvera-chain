@@ -99,10 +99,13 @@ int main() {
     // Identity tracking is bounded; stale identities can be evicted for new peers.
     {
         AuthenticatedPeerSyncLimiter::Config cfg;
+        cfg.max_attempts_per_window = 1;
         cfg.max_tracked_identities = 1;
         AuthenticatedPeerSyncLimiter limits(cfg);
         CHECK(limits.allow("peer-A", start));
-        CHECK(!limits.allow("peer-B", start + 1s));
+        CHECK(!limits.allow("peer-A", start + 1s));
+        CHECK(!limits.allow("peer-A", start + 30s));
+        CHECK(!limits.allow("peer-B", start + 30s));
         CHECK(limits.allow("peer-B", start + 60s));
         CHECK(limits.tracked_identities() == 1);
     }
