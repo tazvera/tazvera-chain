@@ -301,6 +301,10 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     TlsConfig missing; missing.certificate_file=f.a_cert; missing.private_key_file=f.a_key;
     auto no_trust=TlsContext::make_server(missing,&err);
     CHECK(no_trust==nullptr); CHECK(err.find("exactly one")!=std::string::npos);
+    TlsConfig both=config(f.a_cert,f.a_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317");
+    both.ca_file=f.ca_bundle; both.peer_name="127.0.0.1";
+    auto both_trust=TlsContext::make_server(both,&err);
+    CHECK(both_trust==nullptr); CHECK(err.find("exactly one")!=std::string::npos);
     TlsConfig malformed=config(f.a_cert,f.a_key,"not-a-fingerprint");
     auto bad_pin=TlsContext::make_client(malformed,&err);
     CHECK(bad_pin==nullptr); CHECK(err.find("64 hexadecimal")!=std::string::npos);
