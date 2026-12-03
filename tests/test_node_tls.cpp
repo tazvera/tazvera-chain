@@ -78,11 +78,7 @@ static void write_file(const fs::path& path, const std::string& value) {
 }
 static std::string quote(const std::string& s) { return "\"" + s + "\""; }
 static int run(const std::string& command) {
-#ifdef _WIN32
-    const std::string full = "\"" + command + "\"";
-#else
     const std::string& full = command;
-#endif
     const int rc = std::system(full.c_str());
     if (rc == -1) return -1;
 #ifdef _WIN32
