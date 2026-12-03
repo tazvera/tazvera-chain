@@ -66,7 +66,7 @@ constexpr const char* kUsage =
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
     "  --tls-cert <path>         TLS local certificate PEM (requires --tls-key and one peer trust option)\n"
     "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
-    "  --tls-ca <path>           verify peer certificates against this CA PEM (mutually exclusive with fingerprint)\n"
+    "  --tls-ca <path>           verify peer chain and server DNS/IP name against this CA PEM (mutually exclusive with fingerprint)\n"
     "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
