@@ -60,3 +60,18 @@ The existing tip comparison, bounded block batches, receive deadline/byte budget
 - Regression: valid maximum-sized block and legitimate catch-up sync still succeed.
 
 **Not a consensus change:** these are connection/sync resource controls only. The sync/fork behavior must preserve the existing chain-validation rules.
+
+
+## Implemented second slice — authenticated peer sync-attempt budget
+
+Inbound sessions that pass the connection-bound identity proof and the configured allowlist are charged to a bounded per-identity attempt table before the node confirms the session or begins sync:
+
+- Default: at most 4 inbound sessions per authenticated identity per 60-second window.
+- The budget is charged even when the peer advertises the exact current tip; repeated no-op sessions are still connection/sync work.
+- The table holds at most 1,024 identities. Stale entries become eligible for eviction after one window.
+- Empty/anonymous identities are not admitted to this table; anonymous peers continue through the pre-authentication IPv4 limiter.
+- A rejected session receives the existing kMsgNoBlock refusal before the normal accept confirmation.
+
+This is an additional per-process layer after authentication. It does not replace the source-IP limiter, does not limit distinct Sybil identities, and does not provide a process-wide CPU/byte budget. The default is currently fixed in code rather than operator-configurable.
+
+Tests cover per-identity limits, independent identities, window reset, empty identities, and bounded stale-entry eviction.
