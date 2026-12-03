@@ -10,7 +10,7 @@ TLS protects the peer connection. It does not add consensus, finality, peer disc
 - One PEM certificate and matching PEM private key for each node.
 - Exactly one peer trust mode on each node: `--tls-fingerprint` or `--tls-ca`.
 - TLS 1.3 is enforced; older TLS versions are not negotiated.
-- The private key file is read by the node without an interactive passphrase prompt. Store it unencrypted only if required by the node, restrict file permissions, and never commit or send it.
+- Encrypted private-key PEM files are rejected; the node never prompts for a passphrase. Protect the required unencrypted PEM with strict OS file permissions, and never commit or send it.
 
 ## Option A: pin the exact peer certificate
 
