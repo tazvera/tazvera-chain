@@ -72,6 +72,22 @@ Inbound sessions that pass the connection-bound identity proof and the configure
 - Empty/anonymous identities are not admitted to this table; anonymous peers continue through the pre-authentication IPv4 limiter.
 - A rejected session receives the existing kMsgNoBlock refusal before the normal accept confirmation.
 
-This is an additional per-process layer after authentication. It does not replace the source-IP limiter, does not limit distinct Sybil identities, and does not provide a process-wide CPU/byte budget. The default is currently fixed in code rather than operator-configurable.
+This is an additional per-process layer after authentication. It does not replace the source-IP limiter, does not limit distinct Sybil identities, and is now complemented by a process-wide CPU/byte budget. The default is currently fixed in code rather than operator-configurable.
 
 Tests cover per-identity limits, independent identities, window reset, empty identities, and bounded stale-entry eviction.
+
+
+## Implemented third slice — process-wide inbound sync-work budget
+
+The node now shares one inbound work budget across all peer sessions handled by that process. It is not reset when a new peer connects:
+
+- At most 32 MiB of inbound block payloads are admitted for parsing/validation in each 60-second window.
+- At most 800 block-validation units are admitted in the same window.
+- Each received block consumes its payload bytes and one validation unit before parsing or chain acceptance.
+- Same-height fork comparison also charges the received tip payload and the local history replay/validation work before doing that work.
+- A rejected charge is atomic: neither counter is partially consumed. The peer session is refused and can retry after the window resets.
+- The existing per-session 60-second deadline and 4 MiB receive budget remain in place; the global cap adds a process-wide ceiling across repeated or distributed peer sessions.
+
+The budget is process-local and fixed in code. It is not a network-wide Sybil defense, does not coordinate separate node processes, and does not claim to cap all CPU work outside inbound sync validation. Defaults need measurement on representative hardware before public testnet use.
+
+Unit tests cover byte and block ceilings, atomic rejection, oversized payloads, and window reset.
