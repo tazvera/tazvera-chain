@@ -13,7 +13,10 @@
 #ifndef TAZ_NODE_BINARY
 #error "TAZ_NODE_BINARY must be defined"
 #endif
-#ifndef _WIN32
+#ifdef _WIN32
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+#else
 #include <sys/wait.h>
 #endif
 
@@ -76,17 +79,57 @@ static void write_file(const fs::path& path, const std::string& value) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << value;
 }
-static std::string quote(const std::string& s) { return "\"" + s + "\""; }
-static int run(const std::string& command) {
-    const std::string& full = command;
-    const int rc = std::system(full.c_str());
-    if (rc == -1) return -1;
+static std::string quote(const std::string& s) { return "\\\"" + s + "\\\""; }
 #ifdef _WIN32
-    return rc;
-#else
-    return WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
-#endif
+static std::string quote_windows_arg(const std::string& value) {
+    std::string out = "\\\"";
+    unsigned slashes = 0;
+    for (char ch : value) {
+        if (ch == '\\\\') { ++slashes; continue; }
+        if (ch == '"') {
+            out.append(slashes * 2 + 1, '\\\\');
+            out.push_back('"');
+        } else {
+            out.append(slashes, '\\\\');
+            out.push_back(ch);
+        }
+        slashes = 0;
+    }
+    out.append(slashes * 2, '\\\\');
+    out.push_back('"');
+    return out;
 }
+static int run(const std::string& executable, const std::string& arguments, const std::string& log_path) {
+    HANDLE log = CreateFileA(log_path.c_str(), GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE,
+        nullptr, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+    if (log == INVALID_HANDLE_VALUE) return -1;
+    STARTUPINFOA startup{};
+    startup.cb = sizeof(startup);
+    startup.dwFlags = STARTF_USESTDHANDLES;
+    startup.hStdOutput = log;
+    startup.hStdError = log;
+    startup.hStdInput = GetStdHandle(STD_INPUT_HANDLE);
+    PROCESS_INFORMATION process{};
+    std::string command_line = quote_windows_arg(executable) + arguments;
+    const BOOL created = CreateProcessA(executable.c_str(), command_line.data(), nullptr, nullptr, TRUE,
+        CREATE_NO_WINDOW, nullptr, nullptr, &startup, &process);
+    CloseHandle(log);
+    if (!created) return -1;
+    WaitForSingleObject(process.hProcess, INFINITE);
+    DWORD exit_code = 1;
+    GetExitCodeProcess(process.hProcess, &exit_code);
+    CloseHandle(process.hThread);
+    CloseHandle(process.hProcess);
+    return static_cast<int>(exit_code);
+}
+#else
+static int run(const std::string& executable, const std::string& arguments, const std::string& log_path) {
+    const std::string command = quote(executable) + arguments + " > " + quote(log_path) + " 2>&1";
+    const int rc = std::system(command.c_str());
+    if (rc == -1) return -1;
+    return WIFEXITED(rc) ? WEXITSTATUS(rc) : -1;
+}
+#endif
 int main() {
     const fs::path dir = fs::temp_directory_path() / "taz-node-tls-cli-tests";
     std::error_code ec;
@@ -120,7 +163,7 @@ int main() {
     CHECK(taz::listen_loopback(0, reserved, &error));
     const unsigned short port = reserved.port;
     reserved.socket.close();
-    const std::string exe = quote(TAZ_NODE_BINARY);
+    const std::string exe = TAZ_NODE_BINARY;
     const std::string server_common = " --chain " + quote(server_chain_file) + " --expect-genesis " + genesis;
     const std::string client_common = " --chain " + quote(client_chain_file) + " --expect-genesis " + genesis;
     const std::string server = exe + server_common + " --serve " + std::to_string(port) +
@@ -132,9 +175,9 @@ int main() {
         " --tls-fingerprint " + fp_a + " > " + quote(client_log) + " 2>&1";
 
     int server_rc = -1;
-    std::thread server_thread([&] { server_rc = run(server); });
+    std::thread server_thread([&] { server_rc = run(exe, server, server_log); });
     std::this_thread::sleep_for(std::chrono::milliseconds(500));
-    const int client_rc = run(client);
+    const int client_rc = run(exe, client, client_log);
     server_thread.join();
     CHECK(client_rc == 0);
     CHECK(server_rc == 0);
