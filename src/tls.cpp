@@ -339,6 +339,22 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
     if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
         !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
                                      self->impl_->pin_mode, error)) return nullptr;
+    // A CA chain proves that a certificate was issued by a trusted CA; it does not prove that
+    // it belongs to the address this client intended to contact. Require and verify that identity.
+    if (!self->impl_->pin_mode) {
+        if (config.peer_name.empty()) {
+            if (error) *error = "CA-verified TLS clients require the expected peer DNS name or IPv4 address";
+            return nullptr;
+        }
+        X509_VERIFY_PARAM* verify = SSL_CTX_get0_param(self->impl_->ctx.get());
+        const int name_ok = is_ipv4_address(config.peer_name)
+            ? X509_VERIFY_PARAM_set1_ip_asc(verify, config.peer_name.c_str())
+            : X509_VERIFY_PARAM_set1_host(verify, config.peer_name.c_str(), config.peer_name.size());
+        if (name_ok != 1) {
+            if (error) *error = "could not configure TLS peer-name verification";
+            return nullptr;
+        }
+    }
     if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
         if (error) *error = "could not calculate local TLS certificate fingerprint";
         return nullptr;
