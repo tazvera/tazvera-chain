@@ -55,10 +55,12 @@ Replace `<pin>` with the actual trusted genesis pin. `a.key` must be the key of 
 
 **Limitations / required behavior:**
 - Blocks are scheduled every N seconds, but timing may drift. The node is single-threaded; lengthy peer work can delay the next tick.
-- These blocks will be empty. `taznode` has no mempool, so pending transactions are not automatically included in these blocks.
-- On a chain with configured producers, the configured producer's key is required to produce blocks. A tick may be refused/skipped with another producer's key.
+- Without the producer API mode, scheduled blocks may be empty. When started with `--api <port>` as well as `--serve` and `--produce-every`, the node accepts already-signed transactions through `POST /tx` and selects valid pending transactions for produced blocks.
+- On a producer chain, the key must belong to the producer expected for the candidate timestamp. If genesis has `--slot-seconds`, the next configured producer may take over after a full slot interval; the first producer must still create block 1. With no slot setting, the legacy height-based round robin remains.
 - If the tip timestamp is 120 seconds or more ahead of the local clock, the node prints a warning and skips that tick; it waits for the clock to catch up.
 - If the block cannot be saved to the chain file, the node exits with code 3.
+- Standalone API mode: add `--api 8765` to a normal node command for read-only local endpoints. With producer mode, add `--api 8765` to the `--serve --produce-every` command to enable `POST /tx` and `GET /pending/{address}`; the API still binds only to `127.0.0.1`.
+- Wallets must sign transactions locally before sending them to `POST /tx`. The node does not receive wallet private keys. Browser origins need an exact `--api-allow-origin` entry; CORS does not expose the loopback API to other machines.
 - Supplying `--produce-every` without `--serve` is a usage error (exit code 2).
 - Running two producers on the same chain can create a fork race. The intended setup for this option is one producer and followers; this is not consensus/finality.
 

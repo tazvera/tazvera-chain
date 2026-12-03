@@ -17,7 +17,7 @@
 - No new block appears or producer activity has stopped.
 
 **Possible causes and actions**
-- **Producer is stopped or the node is only in sync/listen mode:** Check the process and startup command. If the producer runs separately, check its status and logs. To start a producer, use only a documented command available in your binary; do not guess a new flag.
+- **Producer is stopped or the node is only in sync/listen mode:** Check the process and startup command. If the producer runs separately, check its status and logs. On a slot-enabled chain, the next configured producer may take over after one full `--slot-seconds` interval; the first producer must still create block 1, and progress stops if no eligible producer is online. On a legacy chain without slots, the strict height-based producer turn remains. To start a producer, use only a documented command available in your binary; do not guess a new flag.
 - **The machine clock is behind:** Check the system time and time zone. Correct the clock (see issue 2 below), then check node/producer logs.
 - **Disk is full:** Check free space on the drive containing the chain file. Safely free space; do not delete the chain file. Then stop and restart the node cleanly and check the logs for write errors.
 - **Another node is ahead or network sync has stopped:** Check the peer connection, peer logs, and the heights/hashes of both nodes. If a fork is suspected, follow issue 4.
@@ -65,7 +65,7 @@ An unchanged height by itself does not prove that the chain is broken. First che
 **Actions**
 1. Stop both producers; do not delete the chain files or copy one over the other.
 2. Preserve both nodes' heights, latest block hashes, genesis commitment, and logs. Identify the block where divergence began.
-3. Check network/peer sync status. To choose a branch, use only a documented fork-selection/recovery procedure or confirmation from the maintainer.
+3. Check network/peer sync status. A same-height, one-block disagreement that attaches to the common parent uses the deterministic smaller-tip-hash rule. A deeper fork that cannot attach directly is refused; preserve both files and use a documented recovery procedure or ask the maintainer.
 4. Until the canonical branch is clear, keep separate backups of both files and do not produce new blocks on either node.
 5. If no method is available to return to the selected branch, do not edit chain files manually; send both hashes and logs to the maintainer.
 

@@ -11,7 +11,7 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | # | Requirement | Code-checked status |
 |---:|---|---|
 | 1 | Nodes on two machines connect. | ⚠️ Remote IPv4 dialing exists via `--peer <address>:<port>` and inbound binding via `--listen-on`; a real two-machine connection/sync test is still required. DNS and IPv6 are unsupported. |
-| 2 | Blocks are produced automatically with `--produce-every`. | ✅ Empty blocks are produced with `--serve`; producer chains require the correct key. |
+| 2 | Blocks are produced automatically with `--produce-every`. | ✅ Scheduled production is available with `--serve`; configured producer chains require the correct key. Producer API mode can include valid pending transactions; otherwise blocks may be empty. |
 | 3 | A second node synchronizes. | ✅ Peer sync exists; the recorded test was local, not cross-machine. |
 | 4 | Disk persistence and the same chain after restart. | ✅ JSON save/load, replay, and genesis pin checks exist. |
 | 5 | Signed transfers, fees, and nonces. | ✅ Transaction validation checks these. |
@@ -20,7 +20,7 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | 8 | Replay protection and a separate chain_id for every network. | ⚠️ Chain ID and genesis commitment are bound into messages/commitment; however, CHAIN_ID is currently a fixed compile-time constant, not configurable per network. |
 | 9 | Explicitly reject deep forks. | ✅ There is a refusal/non-zero failure path for an unrepairable peer tip. |
 | 10 | Resolve forks through reorganization. | ❌ No common-ancestor search or multi-block atomic reorganization; deep forks are rejected. |
-| 11 | Chain continues if a producer stops (F7). | ❌ No producer failover/consensus takeover. |
+| 11 | Chain continues if a producer stops (F7). | ⚠️ Genesis-committed slot skipping lets the next eligible configured producer take over after a full slot interval. It does not start a producer process or guarantee progress if no eligible producer is online; no consensus/finality exists. |
 | 12 | A slow/hostile peer cannot stall the network (F4). | ⚠️ Inbound per-source attempt throttle/failure cooldown and outbound exponential retry backoff are implemented; global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain open. |
 | 13 | Encrypt peer traffic with TLS. | ⚠️ TLS 1.3 is wired into `taznode` peer paths with operator certificate/key and CA or fingerprint trust; a cross-machine TLS test is still required. TLS is opt-in and does not imply consensus/finality. |
 | 14 | Guardian recovery. | ✅ Guardian recovery logic exists. |
@@ -28,8 +28,8 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | 16 | Chunk large messages. | ✅ Bounded chunks and reassembly checks exist. |
 | 17 | One writer per chain file. | ✅ Permanent sidecar writer lock exists. |
 | 18 | A far-behind node can sync. | ⚠️ Missing-block sync exists; performance/scale for large lag is unproven. |
-| 19 | Wallet transaction submission via POST /tx. | ❌ The API is read-only/GET-only; there is no POST /tx route. |
-| 20 | Explorer displays data from the live API. | ❌ Explorer verifies a loaded JSON file; it is not connected to the live API. |
+| 19 | Wallet transaction submission via POST /tx. | ⚠️ Producer-mode API accepts already-signed transactions through POST /tx; it is loopback-only and no wallet is bundled. |
+| 20 | Explorer displays data from the live API. | ⚠️ Explorer can load live `/status` and `/block/{height}` data from a configured API, with demo fallback; it does not yet display live balances/assets or verify genesis parameters in the live view. |
 
 ## B. Must never happen
 
@@ -49,13 +49,13 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 ### To start a testnet
 
 1. Test remote IPv4 connection and sync across two separate machines, including the TLS trust path.<br><small>Remote peer dialing and TLS are implemented; real cross-machine validation remains.</small>
-2. F7 — producer failover/continuity.<br><small>Producer failover/continuity.</small>
+2. F7 — verify slot skipping across multiple real machines/producers; design consensus/finality and guaranteed availability separately.<br><small>Validate slot-based producer handoff; consensus/finality remains unimplemented.</small>
 3. Complete F4 — global/authenticated sync-work budgets, redundant-sync cooldown, and outbound retry backoff.<br><small>Complete connection-cost and slow-peer protection.</small>
 
 ### To make it useful
 
-6. Signed transaction submission API: POST /tx.<br><small>Signed transaction submission API.</small>
-7. Connect Explorer to the live/read-only API.<br><small>Connect Explorer to the live read-only API.</small>
+6. Wallet integration with producer-mode POST /tx, pending nonce, and local signing.<br><small>Wallet-side signing and submission integration.</small>
+7. Extend Explorer live API views to include balances, assets, and pending nonce; retain clear live-vs-demo labeling.<br><small>Expand live API views beyond blocks and status.</small>
 8. Configurable chain_id for each network.<br><small>Configurable chain ID per network.</small>
 9. F9 — resolve funds stuck in recovery.<br><small>Resolve funds stuck in recovery.</small>
 10. F12 — address the cost/behavior of writing the full chain on every block.<br><small>Address full-chain write cost/behavior per block.</small>

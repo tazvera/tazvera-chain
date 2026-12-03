@@ -108,6 +108,6 @@ The following results are a separate, later run recorded for 27 November 2026:
 - An asset was registered in **block 132**.
 - Ownership of that asset was transferred in **block 133**.
 
-**Important network limitation:** Both nodes were on the same machine. A cross-machine connection is still not possible with the current peer-address support; this run does not demonstrate cross-machine networking or sync.
+**Important network limitation at the time of this run:** Both nodes were on the same machine, and remote peer-address support had not yet been implemented. Remote IPv4 dialing has since been added, but this historical run still does not demonstrate cross-machine networking or sync.
 
 These are reported results for this local run only. They do not prove production readiness, consensus/finality, peer authentication, TLS, or cross-machine operation.

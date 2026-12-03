@@ -13,7 +13,7 @@ The current CLI supports `--listen-on <IPv4>` for inbound binding and `--peer <I
 
 ## 3. API and Explorer
 
-The API is read-only and binds to 127.0.0.1; node help says GET-only. POST /tx does not exist. The Explorer verifies a selected JSON file; it is not a live API explorer.
+The API always binds to 127.0.0.1. Standalone `--api` mode is read-only; producer mode with `--serve --produce-every --api` accepts already-signed `POST /tx` transactions and exposes `GET /pending/{address}`. The live Explorer (`explorer/index.html`) can load `/status` and `/block/{height}` from a configured node API, with demo fallback; its live view does not verify genesis balances/parameters. The separate `explorer/testnet.html` is a static guide.
 
 ## Scope
 
