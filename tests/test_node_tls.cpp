@@ -2,6 +2,7 @@
 #include "taz/crypto.hpp"
 #include "taz/persist.hpp"
 #include "taz/net.hpp"
+#include "taz/tls.hpp"
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -57,6 +58,20 @@ wi8pdRO48pMJUSjMhMzcYxGGCfr3ASOh226liZ+CQRRjUlYGKOAtcwHy
 -----END PRIVATE KEY-----
 )PEM";
 
+static std::string certificate_fingerprint(const std::string& cert, const std::string& key) {
+    taz::TlsConfig config;
+    config.certificate_file = cert;
+    config.private_key_file = key;
+    config.peer_fingerprint = std::string(64, '0'); // valid pin syntax; no handshake is performed here
+    std::string error;
+    auto context = taz::TlsContext::make_client(config, &error);
+    if (!context) {
+        std::cerr << "cannot load TLS fixture identity: " << error << "\\n";
+        ++failures;
+        return std::string(64, '0');
+    }
+    return taz::to_hex(context->certificate_fingerprint());
+}
 static void write_file(const fs::path& path, const std::string& value) {
     std::ofstream out(path, std::ios::binary | std::ios::trunc);
     out << value;
@@ -95,9 +110,9 @@ int main() {
     write_file(a_cert, cert_a); write_file(a_key, key_a);
     write_file(b_cert, cert_b); write_file(b_key, key_b);
 
-    // Certificate fingerprints are fixed test-fixture values; each side pins the other side's leaf.
-    constexpr const char* fp_a = "597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317";
-    constexpr const char* fp_b = "0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31";
+    // Derive the expected pins from the exact fixture certificates, avoiding stale or hand-copied hashes.
+    const std::string fp_a = certificate_fingerprint(a_cert, a_key);
+    const std::string fp_b = certificate_fingerprint(b_cert, b_key);
     CHECK(taz::net_startup(&error));
     taz::Listener reserved;
     CHECK(taz::listen_loopback(0, reserved, &error));
