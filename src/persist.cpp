@@ -738,4 +738,19 @@ bool parse_block_text(std::string_view text, Block& out, std::string* error) {
     }
 }
 
+bool parse_transaction_text(std::string_view text, Transaction& out, std::string* error) {
+    try {
+        if (text.empty()) fail("the transaction is empty");
+        // The biggest legal transaction (64 guardians) is about 4 KiB of JSON; anything near this bound is not one.
+        if (text.size() > 64u * 1024u) fail("the transaction is larger than a transaction can be");
+        Parser parser(text, 1'000);
+        const JVal jv = parser.parse_document();
+        out = parse_tx(jv, true, "transaction");   // the v4 layout, with "veto": the one a current wallet writes
+        return true;
+    } catch (const std::exception& e) {
+        if (error) *error = e.what();
+        return false;
+    }
+}
+
 }  // namespace taz

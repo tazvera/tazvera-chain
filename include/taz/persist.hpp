@@ -54,6 +54,11 @@ bool load_chain_json_text(std::string_view text, Chain& out, std::string* error 
 // block-by-block sync, so a block that arrives over the network is checked exactly like one read from disk.
 bool parse_block_text(std::string_view text, Block& out, std::string* error = nullptr);
 
+// A single transaction written exactly as it is inside a block of the export format (v4 layout, with "txid" and
+// "veto"; every number a decimal string). Same strictness as the block parser: unknown or missing keys, a wrong
+// txid, a wrong protocol version are all refused. Used by the HTTP API for POST /tx.
+bool parse_transaction_text(std::string_view text, Transaction& out, std::string* error = nullptr);
+
 namespace testing {
 // TEST ONLY: when true, save_chain_json stops after writing and flushing the temporary file and before the
 // rename, and reports failure. This imitates a crash at the worst moment.

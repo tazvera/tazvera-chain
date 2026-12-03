@@ -9,6 +9,9 @@
 namespace taz {
 
 // Local transaction queue for block building. Not a network gossip protocol.
+// Why submit() said no, for callers that must answer differently (the HTTP API maps these to status codes).
+enum class Reject { None, Invalid, Duplicate, Full, SenderLimit, Expired };
+
 class Mempool {
 public:
     explicit Mempool(std::size_t max_capacity = 10'000,
@@ -19,6 +22,11 @@ public:
     // already-pooled txs in order. Rejects duplicates and capacity limits.
     bool submit(const Transaction& tx, const State& state, std::uint64_t current_height,
                 std::string* error = nullptr);
+
+    // The same, and says in *why* what kind of refusal it was (Invalid = the transaction itself is wrong:
+    // signature, nonce, balance, fee, chain id, shape; the others are about the pool, not the transaction).
+    bool submit(const Transaction& tx, const State& state, std::uint64_t current_height,
+                std::string* error, Reject* why);
 
     // Transactions that still apply cleanly, in pool order, up to `limit`.
     std::vector<Transaction> select(const State& state, std::uint64_t current_height,

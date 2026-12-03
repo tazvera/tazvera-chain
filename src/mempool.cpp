@@ -5,6 +5,12 @@ namespace taz {
 
 bool Mempool::submit(const Transaction& tx, const State& state,
                      std::uint64_t current_height, std::string* error) {
+    return submit(tx, state, current_height, error, nullptr);
+}
+
+bool Mempool::submit(const Transaction& tx, const State& state,
+                     std::uint64_t current_height, std::string* error, Reject* why) {
+    if (why) *why = Reject::Invalid;   // every refusal below is "the transaction is wrong" unless it says otherwise
     // A transaction can only be applied in the next block. There is no next
     // uint64_t height once the current height has reached its maximum.
     if (current_height == std::numeric_limits<std::uint64_t>::max()) {
@@ -16,10 +22,12 @@ bool Mempool::submit(const Transaction& tx, const State& state,
     const Hash32 id = tx.txid();
 
     if (seen_.count(id)) {
+        if (why) *why = Reject::Duplicate;
         if (error) *error = "duplicate transaction";
         return false;
     }
     if (txs_.size() >= max_capacity_) {
+        if (why) *why = Reject::Full;
         if (error) *error = "mempool full";
         return false;
     }
@@ -29,10 +37,12 @@ bool Mempool::submit(const Transaction& tx, const State& state,
         if (p.from == tx.from) ++from_count;
     }
     if (from_count >= max_per_sender_) {
+        if (why) *why = Reject::SenderLimit;
         if (error) *error = "too many pending txs from sender";
         return false;
     }
     if (tx.expiry_height != 0 && current_height > tx.expiry_height) {
+        if (why) *why = Reject::Expired;
         if (error) *error = "transaction expired";
         return false;
     }
@@ -53,6 +63,7 @@ bool Mempool::submit(const Transaction& tx, const State& state,
 
     txs_.push_back(tx);
     seen_.insert(id);
+    if (why) *why = Reject::None;
     return true;
 }
 

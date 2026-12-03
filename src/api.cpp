@@ -1,6 +1,7 @@
 #include "taz/api.hpp"
 #include "taz/export.hpp"
 #include "taz/net.hpp"
+#include "taz/persist.hpp"
 #include "taz/types.hpp"
 #include <algorithm>
 #include <array>
@@ -227,6 +228,11 @@ struct RequestHeaders {
     bool host_duplicate{false};
     bool origin_seen{false};
     bool origin_duplicate{false};
+    // Only POST /tx looks at these.
+    std::string content_type, content_length;
+    bool content_type_seen{false}, content_type_duplicate{false};
+    bool content_length_seen{false}, content_length_duplicate{false};
+    bool transfer_encoding_seen{false};
 };
 
 bool ascii_iequals(std::string_view a, std::string_view b) {
@@ -275,6 +281,16 @@ bool read_request_headers(const Socket& socket, Deadline deadline, RequestHeader
             if (headers.origin_seen) headers.origin_duplicate = true;
             headers.origin_seen = true;
             headers.origin = value;
+        } else if (ascii_iequals(name, "content-type")) {
+            if (headers.content_type_seen) headers.content_type_duplicate = true;
+            headers.content_type_seen = true;
+            headers.content_type = value;
+        } else if (ascii_iequals(name, "content-length")) {
+            if (headers.content_length_seen) headers.content_length_duplicate = true;
+            headers.content_length_seen = true;
+            headers.content_length = value;
+        } else if (ascii_iequals(name, "transfer-encoding")) {
+            headers.transfer_encoding_seen = true;
         }
     }
     return false;
@@ -317,7 +333,7 @@ bool drain_oversized_request_line(const Socket& socket, std::string_view prefix,
 }
 
 void send_response(const Socket& socket, const Response& response, std::string_view cors_origin = {},
-                   bool options = false) {
+                   bool options = false, bool allow_post = false) {
     std::string wire = "HTTP/1.1 " + std::to_string(response.status) + " " + response.reason + "\r\n";
     if (!response.body.empty()) wire += "Content-Type: application/json\r\n";
     wire += "Content-Length: " + std::to_string(response.body.size()) + "\r\n";
@@ -327,16 +343,97 @@ void send_response(const Socket& socket, const Response& response, std::string_v
         wire += "Vary: Origin\r\n";
     }
     if (options) {
-        wire += "Allow: GET\r\n";
-        wire += "Access-Control-Allow-Methods: GET\r\n";
+        wire += allow_post ? "Allow: GET, POST\r\n" : "Allow: GET\r\n";
+        wire += allow_post ? "Access-Control-Allow-Methods: GET, POST\r\n" : "Access-Control-Allow-Methods: GET\r\n";
+        if (allow_post) wire += "Access-Control-Allow-Headers: Content-Type\r\n";
     }
     wire += "\r\n";
     wire += response.body;
     (void)send_all(socket, wire, nullptr);
 }
 
+bool is_json_media_type(std::string_view value) {
+    // "application/json", any case, optionally followed by parameters such as "; charset=utf-8". Nothing else.
+    const std::size_t semi = value.find(';');
+    std::string_view type = value.substr(0, semi);
+    while (!type.empty() && (type.back() == ' ' || type.back() == '\t')) type.remove_suffix(1);
+    return ascii_iequals(type, "application/json");
+}
+
+// Read and throw away what the client is still sending, so that closing the connection after an early refusal does
+// not reset it before the client has read the refusal. Bounded in bytes and in time.
+void drain_body(const Socket& socket, std::uint64_t declared) {
+    const Deadline until = std::chrono::steady_clock::now() + std::chrono::seconds(1);
+    std::uint64_t left = declared < (8u << 20) ? declared : (8u << 20);
+    while (left > 0) {
+        const std::size_t chunk = left < 4096 ? static_cast<std::size_t>(left) : 4096;
+        std::string ignored;
+        if (!recv_exact(socket, chunk, ignored, nullptr, until)) return;
+        left -= chunk;
+    }
+}
+
+// For a refusal sent before the body was read: take whatever the client is still sending (at most 64 KiB, and only
+// until it goes quiet for 100 ms), so that closing does not reset the connection and take the refusal with it. Windows
+// does exactly that to a client whose request is still unread; Linux usually does not, which is how it hid.
+void drain_quiet(const Socket& socket) {
+    for (std::size_t n = 0; n < 64u * 1024u; ++n) {
+        std::string ignored;
+        if (!recv_exact(socket, 1, ignored, nullptr, std::chrono::steady_clock::now() + std::chrono::milliseconds(100))) return;
+    }
+}
+
+// POST /tx. One transaction per request. Every way of saying no has a status and a sentence.
+Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, const Socket& socket,
+                 const RequestHeaders& headers, Deadline deadline, bool& body_read) {
+    if (headers.transfer_encoding_seen)
+        return error_response(400, "Bad Request", "Transfer-Encoding is not accepted; send the body with a Content-Length");
+    if (headers.content_type_duplicate || !headers.content_type_seen || !is_json_media_type(headers.content_type))
+        return error_response(415, "Unsupported Media Type", "Content-Type must be application/json");
+    if (headers.content_length_duplicate)
+        return error_response(400, "Bad Request", "more than one Content-Length header");
+    if (!headers.content_length_seen)
+        return error_response(411, "Length Required", "Content-Length is required");
+    const std::string& digits = headers.content_length;
+    if (digits.empty() || digits.size() > 19 || digits.find_first_not_of("0123456789") != std::string::npos)
+        return error_response(400, "Bad Request", "Content-Length must be a whole number of bytes");
+    const std::uint64_t length = std::stoull(digits);
+    if (length > kApiMaxTxBodyBytes) {
+        Response r = error_response(413, "Payload Too Large", "the body is larger than " + std::to_string(kApiMaxTxBodyBytes) + " bytes");
+        send_response(socket, r);
+        drain_body(socket, length);
+        body_read = true;     // taken and thrown away: nothing is left unread
+        return {0, {}, {}};   // already answered
+    }
+    if (length == 0) return error_response(400, "Bad Request", "the body is empty");
+    std::string text;
+    body_read = true;
+    if (!recv_exact(socket, static_cast<std::size_t>(length), text, nullptr, deadline))
+        return {0, {}, {}};   // the client stopped sending: close without an answer, like any slow request
+    Transaction tx;
+    std::string why;
+    if (!parse_transaction_text(text, tx, &why))
+        return error_response(400, "Bad Request", "the body is not a valid transaction: " + why);
+    Reject reject = Reject::None;
+    std::size_t pending = 0;
+    bool accepted = false;
+    {
+        std::lock_guard lock(pool_mutex);
+        accepted = pool.submit(tx, chain.state(), chain.height(), &why, &reject);
+        pending = pool.size();
+    }
+    if (accepted)
+        return {202, "Accepted", "{\"accepted\":true,\"txid\":" + json_string(to_hex(tx.txid())) + ",\"pending\":" + std::to_string(pending) + "}"};
+    switch (reject) {
+    case Reject::Duplicate: return error_response(409, "Conflict", why);
+    case Reject::SenderLimit: return error_response(429, "Too Many Requests", why);
+    case Reject::Full: return error_response(503, "Service Unavailable", why);
+    default: return error_response(422, "Unprocessable Entity", why);   // the transaction itself is not valid
+    }
+}
+
 void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
-                const std::vector<std::string>& allowed_origins) {
+                const std::vector<std::string>& allowed_origins, Mempool* pool, std::mutex* pool_mutex) {
     const Deadline deadline = std::chrono::steady_clock::now() + kRequestTimeout;
     std::string line;
     if (!read_request_line(socket, line, deadline)) {
@@ -351,6 +448,13 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         send_response(socket, error_response(400, "Bad Request", "request headers are malformed, incomplete or exceed 8 KiB"));
         return;
     }
+    // From here on every answer, whatever it is, is followed by taking what the client is still sending when the
+    // request announced a body that this code did not read (see drain_quiet). POST /tx disarms it once it has read the body.
+    struct DrainGuard {
+        const Socket& socket;
+        bool armed;
+        ~DrainGuard() { if (armed) drain_quiet(socket); }
+    } guard{socket, headers.content_length_seen || headers.transfer_encoding_seen};
     if (headers.host_duplicate || (headers.host_seen && !valid_loopback_host(headers.host, port))) {
         send_response(socket, error_response(400, "Bad Request", "Host must be 127.0.0.1 or localhost with this API port"));
         return;
@@ -383,11 +487,30 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         return;
     }
     if (method == "OPTIONS") {
-        send_response(socket, Response{204, "No Content", {}}, cors_origin, true);
+        send_response(socket, Response{204, "No Content", {}}, cors_origin, true, pool != nullptr);
+        return;
+    }
+    if (pool != nullptr && method == "POST" && path == "/tx") {
+        // A page from another origin must not be able to push transactions through the user's browser.
+        if (headers.origin_seen && cors_origin.empty()) {
+            send_response(socket, error_response(403, "Forbidden", "this Origin is not allowed to submit transactions"));
+            return;
+        }
+        bool body_read = false;
+        guard.armed = true;   // a POST with no Content-Length may still send a body; take it before closing (Windows resets otherwise)
+        const Response r = post_tx(chain, *pool, *pool_mutex, socket, headers, deadline, body_read);
+        if (r.status != 0) send_response(socket, r, cors_origin);
+        if (body_read) guard.armed = false;
+        return;
+    }
+    if (pool != nullptr && path == "/tx") {
+        send_response(socket, error_response(405, "Method Not Allowed", "Only POST is allowed on /tx"), cors_origin);
         return;
     }
     if (method != "GET") {
-        send_response(socket, error_response(405, "Method Not Allowed", "Only GET is allowed; this API is read-only"), cors_origin);
+        send_response(socket, error_response(405, "Method Not Allowed", pool != nullptr
+            ? "Only GET is allowed here; the one write is POST /tx"
+            : "Only GET is allowed; this API is read-only"), cors_origin);
         return;
     }
     send_response(socket, route_get(chain, path, query), cors_origin);
@@ -397,6 +520,8 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
 
 struct ApiServer::Impl {
     const Chain* chain{nullptr};
+    Mempool* pool{nullptr};      // set only by the start() that takes one: without it the API is read-only
+    std::mutex pool_mutex;
     std::vector<std::string> allowed_origins;
     Listener listener;
     std::atomic<bool> stopping{false};
@@ -424,7 +549,7 @@ struct ApiServer::Impl {
             try {
                 std::thread([this, peer = std::move(peer)]() mutable {
                     try {
-                        serve_one(*chain, peer, listener.port, allowed_origins);
+                        serve_one(*chain, peer, listener.port, allowed_origins, pool, &pool_mutex);
                     } catch (...) {
                         // A malformed request or allocation failure must not terminate the node process.
                     }
@@ -457,6 +582,17 @@ ApiServer& ApiServer::operator=(ApiServer&& other) noexcept {
 
 bool ApiServer::start(const Chain& chain, std::uint16_t port, std::string* error) {
     return start(chain, port, std::vector<std::string>{}, error);
+}
+
+bool ApiServer::start(const Chain& chain, Mempool& pool, std::uint16_t port,
+                      const std::vector<std::string>& allowed_origins, std::string* error) {
+    if (!impl_ || impl_->started) {
+        if (error) *error = "API server is already started";
+        return false;
+    }
+    impl_->pool = &pool;
+    if (!start(chain, port, allowed_origins, error)) { impl_->pool = nullptr; return false; }
+    return true;
 }
 
 bool ApiServer::start(const Chain& chain, std::uint16_t port,
