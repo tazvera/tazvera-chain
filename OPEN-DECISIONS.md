@@ -433,3 +433,15 @@ Status: **done** (only on a server that has a mempool, i.e. next to `POST /tx`; 
 `{"address":"<40 hex>","pending":"<n>","next_nonce":"<m>"}` — numbers are decimal strings like everywhere else. `next_nonce` is the account's nonce after every pending transaction that still applies has been applied in pool order: it is the number a wallet must sign next. Entries that can no longer apply (their nonce was taken by a block) are neither counted nor move it. An address nobody has used is a fresh account (0, 0), not an error. Bad address: 400. `POST` there: 405.
 
 NOT done: no list of the pending transactions themselves (`GET /mempool`) and no `GET /tx/<id>` status; a wallet learns that its transaction was included from `/balance` and the block list.
+
+---
+
+## `GET /chain`
+
+Status: **done** (suggested by Sarvam: a wallet should learn the chain's rules from the node, not from its own assumptions).
+
+`GET /chain` → `{"chain_id":"…","protocol_version":3,"transfer_fee":"1000","height":"2"}`. Read-only, on every API server (with or without a mempool). Every value comes from `types.hpp` (`CHAIN_ID`, `PROTOCOL_VERSION`, `FEE_TRANSFER_V1`) or the chain's height; nothing is typed into the API. `/status` is unchanged.
+
+Choices made: the path is `/chain` (as asked); `transfer_fee` and `height` are decimal strings like every amount and height in this API, `protocol_version` is a number as in `/status`; no `genesis` here (it is in `/status`, which a wallet should use to check it is talking to the right chain).
+
+Limits: there is one fee constant today and every transaction kind pays it, so `transfer_fee` is the fee for any transaction. If kinds ever get different fees, this needs a `fees` object instead; that is a protocol decision, not made here. The fee is a compile-time constant, so "change the fee and the answer changes" is proven by the test comparing against the constant (and by mutation: hard-coding the old number while changing the constant fails the test), not by a runtime setting.
