@@ -2,7 +2,7 @@
 
 This guide builds the node from repository source using CMake; no downloadable release has been published yet.
 The current CLI provides `--produce-every`; with `--serve`, it attempts to produce a block every N seconds. TLS 1.3 is available for `--listen`, `--serve`, and `--peer` when explicit certificate and peer-trust options are supplied. Without TLS options, these connections remain plaintext.
-Note: `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval.
+Note: `--every <seconds>` is only the `--peer` reconnect interval, not the block-production interval. It is the minimum delay: consecutive failed rounds back off exponentially (2×, 4×, etc.) up to 300 seconds, or the configured interval if that is higher. A successful sync resets the delay. `--retries` counts consecutive failed rounds; `0` retries forever.
 This is a local development prototype, not a public testnet or payment service. Balances/transactions here are test data, not economic value. Do not share private keys/seeds. The examples cover both same-machine loopback testing and a two-machine test on a trusted private network.
 
 ## 1. Build from source

@@ -50,7 +50,7 @@ taznode --chain a.json --expect-genesis <pin> --key-file a.key --serve 7001 --pr
 - This is not a public testnet or production network; there is no public endpoint or public peer network.
 - Cross-machine peer connectivity/sync has not yet been demonstrated on two separate machines.
 - No production-grade consensus/finality or fault-tolerant producer availability.
-- F4 resource controls are partial: inbound per-source attempt limits and failure cooldown exist, but global work budgets, authenticated-identity sync budgets, redundant-sync cooldown, and outbound retry backoff remain unfinished.
+- F4 resource controls are partial: inbound per-source attempt limits/failure cooldown and outbound exponential retry backoff exist, but global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain unfinished.
 - TLS 1.3 is available when explicitly configured, but has not yet been validated in a real cross-machine test.
 - The HTTP API has no transaction submit/write endpoint.
 - The prototype transfer fee is 1000 utzv and is burned in the local model; this is not a final or approved fee.

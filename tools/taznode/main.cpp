@@ -70,7 +70,7 @@ constexpr const char* kUsage =
     "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
-    "  --every <seconds>         with --peer: keep reconnecting at that interval (poll gossip)\n"
+    "  --every <seconds>         with --peer: minimum reconnect interval; failures back off to 300s (or base if higher)\n"
     "  --retries <n>             with --every: how many failures to survive before giving up (default 3, 0 = forever)\n"
     "  --identity <keyfile>      sign the handshake with this key, so a peer knows which key is speaking\n"
     "  --require-identity        refuse any peer that does not prove an identity (needs --identity)\n"
@@ -1102,9 +1102,17 @@ int main(int argc, char** argv) {
                     }
                 }
                 if (every == 0) break;
-                if (round_ok) std::cout << "taznode: round " << round << " done, our height is "
-                                        << chain.height() << "; waiting " << every << "s\n";
-                std::this_thread::sleep_for(std::chrono::seconds(every));
+                const std::uint64_t retry_delay = round_ok
+                    ? every
+                    : taz::outbound_retry_delay_seconds(every, failures);
+                if (round_ok) {
+                    std::cout << "taznode: round " << round << " done, our height is "
+                              << chain.height() << "; waiting " << retry_delay << "s\n";
+                } else {
+                    std::cout << "taznode: retrying after " << retry_delay
+                              << "s (exponential backoff after " << failures << " consecutive failure(s))\n";
+                }
+                std::this_thread::sleep_for(std::chrono::seconds(retry_delay));
             }
         } else {
             taz::Listener listener;

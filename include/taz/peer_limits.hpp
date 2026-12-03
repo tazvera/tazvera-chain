@@ -2,11 +2,19 @@
 
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <map>
 #include <string>
 #include <string_view>
 
 namespace taz {
+
+// Delay before the next outbound --peer poll after a consecutive failed round.
+// The first failure waits base_seconds; later failures double up to max_seconds.
+// A base interval above the cap is preserved. A zero base returns zero.
+std::uint64_t outbound_retry_delay_seconds(std::uint64_t base_seconds,
+                                           std::uint64_t consecutive_failures,
+                                           std::uint64_t max_seconds = 300) noexcept;
 
 // Bounded inbound connection-attempt accounting. Call allow() immediately after accept(),
 // then record_result() after the bounded peer handshake/sync completes.
