@@ -985,7 +985,7 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
-                if (!taz::recv_message(sock, type, payload, &net_err)) {
+                if (!taz::recv_message(sock, type, payload, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
