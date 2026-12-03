@@ -43,6 +43,9 @@ public:
     // a guardian vote came too late ...). Call after every accepted block so dead entries cannot fill the pool.
     // Returns how many were removed.
     std::size_t prune_stale(const State& state, std::uint64_t current_height);
+    // Transactions of a block that lost a fork: each goes back through submit() against the new chain's state, in order, so
+    // only the ones that still apply (and are not duplicates) are kept. Returns how many were put back.
+    std::size_t resubmit(const std::vector<Transaction>& txs, const State& state, std::uint64_t current_height);
     void clear();
     std::size_t size() const noexcept { return txs_.size(); }
 
