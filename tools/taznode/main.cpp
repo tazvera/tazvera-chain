@@ -648,6 +648,8 @@ int main(int argc, char** argv) {
         // chain.height() here instead would send one block too many whenever this node produced a block between
         // the hello and the send, and that extra block would sit in the socket and be read as the next
         // message — a protocol desync that looks like corruption.
+        // Shared by every inbound peer handled by this node process, not reset per connection.
+        taz::GlobalSyncBudget global_sync_budget;
         auto send_blocks = [&](taz::Transport& sock, std::uint64_t from_height, std::uint64_t announced) -> bool {
             if (from_height > announced) {
                 std::cerr << "taznode: the peer's height (" << from_height
@@ -706,6 +708,11 @@ int main(int argc, char** argv) {
                 }
                 if (type != taz::kMsgBlocks) {
                     std::cerr << "taznode: the peer sent a message we did not ask for\n";
+                    ok = false;
+                    break;
+                }
+                if (!global_sync_budget.consume(payload.size())) {
+                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or 800 blocks per 60-second window); retry after the window resets\n";
                     ok = false;
                     break;
                 }
@@ -989,6 +996,14 @@ int main(int argc, char** argv) {
                 if (type != taz::kMsgBlocks) {
                     std::cerr << "taznode: expected the peer's tip block, got message type "
                               << static_cast<int>(type) << "\n";
+                    return false;
+                }
+                // Fork comparison copies and replays our existing history before validating the peer tip.
+                // Charge that CPU work as well as the received payload, so repeated same-height forks
+                // cannot bypass the process-wide work cap.
+                const std::size_t fork_replay_blocks = static_cast<std::size_t>(chain.height());
+                if (!global_sync_budget.consume(payload.size(), fork_replay_blocks)) {
+                    std::cerr << "taznode: process-wide sync budget exhausted before fork-tip replay/validation; retry after the window resets\n";
                     return false;
                 }
                 taz::Block theirs_tip;
