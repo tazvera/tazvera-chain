@@ -113,6 +113,44 @@ static void stalled_handshake_is_cut_off(Fixture& f) {
     peer.close(); server.join(); CHECK(refused); CHECK(server_err.find("deadline")!=std::string::npos);
     CHECK(elapsed>=0 && elapsed<1800);
 }
+static void stalled_client_handshake_is_cut_off(Fixture& f) {
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    CHECK(client_ctx!=nullptr); if(!client_ctx)return;
+    std::thread server([&]{Socket peer; const Deadline accept_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+        if(!accept_one(listener.socket,peer,&server_err,accept_deadline))return;
+        std::this_thread::sleep_for(std::chrono::seconds(2));});
+    Socket peer; CHECK(connect_loopback(listener.port,peer,&err));
+    const Deadline deadline=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+    const auto began=std::chrono::steady_clock::now();
+    auto connection=client_ctx->connect(peer,&err,deadline);
+    const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-began).count();
+    CHECK(connection==nullptr); CHECK(err.find("deadline")!=std::string::npos);
+    CHECK(elapsed>=0 && elapsed<1800);
+    peer.close(); server.join();
+}
+static void stalled_tls_read_is_cut_off(Fixture& f) {
+    std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
+    auto server_ctx=TlsContext::make_server(config(f.a_cert,f.a_key,"0f69a110805ee6334789d7f9065e7dcd9ac3aa6e350450a7e663439b511bbd31"),&err);
+    auto client_ctx=TlsContext::make_client(config(f.b_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    CHECK(server_ctx!=nullptr); CHECK(client_ctx!=nullptr); if(!server_ctx||!client_ctx)return;
+    const Deadline handshake_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(5);
+    std::thread server([&]{Socket peer; if(!accept_one(listener.socket,peer,&server_err,handshake_deadline))return;
+        auto c=server_ctx->accept(peer,&server_err,handshake_deadline);
+        if(c) std::this_thread::sleep_for(std::chrono::seconds(2));});
+    Socket peer; CHECK(connect_loopback(listener.port,peer,&err));
+    auto c=client_ctx->connect(peer,&err,handshake_deadline); CHECK(c!=nullptr);
+    if(c) {
+        std::string received;
+        const Deadline read_deadline=std::chrono::steady_clock::now()+std::chrono::seconds(1);
+        const auto began=std::chrono::steady_clock::now();
+        CHECK(!c->recv_exact(1,received,&err,read_deadline));
+        const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-began).count();
+        CHECK(err.find("deadline")!=std::string::npos);
+        CHECK(elapsed>=0 && elapsed<1800);
+    }
+    peer.close(); server.join();
+}
 static void ca_bundle_mode_connects(Fixture& f) {
     std::string err, server_err; Listener listener; CHECK(listen_loopback(0,listener,&err));
     TlsConfig server_config; server_config.certificate_file=f.a_cert; server_config.private_key_file=f.a_key; server_config.ca_file=f.ca_bundle;
@@ -197,7 +235,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
 }
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
-    Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f);
+    Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f); stalled_client_handshake_is_cut_off(f); stalled_tls_read_is_cut_off(f);
     wrong_ca_rejected(f); ca_name_mismatch_rejected(f); ca_client_requires_peer_name(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
     if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
