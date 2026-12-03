@@ -1,6 +1,8 @@
 // TLS 1.3 runtime tests. The PEM fixtures are test-only identities; production always loads operator files.
 #include "taz/net.hpp"
 #include "taz/tls.hpp"
+#include <openssl/evp.h>
+#include <openssl/pem.h>
 #include <chrono>
 #include <filesystem>
 #include <fstream>
@@ -250,6 +252,26 @@ static void wrong_peer_certificate_rejected(Fixture& f) {
     Socket s; CHECK(connect_loopback(listener.port,s,&err)); (void)client_ctx->connect(s,&err,d);
     server.join(); CHECK(server_rejected); CHECK(server_err.find("fingerprint mismatch")!=std::string::npos);
 }
+static void encrypted_private_key_is_rejected_without_prompt(Fixture& f) {
+    const std::string encrypted_path=(f.dir/"encrypted-a.key").string();
+    BIO* input=BIO_new_file(f.a_key.c_str(),"r");
+    CHECK(input!=nullptr); if(!input)return;
+    EVP_PKEY* key=PEM_read_bio_PrivateKey(input,nullptr,nullptr,nullptr);
+    BIO_free(input);
+    CHECK(key!=nullptr); if(!key)return;
+    BIO* output=BIO_new_file(encrypted_path.c_str(),"w");
+    CHECK(output!=nullptr); if(!output){EVP_PKEY_free(key);return;}
+    static constexpr unsigned char password[]="test-only-passphrase";
+    const int wrote=PEM_write_bio_PrivateKey(output,key,EVP_aes_256_cbc(),password,
+        static_cast<int>(sizeof(password)-1),nullptr,nullptr);
+    BIO_free(output); EVP_PKEY_free(key);
+    CHECK(wrote==1); if(wrote!=1)return;
+    std::string err;
+    auto encrypted= TlsContext::make_server(config(f.a_cert,encrypted_path,
+        "597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
+    CHECK(encrypted==nullptr);
+    CHECK(err.find("private key file")!=std::string::npos);
+}
 static void bad_key_and_incomplete_config_rejected(Fixture& f) {
     std::string err;
     auto mismatch=TlsContext::make_server(config(f.a_cert,f.b_key,"597dee9e0723481f1dcff1d69227f044ecde5957c7856bdea3b63983ddb98317"),&err);
@@ -267,7 +289,7 @@ static void bad_key_and_incomplete_config_rejected(Fixture& f) {
 int main() {
     std::string err; if(!net_startup(&err)){std::cerr<<"network startup failed: "<<err<<"\n";return 1;}
     Fixture f; valid_pair(f); ca_bundle_mode_connects(f); plaintext_client_is_refused(f); stalled_handshake_is_cut_off(f); stalled_client_handshake_is_cut_off(f); stalled_tls_read_is_cut_off(f);
-    wrong_ca_rejected(f); ca_ip_subject_alt_name_connects(f); ca_name_mismatch_rejected(f); ca_common_name_without_san_rejected(f); ca_client_requires_peer_name(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); bad_key_and_incomplete_config_rejected(f);
+    wrong_ca_rejected(f); ca_ip_subject_alt_name_connects(f); ca_name_mismatch_rejected(f); ca_common_name_without_san_rejected(f); ca_client_requires_peer_name(f); wrong_fingerprint_rejected(f); wrong_peer_certificate_rejected(f); encrypted_private_key_is_rejected_without_prompt(f); bad_key_and_incomplete_config_rejected(f);
     net_cleanup();
     if(failures==0){std::cout<<"tls tests: all passed\n";return 0;}
     std::cerr<<"tls tests: "<<failures<<" failure(s)\n";return 1;
