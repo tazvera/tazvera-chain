@@ -141,7 +141,7 @@ Before starting, make sure both machines:
 **Machine A — server/producer:** use the producer command from section 4, add `--listen-on <SERVER_LAN_IPV4>`, and keep `--serve 7001`. For example:
 
 ```sh
-./build/taznode --chain local-chain.json --expect-genesis <pin> --key-file node-a.key \\
+./build/taznode --chain local-chain.json --expect-genesis <pin> --key-file node-a.key \
   --listen-on 192.168.1.10 --serve 7001 --produce-every 5
 ```
 
@@ -150,7 +150,7 @@ Replace `192.168.1.10` with Machine A's actual private IPv4 address. Keep the se
 **Machine B — peer:** copy the same initial chain file to Machine B as `peer-chain.json`, then run:
 
 ```sh
-./build/taznode --chain peer-chain.json --expect-genesis <pin> \\
+./build/taznode --chain peer-chain.json --expect-genesis <pin> \
   --peer 192.168.1.10:7001
 ```
 
