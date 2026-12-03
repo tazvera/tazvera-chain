@@ -82,20 +82,20 @@ static void write_file(const fs::path& path, const std::string& value) {
 static std::string quote(const std::string& s) { return "\"" + s + "\""; }
 #ifdef _WIN32
 static std::string quote_windows_arg(const std::string& value) {
-    std::string out = "\\\"";
+    std::string out = "\"";
     unsigned slashes = 0;
     for (char ch : value) {
-        if (ch == '\\\\') { ++slashes; continue; }
+        if (ch == '\\') { ++slashes; continue; }
         if (ch == '"') {
-            out.append(slashes * 2 + 1, '\\\\');
+            out.append(slashes * 2 + 1, '\\');
             out.push_back('"');
         } else {
-            out.append(slashes, '\\\\');
+            out.append(slashes, '\\');
             out.push_back(ch);
         }
         slashes = 0;
     }
-    out.append(slashes * 2, '\\\\');
+    out.append(slashes * 2, '\\');
     out.push_back('"');
     return out;
 }
