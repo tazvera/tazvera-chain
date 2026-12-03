@@ -2,13 +2,13 @@
 
 **Status: local prototype only. Not a testnet, not mainnet, and not the existing Shardeum TZV token. Do not use real funds or production/private wallet keys.**
 
-This package replaces the broken Phase-1 core with a small, buildable C++20 foundation. Since v9.0 it also contains a node, `taznode`, which creates and loads a chain, produces signed blocks, and talks to other nodes **on 127.0.0.1 only**. It still does **not** implement consensus, finality, peer authentication, staking, smart contracts or a wallet.
+This repository is an experimental C++26 chain prototype. Its `taznode` executable creates/loads chains, produces signed blocks, synchronizes bounded block batches with IPv4 peers, and supports an authenticated hello/identity allowlist plus optional TLS 1.3 transport. It is not a public testnet or production network. Consensus/finality and producer failover are not implemented.
 
-## What the node can and cannot do (v9.0)
+## Current node capabilities and limits
 
-**Can:** create a chain with `--init-genesis`, load it with a genesis pin, produce a signed block with `--transfer` and a key file (and, for the RWA registry, `--register-asset <kind>:<doc_hash>` and `--transfer-asset <asset_id>:<address>`, same rules), serve several peers one at a time with `--serve`, sync both ways with `--peer <port>` (or `--peer <address>:<port>` to reach another machine; wrong address is a usage error, a silent address is given up after 10 s), poll on an interval with `--every`, survive a missing peer with `--retries`, and exchange only the blocks a peer is missing.
+**Can:** create/load a chain with a trusted genesis pin; sign and validate transactions/blocks; run `--serve`/`--listen`; dial loopback with `--peer <port>` or a remote IPv4 endpoint with `--peer <address>:<port>`; bind inbound connections with `--listen-on`; synchronize bounded missing-block batches; authenticate peer keys with the signed hello and optional allowlist; and use optional TLS 1.3 with an operator certificate/key and CA or SHA-256 fingerprint trust. Inbound per-source attempt throttling and failure cooldown are also implemented.
 
-**Cannot:** prove who a peer is (no authentication), decide between two chains of the same height beyond a fixed tie-break (no consensus), finalise anything, listen on anything except 127.0.0.1 unless the operator names another address with `--listen-on` (the connection is then still not encrypted), keep a chain moving when a producer is silent only on a chain whose genesis declares a slot length (F7; create one with `taznode --init-genesis ... --producers <a,b,..> --slot-seconds <n>`), make blocks on its own unless `--serve` is given `--produce-every <seconds>` (empty blocks only), or carry a block with thousands of transactions (one 64 KiB message per block).
+**Cannot:** provide consensus or finality, automatically fail over when a producer stops, perform DNS/IPv6 peer dialing, or claim cross-machine readiness without a recorded two-machine test. F4 resource protection is partial: global/authenticated sync-work budgets and outbound retry backoff remain open. TLS is opt-in and does not replace peer identity authorization. `--produce-every <seconds>` creates empty blocks only; it is not a mempool.
 
 ## What this package includes
 
@@ -25,7 +25,7 @@ This package replaces the broken Phase-1 core with a small, buildable C++20 foun
 
 ## Requirements
 
-- C++20 compiler
+- C++26-capable compiler
 - CMake 3.20 or newer
 - OpenSSL 3.x development headers/libraries
 
@@ -52,7 +52,7 @@ The test suite checks valid signatures, modified-signature rejection, wrong-chai
 ## Important limitations and next work
 
 1. This is a repaired local core only. A successful local build is not proof of blockchain security.
-2. Networking exists in the narrowest form that can be tested: a loopback TCP transport, a hello that proves two nodes are on the same chain, and block-by-block sync between two processes on one machine. There is no peer authentication, no consensus, no finality, no RPC, no validator registration, no staking, no slashing, no wallet and no smart contracts. Local file persistence exists (v8 / v8.1 / v8.2 below) and is still not a database.
+2. Networking supports loopback and remote IPv4 peer addressing, signed hello identity, optional identity allowlists, bounded block sync, and opt-in TLS 1.3. Local/loopback tests exist; cross-machine sync/TLS still needs a recorded two-machine validation. There is no consensus/finality or producer failover. The HTTP API is read-only; this repository does not provide a wallet. Local file persistence is not a database.
 3. The prototype uses one fixed transfer fee. Congestion policy, fee governance, validator economics, and the long-term sustainability of a finite staking reserve still need formal design.
 4. The 100% fee-burn choice means transaction fees do not pay validators. Resolve validator rewards before public testnet/mainnet.
 5. The address derivation here is a prototype convention, not a finalized public address standard.

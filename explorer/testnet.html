@@ -641,8 +641,8 @@
         "hi": "लोकल प्रोटोटाइप कैसे चलाएँ"
       },
       "run_note": {
-        "en": "Remote node connections and public endpoints are not available in this prototype.",
-        "hi": "इस प्रोटोटाइप में दूसरी मशीन से कनेक्शन और सार्वजनिक endpoints उपलब्ध नहीं हैं।"
+        "en": "Remote IPv4 peer dialing is implemented; public endpoints and a public peer network are not available in this prototype.",
+        "hi": "इस प्रोटोटाइप में IPv4 से दूसरी मशीन को peer बनाया जा सकता है; सार्वजनिक endpoint या public peer network उपलब्ध नहीं है।"
       },
       "step1_title": {
         "en": "Build the node",
@@ -657,16 +657,16 @@
         "hi": "लोकल चेन बनाएं और लोड करें"
       },
       "step2_body": {
-        "en": "Create a local chain and record its genesis commitment. Use the trusted commitment when reopening that chain. Peer connections are currently limited to localhost.",
-        "hi": "एक लोकल चेन बनाएं और उसका genesis commitment सुरक्षित रखें। उसी चेन को दोबारा खोलते समय वही भरोसेमंद commitment इस्तेमाल करें। पीयर कनेक्शन अभी सिर्फ़ localhost तक सीमित हैं।"
+        "en": "Create a chain and record its genesis commitment. Use the trusted commitment when reopening it. `--peer <IPv4>:<port>` supports remote IPv4 dialing; cross-machine sync still needs a recorded two-machine test.",
+        "hi": "चेन बनाकर उसका genesis commitment सुरक्षित रखें। दोबारा खोलते समय वही भरोसेमंद commitment दें। `--peer <IPv4>:<port>` से दूसरी मशीन को peer बनाया जा सकता है; cross-machine sync का परीक्षण अभी दर्ज करना बाकी है।"
       },
       "step3_title": {
         "en": "Sync and inspect local records",
         "hi": "लोकल रिकॉर्ड सिंक करें और देखें"
       },
       "step3_body": {
-        "en": "Start two nodes on the same machine and test block sync over localhost. Register and transfer sample asset records with the command-line tools. The read-only HTTP API cannot submit transactions.",
-        "hi": "एक ही मशीन पर दो नोड चलाएं और localhost पर ब्लॉक सिंक जांचें। कमांड लाइन से नमूना संपत्ति रिकॉर्ड दर्ज करें और हस्तांतरित करें। सिर्फ़ पढ़ने वाला HTTP API transaction स्वीकार नहीं करता।"
+        "en": "Test localhost sync, then validate remote IPv4 sync between two machines on a trusted LAN using mutual TLS. Register and transfer sample asset records with the command-line tools. The read-only HTTP API cannot submit transactions.",
+        "hi": "पहले localhost sync जांचें, फिर trusted LAN पर दो मशीनों के बीच mutual TLS के साथ remote IPv4 sync जांचें। कमांड लाइन से नमूना संपत्ति रिकॉर्ड दर्ज करें और हस्तांतरित करें। सिर्फ़ पढ़ने वाला HTTP API transaction स्वीकार नहीं करता।"
       },
       "what_for_heading": {
         "en": "What this prototype is for",
@@ -685,12 +685,12 @@
         "hi": "प्रोडक्शन-स्तर की सहमति या finality नहीं है। ब्लॉक उत्पादन एक तय producer पर निर्भर है।"
       },
       "limit2": {
-        "en": "Two separate machines cannot connect to each other yet. Peer connections are localhost only.",
-        "hi": "दो अलग मशीनें अभी एक-दूसरे से नहीं जुड़ सकतीं। पीयर कनेक्शन सिर्फ़ localhost पर हैं।"
+        "en": "Remote IPv4 peer dialing is implemented, but cross-machine sync has not yet been verified in a recorded two-machine test.",
+        "hi": "Remote IPv4 peer dialing लागू है, लेकिन दो अलग मशीनों के बीच sync का परीक्षण अभी दर्ज नहीं हुआ है।"
       },
       "limit3": {
-        "en": "Peer traffic is not encrypted with TLS.",
-        "hi": "पीयर ट्रैफ़िक TLS से एन्क्रिप्ट नहीं है।"
+        "en": "TLS 1.3 is available when both peers are configured with operator certificates/keys and explicit fingerprint or CA trust; cross-machine TLS validation remains pending.",
+        "hi": "दोनों peers पर operator certificate/key और fingerprint या CA trust देने पर TLS 1.3 उपलब्ध है; cross-machine TLS परीक्षण अभी बाकी है।"
       },
       "limit4": {
         "en": "The HTTP API is read-only and runs on localhost.",
@@ -729,8 +729,8 @@
         "hi": "लोकल प्रोटोटाइप — सार्वजनिक टेस्टनेट नहीं"
       },
       "notice_body": {
-        "en": "This is a local development prototype, not a public testnet. Peer traffic is not encrypted with TLS. The HTTP API is read-only and cannot submit transactions. Do not send sensitive data or use real assets.",
-        "hi": "यह लोकल विकास प्रोटोटाइप है, सार्वजनिक टेस्टनेट नहीं। पीयर ट्रैफ़िक TLS से एन्क्रिप्ट नहीं है। HTTP API सिर्फ़ पढ़ने के लिए है और transaction नहीं भेज सकता। संवेदनशील डेटा मत भेजें और असली संपत्ति इस्तेमाल मत करें।"
+        "en": "This is a local development prototype, not a public testnet. Remote IPv4 dialing and opt-in TLS 1.3 are implemented, but cross-machine sync/TLS testing is still pending. F4 resource protection is partial; consensus/finality is not implemented. The HTTP API is read-only and cannot submit transactions. Do not send sensitive data or use real assets.",
+        "hi": "यह लोकल विकास प्रोटोटाइप है, सार्वजनिक टेस्टनेट नहीं। Remote IPv4 और TLS 1.3 लागू हैं, लेकिन cross-machine sync/TLS परीक्षण बाकी है। F4 सुरक्षा आंशिक है और consensus/finality लागू नहीं है। HTTP API सिर्फ़ पढ़ने के लिए है। संवेदनशील डेटा न भेजें और असली संपत्ति इस्तेमाल न करें।"
       },
       "footer_left": {
         "en": "TAZVERA PROTOCOL // LOCAL PROTOTYPE",

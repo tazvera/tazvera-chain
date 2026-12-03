@@ -1,6 +1,6 @@
 # TAZVERA testnet: first-day checklist
 
-This is a local development test, not a public testnet launch or payment service. Balances/transactions are test data only; do not share private keys/seeds. **Current limitation:** `--listen-on` is available, but `--peer` currently connects only to `127.0.0.1`. The `--peer <address>:<port>` option for connecting from B to A's LAN address has not been implemented yet. Therefore, perform the two-machine sync stage only after that option has been merged and tested. Until then, run two nodes on one machine and check localhost sync.
+This is a local development test, not a public testnet launch or payment service. Balances/transactions are test data only; do not share private keys/seeds. **Current status:** remote IPv4 dialing is implemented with `--peer <A LAN IPv4>:<port>`, and `--listen-on` selects the server bind address. This checklist is the controlled two-machine verification; do not treat the feature as testnet-ready until the test record is complete. Use TLS with operator-managed certificates and fingerprint/CA trust; do not test over public Wi-Fi or expose the node port to the public internet.
 
 ## 1. Build the binary on both machines
 
@@ -20,7 +20,7 @@ This is a local development test, not a public testnet launch or payment service
 
 - On A, use `ipconfig` (Windows) or `ip addr` (Linux) to find the IPv4 address of the connected LAN/Wi-Fi interface. Do not use `127.0.0.1`, a VPN, or a virtual adapter address.
 - Both machines must be on the same trusted LAN/Wi-Fi; do not use guest Wi-Fi/client isolation.
-- Run this on A only after remote-peer address support has been merged and tested:
+- Run this on A:
 
 ```sh
 taznode --chain a.json --expect-genesis <pin> --serve 7001 --listen-on <A LAN address>
@@ -30,7 +30,7 @@ taznode --chain a.json --expect-genesis <pin> --serve 7001 --listen-on <A LAN ad
 
 ## 4. Connect from B and check sync/height
 
-The remote `--peer <address>:<port>` option is not available yet. Run this command on B only after that option has been merged and tested:
+Run this command on B using A's private IPv4 address:
 
 ```sh
 taznode --chain b.json --expect-genesis <pin> --peer <A LAN address>:7001
@@ -38,7 +38,7 @@ taznode --chain b.json --expect-genesis <pin> --peer <A LAN address>:7001
 
 Check B's logs for connection/sync. Height will increase only if A has blocks beyond B's current height; if A has no new blocks, an unchanged height is not automatically a failure. The genesis pin must match on both sides.
 
-**Current fallback:** The `--peer` address option for connecting from B to A's LAN address has not been implemented yet. Until then, run both nodes on the same computer: A/server `--serve 7001 --listen-on 127.0.0.1`, B/peer `--peer 7001`; use separate copies of the chain files.
+**TLS requirement:** use the certificate/key and peer fingerprint (or CA trust bundle) options documented in `docs/RUN-A-NODE.md` on both machines. The peer connection must fail closed on certificate/trust errors; never disable verification to make the test pass.
 
 ## 5. If the connection fails, check one item at a time
 
@@ -68,4 +68,4 @@ Check B's logs for connection/sync. Height will increase only if A has blocks be
 - **Never manually edit, truncate, or "repair" a chain file.** If something goes wrong, stop the node and preserve copies of the logs and chain file. Create a new chain with a new filename only after confirming the data is disposable test data.
 - Do not share private keys/seeds. After testing, remove temporary firewall rules and do not leave any port forwarding open to the public internet.
 
-This test is a limited check of LAN connectivity/sync; it does not prove production readiness, consensus safety, TLS, or public testnet readiness.
+This test is a limited check of LAN connectivity/sync and the configured TLS trust path; it does not prove production readiness, consensus safety/finality, or public testnet readiness.

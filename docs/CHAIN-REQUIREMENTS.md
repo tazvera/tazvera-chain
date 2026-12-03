@@ -10,7 +10,7 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 
 | # | Requirement | Code-checked status |
 |---:|---|---|
-| 1 | Nodes on two machines connect. | ❌ `--peer` dials only `127.0.0.1:<port>`. `--listen-on` allows external inbound connections, but outbound peer addressing is not available. |
+| 1 | Nodes on two machines connect. | ⚠️ Remote IPv4 dialing exists via `--peer <address>:<port>` and inbound binding via `--listen-on`; a real two-machine connection/sync test is still required. DNS and IPv6 are unsupported. |
 | 2 | Blocks are produced automatically with `--produce-every`. | ✅ Empty blocks are produced with `--serve`; producer chains require the correct key. |
 | 3 | A second node synchronizes. | ✅ Peer sync exists; the recorded test was local, not cross-machine. |
 | 4 | Disk persistence and the same chain after restart. | ✅ JSON save/load, replay, and genesis pin checks exist. |
@@ -21,8 +21,8 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | 9 | Explicitly reject deep forks. | ✅ There is a refusal/non-zero failure path for an unrepairable peer tip. |
 | 10 | Resolve forks through reorganization. | ❌ No common-ancestor search or multi-block atomic reorganization; deep forks are rejected. |
 | 11 | Chain continues if a producer stops (F7). | ❌ No producer failover/consensus takeover. |
-| 12 | A slow/hostile peer cannot stall the network (F4). | ❌ F4 connection-cost/rate-control work remains; timeouts do not complete it. |
-| 13 | Encrypt peer traffic with TLS. | ❌ TLS context and TlsTransport adapter exist, but the node peer path does not use them; traffic is plaintext. |
+| 12 | A slow/hostile peer cannot stall the network (F4). | ⚠️ First inbound per-source attempt throttle and failure cooldown are implemented; global work budgets, authenticated-identity sync budgets, redundant-sync cooldown, and outbound retry backoff remain open. |
+| 13 | Encrypt peer traffic with TLS. | ⚠️ TLS 1.3 is wired into `taznode` peer paths with operator certificate/key and CA or fingerprint trust; a cross-machine TLS test is still required. TLS is opt-in and does not imply consensus/finality. |
 | 14 | Guardian recovery. | ✅ Guardian recovery logic exists. |
 | 15 | RWA asset record. | ⚠️ Asset registry/registration/transfer exists; this is not legal title or a complete RWA platform. |
 | 16 | Chunk large messages. | ✅ Bounded chunks and reassembly checks exist. |
@@ -39,7 +39,7 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 | 2 | No continuation with disk/state mismatch after a save failure. | ✅ Producer exits on save failure; persistence reports failure. |
 | 3 | Never accept an unsigned transaction. | ✅ Signature and public-key/address binding are validated. |
 | 4 | No public API exposed without TLS. | ⚠️ API is loopback-only; peer TCP is plaintext. Do not expose the API publicly. |
-| 5 | No unbounded connections/resource capture (F4). | ⚠️ API has a connection cap; peer-network F4 remains unfinished. |
+| 5 | No unbounded connections/resource capture (F4). | ⚠️ API has a connection cap and inbound peer attempts are throttled per source; full global/authenticated work budgets and retry controls remain unfinished. |
 | 6 | Never load old chain data without protocol/genesis checks. | ✅ Loader checks protocol, chain ID, and genesis commitment/pin; unsupported versions are rejected. |
 | 7 | Never overwrite an existing file with fresh genesis. | ✅ Exclusive creation refuses an existing file under the writer lock. |
 | 8 | Do not hide operational limits from operators; document them. | ⚠️ Known limits are recorded here; future limits must also be added to the docs. |
@@ -48,11 +48,9 @@ Status: ✅ implemented · ⚠️ partial/limited · ❌ not implemented
 
 ### To start a testnet
 
-1. `--peer <address>:<port>` — currently, `--peer <port>` is loopback-only.<br><small>Add remote peer address support.</small>
-2. Test connection and sync across two separate machines.<br><small>Test cross-machine connection and sync.</small>
-3. F7 — producer failover/continuity.<br><small>Producer failover/continuity.</small>
-4. F4 — connection-cost/slow-peer protection.<br><small>Connection-cost and slow-peer protection.</small>
-5. Integrate TLS into the node peer path and test the handshake.<br><small>Integrate TLS into the peer path and test handshake.</small>
+1. Test remote IPv4 connection and sync across two separate machines, including the TLS trust path.<br><small>Remote peer dialing and TLS are implemented; real cross-machine validation remains.</small>
+2. F7 — producer failover/continuity.<br><small>Producer failover/continuity.</small>
+3. Complete F4 — global/authenticated sync-work budgets, redundant-sync cooldown, and outbound retry backoff.<br><small>Complete connection-cost and slow-peer protection.</small>
 
 ### To make it useful
 
