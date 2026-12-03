@@ -647,7 +647,7 @@ async function fetchLiveChain(baseUrl, fetcher = fetch) {
   const base = baseUrl.endsWith("/") ? baseUrl.slice(0, -1) : baseUrl;
   const get = async (path) => {
     const response = await fetcher(base + path, { headers: { Accept: "application/json" }, cache: "no-store" });
-    if (!response.ok) throw new Error("API " + path + " ने HTTP " + response.status दिया");
+    if (!response.ok) throw new Error("API " + path + " returned HTTP " + response.status);
     return response.json();
   };
   const status = await get("/status");
