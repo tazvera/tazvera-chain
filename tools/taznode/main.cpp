@@ -605,6 +605,8 @@ int main(int argc, char** argv) {
         // for upstream relay; standalone --api remains read-only.
         std::uint16_t api_port = 0;
         const bool serve_api = !api_port_text.empty();
+        if (serve_api && !peer_port.empty() && every_text.empty())
+            return usage_error("--api with --peer needs --every so the relay stays available for transaction submissions");
         if (serve_api) {
             if (produce_every == 0 && peer_port.empty())
                 return usage_error("--api with --serve needs --produce-every; with --peer it accepts transactions for upstream relay");
