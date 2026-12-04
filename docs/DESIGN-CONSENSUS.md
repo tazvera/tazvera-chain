@@ -118,6 +118,12 @@ For four equal validators, a commit requires **3 of 4** precommit votes (strictl
 
 Before Slice 1, record the exact upstream CometBFT/Tendermint specification and version whose safety rules will be followed. Do not invent a custom lock/unlock or valid-round protocol.
 
+### Pinned upstream consensus reference for Slice 1
+
+**Reference:** **CometBFT v0.40.0** (release tag `v0.40.0`, 27 July 2026). Slice 1 follows the vote semantics and validation constraints from that release's `proto/tendermint/types/types.proto`, `spec/consensus/signing.md`, and `spec/core/encoding.md`. The reference is pinned; do not silently track `main` or a later release.
+
+**Compatibility profile for this chain:** use the upstream `Vote` / `CanonicalVote` field meanings, signed-message values (`PREVOTE=0x01`, `PRECOMMIT=0x02`), positive height, non-negative round, nil-or-complete block target, canonical fixed-width height/round sign-byte encoding, timestamp and chain-ID binding, and the existing Ed25519 primitive already used by Tazvera. Tazvera additionally binds its 32-byte genesis commitment in the signed domain and uses its existing 32-byte block hash as the block target; this is an explicitly documented chain-specific domain extension, **not byte-for-byte CometBFT wire interoperability**. No CometBFT library or protobuf dependency is added. The implementation must not invent new consensus state-machine rules in Slice 1.
+
 ### Slice 1 — canonical vote message format and standalone validation
 
 **Smallest independently testable first step.** Specify and implement only the vote data type, canonical bounded encoding/decoding, signing bytes, and pure validation helpers in a newly approved, isolated consensus module. Do not add a running consensus state machine, networking, block acceptance, or finality in this slice.
