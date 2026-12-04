@@ -37,6 +37,7 @@ find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto SSL)
 add_library(tazcore
     src/crypto.cpp
     src/consensus_vote.cpp
+    src/consensus_validator_set.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -290,3 +291,8 @@ target_compile_definitions(taz_node_producer_slots_tests PRIVATE TAZ_NODE_BINARY
 add_dependencies(taz_node_producer_slots_tests taznode)
 add_test(NAME taz_node_producer_slots_tests COMMAND taz_node_producer_slots_tests)
 set_tests_properties(taz_node_producer_slots_tests PROPERTIES PASS_REGULAR_EXPRESSION "node producer slots tests: all passed")
+
+# Consensus Slice 2: deterministic four-validator genesis manifest and commitment tests.
+add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
+target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_validator_set_tests COMMAND taz_consensus_validator_set_tests)
