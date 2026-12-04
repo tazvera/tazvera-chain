@@ -127,9 +127,15 @@ void v04_context_and_known_validator_are_required() {
     CHECK(sign_test_vote(vote, validator));
     const std::array<PubKey, 1> validators{validator.public_key};
     const std::array<PubKey, 1> strangers{stranger.public_key};
+    const std::array<PubKey, 2> both_validators{validator.public_key, stranger.public_key};
     std::string why;
 
     CHECK(validate_vote(vote, CHAIN_ID, vote.genesis_commitment, validators, &why));
+    VoteMessage identity_changed = vote;
+    identity_changed.validator_address = stranger.address;
+    identity_changed.validator_index = 1;
+    CHECK(vote_sign_bytes(identity_changed) == vote_sign_bytes(vote)); // CanonicalVote excludes signer metadata
+    CHECK(!validate_vote(identity_changed, CHAIN_ID, vote.genesis_commitment, both_validators, &why));
     CHECK(!validate_vote(vote, "wrong-chain", vote.genesis_commitment, validators, &why));
     Hash32 wrong_genesis = vote.genesis_commitment;
     wrong_genesis[0] ^= 1;
