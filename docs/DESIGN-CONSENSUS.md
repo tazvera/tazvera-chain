@@ -140,7 +140,7 @@ Before Slice 1, record the exact upstream CometBFT/Tendermint specification and 
 - The manifest contains exactly four unique validator addresses and Ed25519 public keys, each with voting power exactly 1. Each address must match its public key.
 - Canonical encoding is fixed-size, versioned, and sorted by validator address. The validator-set hash is SHA-256 over the canonical bytes with the dedicated `TAZVERA/CONSENSUS/VALIDATOR-SET/v1` domain.
 - The set is immutable for this protocol-4 genesis; no runtime update operation is provided.
-- **Tests:** deterministic manifest/hash across repeated runs; order-independent canonical encoding; encode/decode round-trip; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; invalid keys and address mismatch rejected; malformed/truncated/oversized encodings rejected; identity changes alter the commitment; commitment mismatch rejected; protocol-3 genesis remains unchanged.
+- **Tests:** deterministic manifest/hash across repeated runs; order-independent canonical encoding; encode/decode round-trip; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; invalid keys and address mismatch rejected; malformed/truncated/oversized encodings rejected; identity changes alter the commitment; unequal voting power is rejected; commitment mismatch rejected; protocol-3 genesis remains unchanged.
 - **Not yet included:** no protocol-version bump, no protocol-4 genesis loader or block metadata integration, no validator-set persistence/networking, and no finality claim. These belong to later separately scoped slices.
 
 ### Slice 3 — protocol-4 block metadata and commit-certificate format
