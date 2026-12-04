@@ -14,18 +14,19 @@
 #include <vector>
 namespace taz {
 inline constexpr std::size_t kTxRelayMaxTransactions = 16;
-inline constexpr std::size_t kTxRelayMaxBytes = 64u * 1024u;
+inline constexpr std::size_t kTxRelayMaxBytes = kMaxTxRelayMessageBytes;
 inline constexpr std::size_t kTxRelayMaxTransactionBytes = 8u * 1024u;
 inline constexpr std::size_t kTxRelayRememberedIds = 4096;
+inline constexpr std::size_t kTxRelayMaxOriginsPerTransaction = 16;
 struct TxRelayStats { std::size_t accepted{0}; std::size_t duplicates{0}; std::size_t rejected{0}; };
 class TxRelayState {
 public:
     bool was_seen(const Hash32& id) const;
-    std::string origin(const Hash32& id) const;
+    bool came_from(const Hash32& id, std::string_view peer_id) const;
     void remember(const Hash32& id, std::string peer_id);
 private:
     std::set<Hash32> seen_;
-    std::map<Hash32, std::string> origins_;
+    std::map<Hash32, std::set<std::string>> origins_;
     std::deque<Hash32> order_;
 };
 std::vector<Transaction> filter_tx_relay_for_peer(const std::vector<Transaction>& pending,

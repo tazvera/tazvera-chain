@@ -40,6 +40,7 @@ inline constexpr std::uint8_t kMsgAuth = 6;    // an identity proof bound to thi
 inline constexpr std::uint8_t kMsgAccept = 7;  // the accepter confirming it will talk to this peer
 inline constexpr std::uint8_t kMsgChunk = 8;   // transport chunk carrying an original message type
 inline constexpr std::uint8_t kMsgTxRelay = 9; // bounded batch of signed transactions for peer relay
+inline constexpr std::uint32_t kMaxTxRelayMessageBytes = 64u * 1024u;
 inline constexpr int kTimeoutMs = 3000;
 
 // WSAStartup on Windows, nothing elsewhere. Call once before any socket work.

@@ -21,14 +21,25 @@ std::uint32_t get_u32(std::string_view s, std::size_t p) {
 }
 }
 bool TxRelayState::was_seen(const Hash32& id) const { return seen_.count(id) != 0; }
-std::string TxRelayState::origin(const Hash32& id) const {
-    const auto it = origins_.find(id); return it == origins_.end() ? std::string{} : it->second;
+bool TxRelayState::came_from(const Hash32& id, std::string_view peer_id) const {
+    const auto it = origins_.find(id);
+    return it != origins_.end() && it->second.count(std::string(peer_id)) != 0;
 }
 void TxRelayState::remember(const Hash32& id, std::string peer_id) {
-    if (seen_.count(id)) return;
-    seen_.insert(id); origins_.emplace(id, std::move(peer_id)); order_.push_back(id);
+    if (seen_.count(id)) {
+        auto it = origins_.find(id);
+        if (it != origins_.end() && it->second.size() < kTxRelayMaxOriginsPerTransaction)
+            it->second.insert(std::move(peer_id));
+        return;
+    }
+    seen_.insert(id);
+    origins_[id].insert(std::move(peer_id));
+    order_.push_back(id);
     while (order_.size() > kTxRelayRememberedIds) {
-        const Hash32 oldest = order_.front(); order_.pop_front(); seen_.erase(oldest); origins_.erase(oldest);
+        const Hash32 oldest = order_.front();
+        order_.pop_front();
+        seen_.erase(oldest);
+        origins_.erase(oldest);
     }
 }
 std::vector<Transaction> filter_tx_relay_for_peer(const std::vector<Transaction>& pending,
@@ -36,7 +47,7 @@ std::vector<Transaction> filter_tx_relay_for_peer(const std::vector<Transaction>
     std::vector<Transaction> out; std::size_t bytes = 6;
     for (const Transaction& tx : pending) {
         if (out.size() >= kTxRelayMaxTransactions) break;
-        if (state.origin(tx.txid()) == peer_id) continue;
+        if (state.came_from(tx.txid(), peer_id)) continue;
         const std::string json = transaction_to_json(tx);
         if (json.empty() || json.size() > kTxRelayMaxTransactionBytes || bytes + 4 + json.size() > kTxRelayMaxBytes) continue;
         bytes += 4 + json.size(); out.push_back(tx);
@@ -72,7 +83,9 @@ bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& p
     if (deadline == no_deadline()) deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     std::uint8_t type = 0; std::string payload;
     if (!recv_message(transport, type, payload, error, deadline)) {
-        if (error && (*error == "timed out waiting for the peer" || *error == "the connection closed while receiving")) return true;
+        if (error && (*error == "timed out waiting for the peer" ||
+                      *error == "the connection closed while receiving" ||
+                      *error == "the peer took longer than the time allowed for this exchange")) return true;
         return false;
     }
     if (type != kMsgTxRelay) return true;

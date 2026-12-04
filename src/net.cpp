@@ -472,7 +472,8 @@ bool send_message(Transport& transport, std::uint8_t type, std::string_view payl
         }
     }
     if (!transport.prepare_send(deadline, error)) return false;
-    if (type == kMsgChunk || payload.size() > kMaxPayloadBytes) {
+    if (type == kMsgChunk || payload.size() > kMaxPayloadBytes ||
+        (type == kMsgTxRelay && payload.size() > kMaxTxRelayMessageBytes)) {
         if (error) *error = "payload too large";
         return false;
     }
@@ -529,7 +530,8 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
     std::string wire_payload;
     if (!read_frame(transport, wire_type, wire_payload, error, deadline)) return false;
     if (wire_type != kMsgChunk) {
-        if (wire_payload.size() > kMaxPayloadBytes) {
+        if (wire_payload.size() > kMaxPayloadBytes ||
+            (wire_type == kMsgTxRelay && wire_payload.size() > kMaxTxRelayMessageBytes)) {
             if (error) *error = "payload too large";
             transport.shutdown();
             return false;
@@ -553,6 +555,8 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
 
     const std::uint8_t original_type = static_cast<std::uint8_t>(wire_payload[0]);
     if (original_type == kMsgChunk) return reject("invalid original message type");
+    const std::size_t assembled_limit = original_type == kMsgTxRelay
+        ? kMaxTxRelayMessageBytes : kMaxPayloadBytes;
     const std::uint32_t stream_id = get_u32(wire_payload.substr(1, 4));
     const std::uint32_t first_index = get_u32(wire_payload.substr(5, 4));
     const std::uint32_t total_chunks = get_u32(wire_payload.substr(9, 4));
@@ -563,7 +567,7 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
 
     std::string assembled;
     const std::size_t first_data = wire_payload.size() - kChunkMetadataBytes;
-    if (first_data > kMaxStreamBytes) return reject("stream too large");
+    if (first_data > assembled_limit) return reject("payload too large");
     assembled.append(wire_payload.data() + kChunkMetadataBytes, first_data);
 
     for (std::uint32_t expected = 1; expected < total_chunks; ++expected) {
@@ -588,10 +592,10 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
         if (next_stream != stream_id || next_index != expected) return reject("chunk out of order");
         const std::size_t data_size = next_payload.size() - kChunkMetadataBytes;
         if (data_size == 0) return reject("message too large");
-        if (data_size > kMaxPayloadBytes - assembled.size()) return reject("payload too large");
+        if (data_size > assembled_limit - assembled.size()) return reject("payload too large");
         assembled.append(next_payload.data() + kChunkMetadataBytes, data_size);
     }
-    if (assembled.size() > kMaxStreamBytes) return reject("stream too large");
+    if (assembled.size() > assembled_limit) return reject("payload too large");
     type = original_type;
     payload = std::move(assembled);
     return true;

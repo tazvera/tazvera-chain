@@ -99,6 +99,8 @@ int main() {
 
     // The transaction is not sent back to the peer it arrived from.
     CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-A").empty());
+    producer_relay.remember(tx.txid(), "node-C"); // duplicate copies can arrive from more than one neighbour
+    CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-C").empty());
     CHECK(kMsgTxRelay == 9);
     CHECK(kTxRelayMaxTransactions == 16);
     CHECK(kTxRelayMaxBytes == 64u * 1024u);
@@ -118,6 +120,7 @@ int main() {
         Pair p; CHECK(pair_open(p));
         PlainTransport sending(p.sender), receiving(p.receiver);
         CHECK(send_message(sending, 250, "future message", &error));
+        CHECK(!send_message(sending, kMsgTxRelay, std::string(kMaxTxRelayMessageBytes + 1, 'x'), &error));
         TxRelayStats ignored;
         CHECK(receive_tx_relay_batch(receiving, producer, producer_pool, producer_chain_lock,
                                      producer_pool_lock, producer_relay, "legacy-peer", ignored, &error));
