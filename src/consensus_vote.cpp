@@ -56,6 +56,8 @@ bool valid_shape(const VoteMessage& vote, std::string* why) {
     if (vote.round > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()))
         return fail("round must be in 0..INT32_MAX");
     if (!valid_step(vote.step)) return fail("step must be PREVOTE or PRECOMMIT");
+    if (vote.validator_index > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()))
+        return fail("validator index must be in 0..INT32_MAX");
     if (vote.timestamp_nanos >= 1000000000U) return fail("timestamp nanoseconds must be below 1e9");
     if (vote.is_nil) {
         if (!all_zero(vote.block_hash)) return fail("nil vote must have an all-zero block hash");
@@ -97,7 +99,7 @@ std::vector<std::uint8_t> encode_unchecked(const VoteMessage& vote) {
     put_le(out, kHeightOffset, vote.height);
     put_le(out, kRoundOffset, vote.round);
     out[kStepOffset] = static_cast<std::uint8_t>(vote.step);
-    out[kNilOffset] = vote.is_nil ? 1U : 0U;
+    out[kNilOffset] = static_cast<std::uint8_t>(vote.is_nil ? 1 : 0);
     std::copy(vote.block_hash.begin(), vote.block_hash.end(), out.begin() + static_cast<std::ptrdiff_t>(kBlockHashOffset));
     put_le(out, kTimestampSecondsOffset, vote.timestamp_seconds);
     put_le(out, kTimestampNanosOffset, vote.timestamp_nanos);
@@ -130,7 +132,7 @@ bool decode_vote(std::span<const std::uint8_t> bytes, VoteMessage& out, std::str
         if (why) *why = message;
         return false;
     };
-    if (bytes.size() != kVoteEncodedSize) return fail("vote must be exactly 230 bytes");
+    if (bytes.size() != kVoteEncodedSize) return fail("vote must be exactly 234 bytes");
     if (!std::equal(kMagic.begin(), kMagic.end(), bytes.begin())) return fail("bad vote magic");
     if (bytes[4] != kWireVersion) return fail("unsupported vote wire version");
 
