@@ -128,7 +128,7 @@ int main() {
     const std::string signed_transfer_file = dir + "/wallet-signed-transfer.json";
     {
         std::ofstream key_out(alice_key_file, std::ios::binary);
-        key_out << to_hex(alice.sk) << "\\n" << to_hex(alice.pk) << "\\n";
+        key_out << to_hex(alice.sk) << "\n" << to_hex(alice.pk) << "\n";
     }
     const std::string chain_before_sign = slurp(chain);
     CHECK(run(base + " --key-file " + q(alice_key_file) + " --sign-transfer " +
