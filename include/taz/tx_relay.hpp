@@ -18,7 +18,7 @@ inline constexpr std::size_t kTxRelayMaxTransactions = 16;
 inline constexpr std::size_t kTxRelayMaxBytes = kMaxTxRelayMessageBytes;
 inline constexpr std::size_t kTxRelayMaxTransactionBytes = 8u * 1024u;
 inline constexpr std::size_t kTxRelayRememberedIds = 4096;
-inline constexpr std::size_t kTxRelayMaxOriginsPerTransaction = 16;
+inline constexpr std::size_t kTxRelayMaxOriginEntries = 65536;
 inline constexpr std::size_t kTxRelayMaxTrackedPeers = 256;
 struct TxRelayStats { std::size_t accepted{0}; std::size_t duplicates{0}; std::size_t rejected{0}; };
 class TxRelayState {
@@ -32,6 +32,7 @@ private:
     std::set<Hash32> seen_;
     std::map<Hash32, std::set<std::string>> origins_;
     std::deque<Hash32> order_;
+    std::deque<std::pair<Hash32, std::string>> origin_order_;
     std::map<std::string, Hash32, std::less<>> send_cursors_;
 };
 std::vector<Transaction> filter_tx_relay_for_peer(const std::vector<Transaction>& pending,

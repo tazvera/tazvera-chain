@@ -27,20 +27,25 @@ bool TxRelayState::came_from(const Hash32& id, std::string_view peer_id) const {
     return it != origins_.end() && it->second.count(std::string(peer_id)) != 0;
 }
 void TxRelayState::remember(const Hash32& id, std::string peer_id) {
-    if (seen_.count(id)) {
-        auto it = origins_.find(id);
-        if (it != origins_.end() && it->second.size() < kTxRelayMaxOriginsPerTransaction)
-            it->second.insert(std::move(peer_id));
-        return;
+    if (seen_.insert(id).second) {
+        order_.push_back(id);
+        while (order_.size() > kTxRelayRememberedIds) {
+            seen_.erase(order_.front());
+            order_.pop_front();
+        }
     }
-    seen_.insert(id);
-    origins_[id].insert(std::move(peer_id));
-    order_.push_back(id);
-    while (order_.size() > kTxRelayRememberedIds) {
-        const Hash32 oldest = order_.front();
-        order_.pop_front();
-        seen_.erase(oldest);
-        origins_.erase(oldest);
+    auto& peers = origins_[id];
+    if (peers.insert(peer_id).second) {
+        origin_order_.emplace_back(id, std::move(peer_id));
+        while (origin_order_.size() > kTxRelayMaxOriginEntries) {
+            auto oldest = std::move(origin_order_.front());
+            origin_order_.pop_front();
+            auto it = origins_.find(oldest.first);
+            if (it != origins_.end()) {
+                it->second.erase(oldest.second);
+                if (it->second.empty()) origins_.erase(it);
+            }
+        }
     }
 }
 bool TxRelayState::send_cursor(std::string_view peer_id, Hash32& id) const {
