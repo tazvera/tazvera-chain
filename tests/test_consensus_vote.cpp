@@ -82,6 +82,9 @@ void v02_sign_bytes_are_stable_and_signature_verifies() {
     CHECK(!first.empty());
     CHECK(first == second);
     CHECK(sign_test_vote(vote, validator));
+    VoteMessage signed_again = make_vote(validator);
+    CHECK(sign_test_vote(signed_again, validator));
+    CHECK(signed_again.signature == vote.signature); // Ed25519 signatures are deterministic for identical sign bytes
 
     const std::array<PubKey, 1> validators{validator.public_key};
     std::string why;
