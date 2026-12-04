@@ -113,11 +113,30 @@ std::vector<std::uint8_t> encode_unchecked(const VoteMessage& vote) {
 
 std::vector<std::uint8_t> vote_sign_bytes(const VoteMessage& vote) {
     if (!valid_shape(vote, nullptr)) return {};
-    const auto encoded = encode_unchecked(vote);
+
+    // CometBFT v0.40.0 CanonicalVote ordering: type, sfixed64 height,
+    // sfixed64 round, block target, timestamp, chain ID. Tazvera prefixes
+    // its genesis commitment and uses its hash-only BlockID profile.
     std::vector<std::uint8_t> out;
-    out.reserve(kSigningDomain.size() + kSignatureOffset);
+    out.reserve(kSigningDomain.size() + vote.genesis_commitment.size() + 1U + 8U + 8U +
+                1U + vote.block_hash.size() + 8U + 4U + 1U + vote.chain_id.size());
     out.insert(out.end(), kSigningDomain.begin(), kSigningDomain.end());
-    out.insert(out.end(), encoded.begin(), encoded.begin() + static_cast<std::ptrdiff_t>(kSignatureOffset));
+    out.insert(out.end(), vote.genesis_commitment.begin(), vote.genesis_commitment.end());
+    out.push_back(static_cast<std::uint8_t>(vote.step));
+
+    const auto append_le = [&out]<typename T>(T value) {
+        const std::size_t offset = out.size();
+        out.resize(offset + sizeof(T));
+        put_le(out, offset, value);
+    };
+    append_le(static_cast<std::int64_t>(vote.height)); // sfixed64
+    append_le(static_cast<std::int64_t>(vote.round));  // sfixed64
+    out.push_back(static_cast<std::uint8_t>(vote.is_nil ? 1U : 0U));
+    out.insert(out.end(), vote.block_hash.begin(), vote.block_hash.end());
+    append_le(vote.timestamp_seconds);
+    append_le(vote.timestamp_nanos);
+    out.push_back(static_cast<std::uint8_t>(vote.chain_id.size()));
+    out.insert(out.end(), vote.chain_id.begin(), vote.chain_id.end());
     return out;
 }
 
