@@ -67,8 +67,9 @@ constexpr const char* kUsage =
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
     "  --tls-cert <path>         TLS local certificate PEM (requires --tls-key and one peer trust option)\n"
     "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
-    "  --tls-ca <path>           verify peer certificates against this CA PEM (mutually exclusive with fingerprint)\n"
+    "  --tls-ca <path>           verify peer chain and server DNS/IP name against this CA PEM (mutually exclusive with fingerprint)\n"
     "  --tls-fingerprint <hex>   pin peer leaf certificate SHA-256 fingerprint (64 hex characters)\n"
+    "  --tls-server-name <name>  with --peer and --tls-ca: expected DNS identity; defaults to the peer IPv4 address\n"
     "  --peer <address>:<port>   connect to that IPv4 address and port, sync, then stop (gives up on an address that\n"
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
     "  --every <seconds>         with --peer: minimum reconnect interval; failures back off to 300s (or base if higher)\n"
@@ -202,7 +203,8 @@ int main(int argc, char** argv) {
     bool require_identity = false;
     std::string peer_port;       // --peer as given: "<port>" or "<address>:<port>"
     taz::TlsConfig tls_config;
-    bool seen_tls_cert=false, seen_tls_key=false, seen_tls_ca=false, seen_tls_fingerprint=false;
+    std::string tls_server_name;
+    bool seen_tls_cert=false, seen_tls_key=false, seen_tls_ca=false, seen_tls_fingerprint=false, seen_tls_server_name=false;
     bool seen_peer = false;
     bool seen_chain = false, seen_pin = false, seen_key = false, seen_transfer = false, seen_api = false;
     bool seen_register = false, seen_transfer_asset = false;
@@ -289,6 +291,12 @@ int main(int argc, char** argv) {
             if (seen_tls_fingerprint) return usage_error("--tls-fingerprint was given twice");
             seen_tls_fingerprint=true; tls_config.peer_fingerprint=argv[++i]; continue;
         }
+        if (a == "--tls-server-name" && i + 1 < argc) {
+            if (seen_tls_server_name) return usage_error("--tls-server-name was given twice");
+            seen_tls_server_name=true; tls_server_name=argv[++i];
+            if (tls_server_name.empty()) return usage_error("--tls-server-name cannot be empty");
+            continue;
+        }
         if (a == "--peer" && i + 1 < argc) {
             if (seen_peer) return usage_error("--peer was given twice");
             seen_peer = true; peer_port = argv[++i];
@@ -338,6 +346,8 @@ int main(int argc, char** argv) {
         if (listen_port.empty() && serve_port.empty() && peer_port.empty())
             return usage_error("TLS options require --listen, --serve or --peer");
     }
+    if (seen_tls_server_name && (peer_port.empty() || !seen_tls_ca))
+        return usage_error("--tls-server-name requires --peer together with --tls-ca");
     // --transfer, --register-asset and --transfer-asset each make one block and stop: one of them per run.
     const bool production_asked = seen_transfer || seen_register || seen_transfer_asset;
     if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) > 1)
@@ -562,6 +572,8 @@ int main(int argc, char** argv) {
                     return usage_error("--peer wants <address>:<port> with a dotted-quad IPv4 address such as 192.0.2.10:7001, not \"" + peer_port + "\"");
             }
         }
+        if (!peer_port.empty() && seen_tls_ca)
+            tls_config.peer_name = seen_tls_server_name ? tls_server_name : peer_address; // CA mode authenticates the configured DNS/IP identity.
         if (!parse_port(port_text, port)) return usage_error("the port must be a number between 1 and 65535");
 
         std::uint64_t serve_timeout = 0;      // 0 = wait for ever, as a real node does

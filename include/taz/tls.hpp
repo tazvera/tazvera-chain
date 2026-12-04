@@ -12,6 +12,7 @@ struct TlsConfig {
     std::string certificate_file;
     std::string private_key_file;
     std::string ca_file;
+    std::string peer_name; // DNS name or IPv4 address expected from a CA-verified server certificate
     std::string peer_fingerprint; // SHA-256 of the peer leaf certificate, 64 hexadecimal characters
 };
 

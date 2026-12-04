@@ -5,6 +5,8 @@
 #include <openssl/evp.h>
 #include <openssl/ssl.h>
 #include <openssl/x509.h>
+#include <openssl/x509_vfy.h>
+#include <openssl/x509v3.h>
 #include <openssl/pem.h>
 #include <openssl/crypto.h>
 
@@ -13,6 +15,8 @@
 #else
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>
@@ -80,14 +84,18 @@ struct TimeoutGuard {
 #ifdef _WIN32
         const SOCKET s = static_cast<SOCKET>(fd);
         int len = static_cast<int>(sizeof(DWORD));
-        recv_saved = ::getsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<char*>(&old_recv), &len) == 0;
+        recv_saved = true; // If reading fails, restore the platform default (zero = no timeout).
+        if (::getsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<char*>(&old_recv), &len) != 0) old_recv = 0;
         len = static_cast<int>(sizeof(DWORD));
-        send_saved = ::getsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<char*>(&old_send), &len) == 0;
+        send_saved = true;
+        if (::getsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<char*>(&old_send), &len) != 0) old_send = 0;
 #else
         socklen_t len = static_cast<socklen_t>(sizeof(timeval));
-        recv_saved = ::getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &old_recv, &len) == 0;
+        recv_saved = true; // If reading fails, restore the platform default (zero = no timeout).
+        if (::getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &old_recv, &len) != 0) old_recv = {};
         len = static_cast<socklen_t>(sizeof(timeval));
-        send_saved = ::getsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &old_send, &len) == 0;
+        send_saved = true;
+        if (::getsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &old_send, &len) != 0) old_send = {};
 #endif
     }
     ~TimeoutGuard() { restore(); }
@@ -113,10 +121,73 @@ bool expired(Deadline deadline) {
 }
 
 int remaining_ms(Deadline deadline) {
-    if (deadline == no_deadline()) return 30000;   // no deadline: keep the node's ordinary per-call timeout
+    if (deadline == no_deadline()) return kTimeoutMs;   // preserve the node's ordinary per-call timeout
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
         deadline - std::chrono::steady_clock::now()).count();
     return left <= 0 ? 1 : static_cast<int>(left);
+}
+
+ // OpenSSL's blocking SSL_write can restart the OS send timeout after each partial write.
+ // Nonblocking I/O plus select() makes each retry share the same absolute deadline.
+class NonBlockingGuard {
+    socket_t fd_{kInvalidSocket};
+    bool active_{false};
+#ifdef _WIN32
+#else
+    int old_flags_{-1};
+#endif
+public:
+    explicit NonBlockingGuard(socket_t fd) : fd_(fd) {
+#ifdef _WIN32
+        u_long enabled = 1;
+        active_ = (::ioctlsocket(static_cast<SOCKET>(fd_), FIONBIO, &enabled) == 0);
+#else
+        old_flags_ = ::fcntl(fd_, F_GETFL, 0);
+        if (old_flags_ >= 0) active_ = (::fcntl(fd_, F_SETFL, old_flags_ | O_NONBLOCK) == 0);
+#endif
+    }
+    ~NonBlockingGuard() {
+#ifdef _WIN32
+        if (active_) { u_long disabled = 0; (void)::ioctlsocket(static_cast<SOCKET>(fd_), FIONBIO, &disabled); }
+#else
+        if (active_) (void)::fcntl(fd_, F_SETFL, old_flags_);
+#endif
+    }
+    bool ready() const noexcept {
+#ifdef _WIN32
+        return active_;
+#else
+        return old_flags_ >= 0 && active_;
+#endif
+    }
+};
+
+bool wait_socket(socket_t fd, bool write_ready, Deadline deadline) {
+    for (;;) {
+        if (expired(deadline)) return false;
+        const int ms = remaining_ms(deadline);
+        fd_set fds;
+        FD_ZERO(&fds);
+#ifdef _WIN32
+        FD_SET(static_cast<SOCKET>(fd), &fds);
+#else
+        FD_SET(fd, &fds);
+#endif
+        timeval tv{};
+        tv.tv_sec = ms / 1000;
+        tv.tv_usec = (ms % 1000) * 1000;
+#ifdef _WIN32
+        const int rc = ::select(0, write_ready ? nullptr : &fds, write_ready ? &fds : nullptr, nullptr, &tv);
+#else
+        const int rc = ::select(fd + 1, write_ready ? nullptr : &fds, write_ready ? &fds : nullptr, nullptr, &tv);
+#endif
+        if (rc > 0) return true;
+        if (rc == 0) return false;
+#ifndef _WIN32
+        if (errno == EINTR) continue;
+#endif
+        return false;
+    }
 }
 
 struct CtxDeleter { void operator()(SSL_CTX* p) const { if (p) SSL_CTX_free(p); } };
@@ -162,6 +233,8 @@ int defer_untrusted_chain_to_pin(int preverify_ok, X509_STORE_CTX* store) {
     }
 }
 
+int reject_password_prompt(char*, int, int, void*) { return 0; }
+
 bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, std::string* error) {
     if (config.certificate_file.empty() || config.private_key_file.empty()) {
         if (error) *error = "TLS requires both --tls-cert and --tls-key";
@@ -171,6 +244,9 @@ bool configure_identity(SSL_CTX* ctx, const TlsConfig& config, CertPtr& cert, st
         if (error) *error = "cannot load TLS certificate file: " + last_error();
         return false;
     }
+    // Nodes must never block on an interactive terminal prompt for a private-key passphrase.
+    // Encrypted PEM keys are rejected; operators protect the unencrypted key file with OS permissions.
+    SSL_CTX_set_default_passwd_cb(ctx, reject_password_prompt);
     if (SSL_CTX_use_PrivateKey_file(ctx, config.private_key_file.c_str(), SSL_FILETYPE_PEM) != 1) {
         if (error) *error = "cannot load TLS private key file: " + last_error();
         return false;
@@ -294,6 +370,7 @@ struct TlsContext::Impl {
     bool server{false};
     bool pin_mode{false};
     Hash32 expected_peer_fingerprint{};
+    std::string expected_peer_name;
 };
 
 struct TlsContext::Conn::Impl {
@@ -339,6 +416,25 @@ std::unique_ptr<TlsContext> TlsContext::make_client(const TlsConfig& config, std
     if (!configure_identity(self->impl_->ctx.get(), config, self->impl_->cert, error) ||
         !configure_peer_verification(self->impl_->ctx.get(), config, self->impl_->expected_peer_fingerprint,
                                      self->impl_->pin_mode, error)) return nullptr;
+    self->impl_->expected_peer_name = config.peer_name;
+    // A CA chain proves that a certificate was issued by a trusted CA; it does not prove that
+    // it belongs to the address this client intended to contact. Require and verify that identity.
+    if (!self->impl_->pin_mode) {
+        if (config.peer_name.empty()) {
+            if (error) *error = "CA-verified TLS clients require the expected peer DNS name or IPv4 address";
+            return nullptr;
+        }
+        X509_VERIFY_PARAM* verify = SSL_CTX_get0_param(self->impl_->ctx.get());
+        // Do not fall back to the legacy subject Common Name; endpoint identities belong in subjectAltName.
+        X509_VERIFY_PARAM_set_hostflags(verify, X509_CHECK_FLAG_NEVER_CHECK_SUBJECT | X509_CHECK_FLAG_NO_PARTIAL_WILDCARDS);
+        const int name_ok = is_ipv4_address(config.peer_name)
+            ? X509_VERIFY_PARAM_set1_ip_asc(verify, config.peer_name.c_str())
+            : X509_VERIFY_PARAM_set1_host(verify, config.peer_name.c_str(), config.peer_name.size());
+        if (name_ok != 1) {
+            if (error) *error = "could not configure TLS peer-name verification";
+            return nullptr;
+        }
+    }
     if (!fingerprint_of(self->impl_->cert.get(), self->fingerprint_)) {
         if (error) *error = "could not calculate local TLS certificate fingerprint";
         return nullptr;
@@ -389,6 +485,13 @@ std::unique_ptr<TlsContext::Conn> TlsContext::connect(const Socket& socket, std:
         if (error) *error = "could not attach the socket to TLS: " + last_error();
         return nullptr;
     }
+    // Send SNI for DNS-based CA identities. IP literals are verified against IP subjectAltName
+    // and must not be sent as DNS SNI values.
+    if (!impl_->pin_mode && !is_ipv4_address(impl_->expected_peer_name) &&
+        SSL_set_tlsext_host_name(conn->impl_->ssl.get(), impl_->expected_peer_name.c_str()) != 1) {
+        if (error) *error = "could not configure TLS server name indication";
+        return nullptr;
+    }
     if (!run_handshake(conn->impl_->ssl.get(), socket.raw(), false, deadline, error)) return nullptr;
     if (impl_->pin_mode && !verify_peer_pin(conn->impl_->ssl.get(), impl_->expected_peer_fingerprint, error)) return nullptr;
     return conn;
@@ -409,19 +512,24 @@ Hash32 TlsContext::Conn::peer_certificate_fingerprint() const {
 
 bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
-    TimeoutGuard guard(fd);
+    TimeoutGuard timeout_guard(fd);
+    NonBlockingGuard nonblocking_guard(fd);
+    if (!nonblocking_guard.ready()) {
+        if (error) *error = "could not make the socket nonblocking for TLS I/O";
+        return false;
+    }
     std::size_t sent = 0;
     while (sent < bytes.size()) {
         if (expired(deadline)) { if (error) *error = "TLS write deadline expired"; return false; }
-        if (!apply_socket_timeout(fd, remaining_ms(deadline))) {
-            if (error) *error = "could not set the socket timeout for TLS I/O";
-            return false;
-        }
         const int n = SSL_write(impl_->ssl.get(), bytes.data() + sent,
                                 static_cast<int>(std::min<std::size_t>(bytes.size() - sent, 1u << 20)));
         if (n > 0) { sent += static_cast<std::size_t>(n); continue; }
         const int code = SSL_get_error(impl_->ssl.get(), n);
-        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) continue;
+        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) {
+            if (wait_socket(fd, code == SSL_ERROR_WANT_WRITE, deadline)) continue;
+            if (error) *error = expired(deadline) ? "TLS write deadline expired" : "TLS write timed out";
+            return false;
+        }
         if (error) {
             *error = ran_out_of_time(code, deadline)
                          ? "TLS write deadline expired"
@@ -435,26 +543,34 @@ bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Dead
 
 bool TlsContext::Conn::recv_exact(std::size_t count, std::string& out, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
-    TimeoutGuard guard(fd);
+    TimeoutGuard timeout_guard(fd);
+    NonBlockingGuard nonblocking_guard(fd);
+    if (!nonblocking_guard.ready()) {
+        if (error) *error = "could not make the socket nonblocking for TLS I/O";
+        out.clear();
+        return false;
+    }
     out.assign(count, '\0');
     std::size_t got = 0;
     while (got < count) {
-        if (expired(deadline)) { if (error) *error = "TLS read deadline expired"; return false; }
-        if (!apply_socket_timeout(fd, remaining_ms(deadline))) {
-            if (error) *error = "could not set the socket timeout for TLS I/O";
-            return false;
-        }
+        if (expired(deadline)) { out.clear(); if (error) *error = "TLS read deadline expired"; return false; }
         const int n = SSL_read(impl_->ssl.get(), &out[got],
                                static_cast<int>(std::min<std::size_t>(count - got, 1u << 20)));
         if (n > 0) { got += static_cast<std::size_t>(n); continue; }
         const int code = SSL_get_error(impl_->ssl.get(), n);
-        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) continue;
+        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) {
+            if (wait_socket(fd, code == SSL_ERROR_WANT_WRITE, deadline)) continue;
+            if (error) *error = expired(deadline) ? "TLS read deadline expired" : "TLS read timed out";
+            out.clear();
+            return false;
+        }
         if (error) {
             *error = ran_out_of_time(code, deadline)
                          ? "TLS read deadline expired"
                          : "TLS read failed: " +
                                (code == SSL_ERROR_SYSCALL ? syscall_error_text() : last_error());
         }
+        out.clear();
         return false;
     }
     return true;
