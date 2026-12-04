@@ -82,18 +82,21 @@ struct TimeoutGuard {
 #ifdef _WIN32
         const SOCKET s = static_cast<SOCKET>(fd);
         int len = static_cast<int>(sizeof(DWORD));
-        recv_saved = ::getsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<char*>(&old_recv), &len) == 0;
+        recv_saved = true; // If reading fails, restore the platform default (zero = no timeout).
+        if (::getsockopt(s, SOL_SOCKET, SO_RCVTIMEO, reinterpret_cast<char*>(&old_recv), &len) != 0) old_recv = 0;
         len = static_cast<int>(sizeof(DWORD));
-        send_saved = ::getsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<char*>(&old_send), &len) == 0;
+        send_saved = true;
+        if (::getsockopt(s, SOL_SOCKET, SO_SNDTIMEO, reinterpret_cast<char*>(&old_send), &len) != 0) old_send = 0;
 #else
         socklen_t len = static_cast<socklen_t>(sizeof(timeval));
-        recv_saved = ::getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &old_recv, &len) == 0;
+        recv_saved = true; // If reading fails, restore the platform default (zero = no timeout).
+        if (::getsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &old_recv, &len) != 0) old_recv = {};
         len = static_cast<socklen_t>(sizeof(timeval));
-        send_saved = ::getsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &old_send, &len) == 0;
+        send_saved = true;
+        if (::getsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &old_send, &len) != 0) old_send = {};
 #endif
     }
     ~TimeoutGuard() { restore(); }
-    bool ready() const noexcept { return recv_saved && send_saved; }
     TimeoutGuard(const TimeoutGuard&) = delete;
     TimeoutGuard& operator=(const TimeoutGuard&) = delete;
 
@@ -270,10 +273,6 @@ bool ran_out_of_time(int ssl_error_code, Deadline deadline) {
 // SSL_accept/SSL_connect block, so the OS timeout does the cutting off and this loop does the accounting.
 bool run_handshake(SSL* ssl, socket_t fd, bool server, Deadline deadline, std::string* error) {
     TimeoutGuard guard(fd);   // the socket's own timeout goes back when we leave, pass or fail
-    if (!guard.ready()) {
-        if (error) *error = "could not read existing socket timeouts before the TLS handshake";
-        return false;
-    }
     for (;;) {
         if (expired(deadline)) {
             if (error) *error = "TLS handshake deadline expired";
@@ -449,10 +448,6 @@ Hash32 TlsContext::Conn::peer_certificate_fingerprint() const {
 bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
     TimeoutGuard guard(fd);
-    if (!guard.ready()) {
-        if (error) *error = "could not read existing socket timeouts before TLS write";
-        return false;
-    }
     std::size_t sent = 0;
     while (sent < bytes.size()) {
         if (expired(deadline)) { if (error) *error = "TLS write deadline expired"; return false; }
@@ -479,11 +474,6 @@ bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Dead
 bool TlsContext::Conn::recv_exact(std::size_t count, std::string& out, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
     TimeoutGuard guard(fd);
-    if (!guard.ready()) {
-        if (error) *error = "could not read existing socket timeouts before TLS read";
-        out.clear();
-        return false;
-    }
     out.assign(count, '\0');
     std::size_t got = 0;
     while (got < count) {
