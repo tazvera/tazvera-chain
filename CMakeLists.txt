@@ -256,6 +256,11 @@ add_dependencies(taz_node_connect_to_tests taznode)
 add_test(NAME taz_node_connect_to_tests COMMAND taz_node_connect_to_tests)
 set_tests_properties(taz_node_connect_to_tests PROPERTIES PASS_REGULAR_EXPRESSION "node connect-to tests: all passed")
 
+add_executable(taz_tx_relay_tests tests/test_tx_relay.cpp)
+target_link_libraries(taz_tx_relay_tests PRIVATE tazcore Threads::Threads)
+add_test(NAME taz_tx_relay_tests COMMAND taz_tx_relay_tests)
+set_tests_properties(taz_tx_relay_tests PROPERTIES PASS_REGULAR_EXPRESSION "tx relay tests: all passed")
+
 add_executable(taz_node_serve_api_tx_tests tests/test_node_serve_api_tx.cpp)
 target_link_libraries(taz_node_serve_api_tx_tests PRIVATE tazcore)
 target_compile_definitions(taz_node_serve_api_tx_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
