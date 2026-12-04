@@ -115,6 +115,7 @@ void v03_any_signed_field_change_is_rejected() {
     changed = original; changed.step = VoteStep::Precommit; rejected(changed);
     changed = original; changed.chain_id = "other-chain"; rejected(changed);
     changed = original; changed.genesis_commitment[0] ^= 1; rejected(changed);
+    changed = original; changed.signature[0] ^= 1; rejected(changed);
 }
 
 void v04_context_and_known_validator_are_required() {
