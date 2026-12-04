@@ -16,7 +16,7 @@ enum class VoteStep : std::uint8_t {
 };
 
 inline constexpr std::size_t kMaxVoteChainIdBytes = 50;
-inline constexpr std::size_t kVoteEncodedSize = 230;
+inline constexpr std::size_t kVoteEncodedSize = 234;
 
 // Slice-1 vote envelope only. It carries no commit certificate and makes no finality decision.
 // The wire profile is fixed-width and canonical; its field semantics follow CometBFT v0.40.0
@@ -32,6 +32,7 @@ struct VoteMessage {
     std::int64_t timestamp_seconds{0};
     std::uint32_t timestamp_nanos{0};
     Address validator_address{};
+    std::uint32_t validator_index{0};
     Signature signature{};
 };
 
