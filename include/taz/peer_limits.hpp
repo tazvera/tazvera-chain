@@ -52,4 +52,59 @@ private:
     std::map<std::string, Entry, std::less<>> entries_;
 };
 
+
+// Post-authentication sync-attempt budget. Anonymous peers remain covered by the source-IP limiter.
+class AuthenticatedPeerSyncLimiter {
+public:
+    using Clock = std::chrono::steady_clock;
+    using TimePoint = Clock::time_point;
+
+    struct Config {
+        std::size_t max_attempts_per_window{4};
+        std::chrono::seconds window{60};
+        std::size_t max_tracked_identities{1024};
+    };
+
+    AuthenticatedPeerSyncLimiter() = default;
+    explicit AuthenticatedPeerSyncLimiter(Config config);
+
+    bool allow(std::string_view identity, TimePoint now = Clock::now());
+    std::size_t tracked_identities() const noexcept { return entries_.size(); }
+
+private:
+    struct Entry {
+        TimePoint window_started{};
+        TimePoint last_seen{};
+        std::size_t attempts{0};
+    };
+
+    void prune(TimePoint now);
+    Config config_;
+    std::map<std::string, Entry, std::less<>> entries_;
+};
+
+// Process-wide cap on inbound block parsing and validation work.
+class GlobalSyncBudget {
+public:
+    using Clock = std::chrono::steady_clock;
+    using TimePoint = Clock::time_point;
+    struct Config {
+        std::size_t max_bytes_per_window{32u * 1024u * 1024u};
+        std::size_t max_blocks_per_window{800};
+        std::chrono::seconds window{60};
+    };
+    GlobalSyncBudget() = default;
+    explicit GlobalSyncBudget(Config config);
+    bool consume(std::size_t bytes, std::size_t blocks = 1, TimePoint now = Clock::now());
+    std::size_t used_bytes() const noexcept { return used_bytes_; }
+    std::size_t used_blocks() const noexcept { return used_blocks_; }
+private:
+    void reset_if_expired(TimePoint now);
+    Config config_;
+    TimePoint window_started_{};
+    bool window_started_set_{false};
+    std::size_t used_bytes_{0};
+    std::size_t used_blocks_{0};
+};
+
 }  // namespace taz
