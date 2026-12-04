@@ -1,6 +1,6 @@
 # Consensus and Finality Design
 
-**Status:** proposal for owner decisions; design only. No consensus code or tests are implemented by this document.
+**Status:** owner decisions recorded; design and implementation plan only. No consensus code or tests are implemented by this document.
 
 **Baseline reviewed:** docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.
 
@@ -18,7 +18,8 @@ This is a **CometBFT-style protocol specification**, not a claim that CometBFT s
 
 ## 2. Validators, proposers, votes, and finality
 
-- The genesis validator set is explicit and immutable for this chain. Initially, reuse the F7 genesis producer addresses as validators, with equal voting power. A producer is also a validator; this avoids two competing identity registries in the first consensus release.
+- The protocol-4 genesis contains exactly four validator identities, initially mapped to the four F7 genesis producer addresses. They have equal voting power and are four separately running validator instances on four separate machines. Initially, the owner operates all four machines; later, trusted independent operators may be added only through a newly approved protocol-4 genesis. A producer is also a validator; this avoids two competing identity registries in the first consensus release.
+- Important fault-domain qualification: four machines provide process/machine separation, but while one owner controls all four, they are not four independent administrative or trust domains. A compromise of that owner's credentials, keys, or control plane can affect all four. The one-fault tolerance claim assumes at most one validator is Byzantine/unavailable and the remaining three can communicate; it does not protect against a common-owner compromise.
 - At each height and round, exactly one validator is proposer. It sends a proposal containing one valid candidate block. Every validator independently checks parent, transactions, state root, producer identity/signature, timestamp rules, and consensus metadata before voting.
 - Validators run the CometBFT sequence: **PROPOSE → PREVOTE → PRECOMMIT → COMMIT**. Votes are signed by the validator identity key and bound to chain ID, genesis commitment, height, round, step, and block hash (or nil).
 - A block is **final** only after a valid commit certificate contains precommits for that exact block from **strictly more than two-thirds of total active voting power**. With equal weights, quorum is floor(2N/3)+1 votes. For four validators, that means 3 of 4.
@@ -31,7 +32,8 @@ Voting power is a genesis parameter. Initial recommendation: equal power only. S
 
 F7 remains the **normal proposer schedule**, not the finality mechanism.
 
-- Keep F7's genesis-committed producer list and slot_seconds. Its timestamp-derived skipped-slot calculation selects the round-0 proposer for a height, using the existing F7 rule.
+- Keep F7's genesis-committed producer list and timestamp-derived skipped-slot calculation. Set the F7 slot duration to **4 × the configured block interval**; this selects the round-0 proposer for a height using the existing F7 rule.
+- Set each of the propose, prevote, and precommit timeouts to **3 seconds in round 0**. On each round increase, double each phase timeout: `timeout(round) = 3 seconds × 2^round`. These local consensus timers are distinct from the F7 slot duration and do not change block timestamps.
 - If that proposer does not send a valid proposal before the consensus propose timeout, the height advances to round 1. The next proposer is selected deterministically by the CometBFT proposer-rotation rule over the same validator set. Each further timeout advances the round and proposer; no validator key is transferred and no process is started automatically.
 - A valid proposal still needs the prevote/precommit quorum. F7 slot expiry alone never authorizes a block and never finalizes it.
 - A proposer that is silent, proposes an invalid block, or equivocates is bypassed by round change. If enough validators remain online, the height can progress. If quorum cannot be reached, the chain safely stops finalizing; it must not fall back to F7-only acceptance or the current tip-hash tie-break.
@@ -60,11 +62,11 @@ The block hash commits to proposal round and validator-set identity; the certifi
 
 ## 5. Existing devnet and genesis migration
 
-**Recommendation: preserve today's protocol-3 devnet as-is; create a new protocol-4 genesis for the consensus devnet.**
+**Decided: preserve today's protocol-3 devnet as-is; create a new protocol-4 genesis for the consensus devnet, with fresh test allocations.**
 
 Consensus requires a fixed validator set and a new genesis commitment. Reusing old history and merely switching finality at an activation height leaves unresolved questions about the initial validator set, old unfinalized forks, and the trust anchor. No in-place migration or implicit activation height is proposed.
 
-The protocol-3 local devnet remains readable/runnable by protocol-3 software and keeps existing hashes. Protocol 4 starts at block 0 with a reproducible genesis manifest committing to chain ID, parameters, allocations, F7 producer/slot settings, validator addresses and voting powers, and consensus parameters. All protocol-4 nodes use the same independently published genesis hash. No automatic balance migration is assumed; whether balances are copied into the new genesis is an owner decision below.
+The protocol-3 local devnet remains readable/runnable by protocol-3 software and keeps existing hashes. Protocol 4 starts at block 0 with a reproducible genesis manifest committing to chain ID, parameters, a clean new test allocation set, F7 producer/slot settings, the four validator addresses and voting powers, and consensus parameters. All protocol-4 nodes use the same independently published genesis hash. Old protocol-3 devnet balances are not copied; there is no automatic migration.
 
 ## 6. Fault model, limits, and attack resistance
 
@@ -93,14 +95,73 @@ It does **not** by itself prevent:
 
 This is a protocol fault-tolerance bound, not a production-security certification. External audit, key custody procedures, multi-machine tests, partition/restart drills, and monitoring remain mandatory before public testnet or real value.
 
-## 7. Open questions requiring Dattu's decision
+## 7. Owner decisions (decided)
 
-1. **Initial validator count and membership:** should the first consensus devnet use 4 independent validators (minimum practical set to tolerate one Byzantine validator), or another number? Who operates each validator, and must they be on separate machines/providers?
-2. **Genesis allocations:** should the new protocol-4 genesis copy current devnet balances, start with fresh test balances, or use a separately approved allocation manifest? No automatic migration is proposed.
-3. **F7 slot parameters and round timeouts:** keep slot_seconds = 4 × block interval as the round-0 schedule, and what propose/prevote/precommit timeout and timeout-increase policy should the first devnet use?
-4. **Validator-set changes:** should the first protocol-4 release freeze the validator set permanently (requiring a new genesis to change it), or should a later, separately specified on-chain validator-set update mechanism be planned now?
-5. **Voting power and economics:** approve equal voting power for every genesis validator with no staking/rewards/slashing in this phase, or require a different allocation rule before implementation?
+The five design questions are closed by the owner's decisions below. These choices are the baseline for the implementation plan; changing them requires a new explicit owner decision.
 
-## 8. Implementation boundary after approval
+1. **Validators — decided: four.** Use four validator instances on four separate machines, initially all operated by the owner. This is the minimum set chosen to tolerate one Byzantine or unavailable validator while the other three can communicate and form quorum. Later, trusted operators may be added, but the validator set is fixed in the first protocol-4 genesis. Four machines under one owner's control are machine/process-separated, not four independent administrative trust domains; a common-owner compromise remains a correlated risk.
+   - **Alternatives not selected:** fewer than four validators would not meet the chosen one-fault tolerance; a larger initial set was not selected because the first protocol-4 devnet is intentionally small. Starting with four independently owned operators was deferred; trusted outside operators may join in a later newly generated genesis.
+2. **Genesis allocations — decided: fresh test balances.** Protocol 4 gets a new genesis at height 0 with a clean, explicitly reviewed test allocation manifest. Do not copy protocol-3 devnet balances and do not perform automatic migration.
+   - **Alternatives not selected:** copying old balances or migrating them automatically was rejected to keep the new genesis and trust anchor unambiguous. Any future allocation change must be an explicit genesis-manifest change.
+3. **F7 slot and consensus timeouts — decided.** F7 slot duration is **4 × the configured block interval**. The propose, prevote, and precommit timeouts are each **3 seconds in round 0**; each phase timeout doubles on every round: `timeout(round) = 3 seconds × 2^round`.
+   - **Alternatives not selected:** no different slot multiplier, longer initial phase timeout, or fixed/non-growing timeout schedule is selected for this first devnet. The F7 slot schedule remains distinct from the per-round consensus timers.
+4. **Validator-set changes — decided: frozen for protocol 4.** The four-validator set is fixed in the protocol-4 genesis. Changing membership or voting power requires a new genesis. There is no on-chain validator-set update mechanism in this phase.
+   - **Alternative not selected:** an on-chain validator-set change mechanism is deferred; it would add governance, authorization, transition, and safety rules outside the first consensus milestone.
+5. **Voting power and economics — decided: equal power, no economics.** Every validator has equal voting power. Staking, delegation, rewards, and slashing/penalties are out of scope for this phase.
+   - **Alternatives not selected:** stake-weighted or delegated voting and economic incentives/penalties are deferred; they are not needed for the fixed four-validator test network and would introduce additional attack and accounting surfaces.
 
-This document authorizes no code changes. After owner answers the open questions, implementation should be split into reviewable stages: (1) protocol specification and canonical vote/certificate encoding, (2) validator-set/genesis commitment and protocol-4 block metadata, (3) consensus state machine and durable vote-lock storage, (4) networking/gossip and restart/rejoin behavior, and (5) multi-process fault/partition tests. No stage may claim finality until commit-certificate verification is enforced on every block-acceptance and sync path.
+For four equal validators, a commit requires **3 of 4** precommit votes (strictly more than two-thirds). If two validators are unavailable or cannot communicate, finality halts safely.
+
+## 8. Implementation plan in slices
+
+**Approval gate:** this is a plan only. Do not start consensus implementation until the owner explicitly approves the plan. Keep each slice on its own fresh branch/PR, add failing tests before the implementation fix, do not weaken existing tests, and require green CI before merging or starting the next slice. This documentation task does not touch `src/`, `tests/`, `include/taz/net.hpp` (or `net.hpp`), or any `taznode` file. Future implementation PRs must declare their exact file scope and receive separate approval before touching protected node/network files; tests for an approved slice must be added in that slice's test scope.
+
+Before Slice 1, record the exact upstream CometBFT/Tendermint specification and version whose safety rules will be followed. Do not invent a custom lock/unlock or valid-round protocol.
+
+### Slice 1 — canonical vote message format and standalone validation
+
+**Smallest independently testable first step.** Specify and implement only the vote data type, canonical bounded encoding/decoding, signing bytes, and pure validation helpers in a newly approved, isolated consensus module. Do not add a running consensus state machine, networking, block acceptance, or finality in this slice.
+
+- Vote fields: chain ID, genesis commitment, height, round, step (PREVOTE or PRECOMMIT), block hash or explicit nil target, validator identity, and signature. The exact signed domain must be unambiguous and domain-separated.
+- Validation checks: canonical encoding; maximum message size; valid field ranges; supported step; correct chain/genesis domain; known validator identity; signature correctness; and rejection of malformed, truncated, non-canonical, or trailing-byte encodings.
+- **Tests:** round-trip canonical encode/decode; stable signing bytes; valid signature accepted; altered field/signature rejected; wrong chain ID/genesis rejected; invalid height/round/step rejected; nil vote encoded distinctly from a block hash; unknown validator rejected; duplicate/extra/trailing fields rejected; truncated and over-limit messages rejected. Tests must run without peers, clocks, block production, or a live node.
+- **Exit condition:** pure vote-message tests and relevant existing CI are green; no finality claim is possible from this slice.
+
+### Slice 2 — fixed validator set and genesis commitment
+
+- Define the four validator identities and equal voting power in a deterministic protocol-4 genesis manifest. Compute and verify the canonical validator-set hash. Reject duplicate identities, invalid keys, non-four-member sets, and non-equal voting power for this phase.
+- Freeze the set for the lifetime of this protocol-4 genesis; there is no runtime update operation.
+- **Tests:** deterministic manifest/hash across repeated runs; field/order canonicalization; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; a changed identity or power changes the hash; protocol-3 genesis remains unchanged; protocol-4 nodes reject a mismatched validator-set commitment.
+
+### Slice 3 — protocol-4 block metadata and commit-certificate format
+
+- Add the specified `consensus_round` and `validator_set_hash` commitments and define a separate canonical, bounded commit-certificate envelope containing height, round, block hash, validator-set hash, and unique PRECOMMIT signatures.
+- **Tests:** block hash/signature commits to both metadata fields; certificate round-trip; 3-of-4 valid precommits accepted; 2-of-4 rejected; duplicate/unknown signer, wrong step/height/round/hash/set, invalid signature, non-canonical and oversized certificate rejected; certificate cannot be replayed across chain IDs or genesis commitments.
+
+### Slice 4 — deterministic proposer rotation and timeout calculation
+
+- Preserve F7's round-0 proposer selection and apply the chosen CometBFT proposer rotation for later rounds over the same four validators. Implement pure timeout calculation: 3 seconds × 2^round independently for propose, prevote, and precommit.
+- **Tests:** known F7 slot vectors still select the same round-0 proposer; round rotation is deterministic across nodes and wraps correctly; same round gives the same proposer; timeout values are 3, 6, 12, 24 seconds for rounds 0–3; overflow is safely bounded/rejected; slot duration equals four block intervals; changing local wall clock alone never creates a vote or commit.
+
+### Slice 5 — consensus state machine and durable safety state
+
+- Implement the protocol's proposal/prevote/precommit/commit transitions, timeout-driven round changes, and upstream-compliant lock, unlock, and valid-round rules. Persist last-vote and lock state durably before emitting a vote; restore it before the node may vote after restart.
+- **Tests:** transition/state-table tests; invalid or conflicting votes do not advance state; lock prevents unsafe conflicting precommit; valid-round unlock behavior matches the pinned upstream specification; restart restores last-vote/lock; crash between persistence and send cannot cause a conflicting second vote; repeated messages are idempotent.
+
+### Slice 6 — finality enforcement on every block acceptance path
+
+- Verify commit certificates before treating a block as committed/final, including normal receive, peer sync, replay/recovery, and local production paths. A protocol-3 tip/hash tie-break must never override protocol-4 finalized state.
+- **Tests:** only a valid 3-of-4 certificate finalizes; no certificate, 2-of-4, wrong-block certificate, or invalid signer never finalizes; conflicting certified blocks at one height are rejected as a safety violation; sync/restart cannot bypass certificate checks; protocol-3 data is not silently treated as protocol-4 finality.
+
+### Slice 7 — vote/certificate networking and node restart/rejoin
+
+- Add bounded vote and certificate gossip, duplicate suppression, peer authentication binding, and safe restart/rejoin behavior. Networking must not be required to test the pure encoding from Slice 1.
+- **Tests:** valid votes/certificates propagate between nodes; malformed/oversized traffic is rejected; duplicate gossip is harmless; disconnect/reconnect catches up without double-voting; stale or wrong-genesis peers cannot contribute votes; restart resumes from persisted safety state.
+
+### Slice 8 — multi-process fault, partition, and recovery tests
+
+- Run four validator processes on separate machines or isolated test environments using the same protocol-4 genesis. Exercise one faulty/unavailable validator, proposer silence, partitions, delayed/reordered messages, and restarts.
+- **Tests:** three honest reachable validators can finalize despite one unavailable/faulty validator; two unavailable validators halt finality without conflicting commits; a silent round-0 proposer is bypassed by deterministic round change; partitions do not create two finalized blocks; after healing, nodes converge on the certified block; restart and replay preserve safety.
+- **Exit condition:** all protocol-4 consensus, persistence, networking, fault-injection, sanitizer, and platform CI checks are green; independent review/audit and key-custody/operational drills are complete before public testnet.
+
+**Global safety rule:** no slice may claim finality, accept an uncommitted protocol-4 block as finalized, or let a local longest-chain/tip-hash rule override a valid commit certificate. If quorum is unavailable, halt finality rather than weaken the threshold.
