@@ -124,6 +124,20 @@ int main() {
     const std::string pin = to_hex(fresh.genesis_commitment());
     const std::string base = exe + " --chain " + q(chain) + " --expect-genesis " + pin;
 
+    const std::string alice_key_file = dir + "/alice.key";
+    const std::string signed_transfer_file = dir + "/wallet-signed-transfer.json";
+    {
+        std::ofstream key_out(alice_key_file, std::ios::binary);
+        key_out << to_hex(alice.sk) << "\\n" << to_hex(alice.pk) << "\\n";
+    }
+    const std::string chain_before_sign = slurp(chain);
+    CHECK(run(base + " --key-file " + q(alice_key_file) + " --sign-transfer " +
+              to_hex(bob.address) + ":10 > " + q(signed_transfer_file)) == 0);
+    const std::string wallet_signed_json = slurp(signed_transfer_file);
+    Transaction t0; CHECK(parse_transaction_text(wallet_signed_json, t0, &err));
+    CHECK(t0.amount == 10 && t0.nonce == 0 && t0.from == alice.address && t0.to == bob.address);
+    CHECK(slurp(chain) == chain_before_sign);
+
     // 1. usage errors: exit 2, nothing written
     {
         const std::string before = slurp(chain);
@@ -145,8 +159,7 @@ int main() {
         const bool ready = wait_for(log, "HTTP API listening on 127.0.0.1:" + std::to_string(api_port));
         CHECK(ready);
         if (ready) {
-            const Transaction t0 = transfer(alice, bob.address, 10, 0);
-            const std::string r0 = post(api_port, tx_json(t0));
+            const std::string r0 = post(api_port, wallet_signed_json);
             CHECK(status(r0) == 202);
             CHECK(balance_becomes(api_port, bob.address, "10"));                 // the node put it into a block by itself
             CHECK(balance_of(api_port, alice.address) == std::to_string(1000000 - 10 - FEE_TRANSFER_V1));
@@ -169,6 +182,11 @@ int main() {
         Chain after; std::string e2; CHECK(load_chain_json(chain, after, &e2));
         CHECK(after.state().balance(bob.address) == 22 && after.state().balance(alice.address) == 1000000 - 22 - 3 * FEE_TRANSFER_V1);
         CHECK(after.state().nonce(alice.address) == 3);
+        bool found_wallet_signed_tx = false;
+        for (const Block& block : after.blocks())
+            for (const Transaction& tx : block.transactions)
+                if (tx.txid() == t0.txid()) found_wallet_signed_tx = true;
+        CHECK(found_wallet_signed_tx); // the JSON printed by --sign-transfer reached a produced block via POST /tx
     }
     // 3. A non-producing peer accepts POST /tx and relays it to a separate producer node.
     // First, send the new message type where an older peer expects its auth proof: the node refuses that
