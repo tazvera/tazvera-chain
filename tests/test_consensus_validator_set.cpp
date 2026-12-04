@@ -140,6 +140,10 @@ void v07_malformed_and_noncanonical_encodings_are_rejected() {
     auto bad_key = encoded;
     std::fill_n(bad_key.begin() + 26, 32, 0);
     CHECK(!decode_validator_set(bad_key, decoded));
+    auto noncanonical_order = encoded;
+    for (std::size_t i = 0; i < kValidatorSetEntrySize; ++i)
+        std::swap(noncanonical_order[6 + i], noncanonical_order[6 + 3 * kValidatorSetEntrySize + i]);
+    CHECK(!decode_validator_set(noncanonical_order, decoded));
     encoded.push_back(0);
     CHECK(!decode_validator_set(encoded, decoded));
 }
