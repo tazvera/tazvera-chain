@@ -28,6 +28,9 @@ struct Hello {
     // without it a recorded handshake could be replayed by anyone.
     Hash32 nonce{};
     PubKey pubkey{};
+    // Optional claimed account address. When present, it is signed and must derive from pubkey.
+    bool has_address{false};
+    Address address{};
     Signature signature{};
 };
 
