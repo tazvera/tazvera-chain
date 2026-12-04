@@ -170,6 +170,7 @@ static void stalled_tls_write_is_cut_off(Fixture& f) {
         const auto began=std::chrono::steady_clock::now();
         CHECK(!c->send_all(payload,&err,write_deadline));
         const auto elapsed=std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now()-began).count();
+        std::cerr << "DEBUG stalled_tls_write_is_cut_off: err=[" << err << "], elapsed_ms=" << elapsed << std::endl;
         CHECK(err.find("deadline")!=std::string::npos);
         CHECK(elapsed>=0 && elapsed<1800);
     }
