@@ -112,7 +112,11 @@ bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& p
     std::lock_guard<std::mutex> pool_guard(pool_lock);
     for (const Transaction& tx : transactions) {
         const Hash32 id = tx.txid();
-        if (state.was_seen(id)) { ++stats.duplicates; continue; }
+        if (state.was_seen(id)) {
+            state.remember(id, peer_id);
+            ++stats.duplicates;
+            continue;
+        }
         std::string why; Reject reject = Reject::None;
         if (pool.submit(tx, chain.state(), chain.height(), &why, &reject)) {
             state.remember(id, peer_id); ++stats.accepted;
