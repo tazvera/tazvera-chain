@@ -215,7 +215,12 @@ int main() {
         relayed.expiry_height = 100; // remains valid after the producer's next sync round
         resign(relayed, alice);
         CHECK(status(post(api_port, tx_json(relayed))) == 202);
-        CHECK(wait_for(producer_log, "transactions=1", 300));
+        const bool produced_relayed_tx = wait_for(producer_log, "transactions=1", 300);
+        if (!produced_relayed_tx) {
+            std::cerr << "relay producer log:\n" << slurp(producer_log)
+                      << "\nrelay node log:\n" << slurp(relay_log) << "\n";
+        }
+        CHECK(produced_relayed_tx);
         CHECK(wait_for(producer_log, "served 4 of 4", 300));
         producer.join();
         relay.join();
