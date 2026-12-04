@@ -508,7 +508,7 @@ int main(int argc, char** argv) {
 
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
     // block production or peer sync, so its concurrent readers always observe a stable Chain object.
-    if (!api_port_text.empty() && serve_port.empty()) {
+    if (!api_port_text.empty() && serve_port.empty() && peer_port.empty() && listen_port.empty()) {
         if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset ||
             !every_text.empty() || !retries_text.empty() || !max_peers_text.empty() || !serve_timeout_text.empty())
             return usage_error("--api is a read-only service mode; do not combine it with peer sync, --transfer, --register-asset or --transfer-asset");
@@ -601,13 +601,13 @@ int main(int argc, char** argv) {
             max_peers = value;
         }
 
-        // --api next to --serve: the API takes transactions and the producer puts them into blocks, so it only makes
-        // sense on a node that produces; anything else would keep transactions for ever and say yes to each of them.
+        // --api next to --serve accepts transactions for local production. With --peer it accepts transactions
+        // for upstream relay; standalone --api remains read-only.
         std::uint16_t api_port = 0;
         const bool serve_api = !api_port_text.empty();
         if (serve_api) {
             if (produce_every == 0 && peer_port.empty())
-                return usage_error("--api with --serve needs --produce-every; with --peer it accepts transactions for relay to that peer");
+                return usage_error("--api with --serve needs --produce-every; with --peer it accepts transactions for upstream relay");
             if (!parse_port(api_port_text, api_port)) return usage_error("--api port must be a decimal number between 1 and 65535");
             if (api_port == port) return usage_error("--api and --serve cannot use the same port");
         }

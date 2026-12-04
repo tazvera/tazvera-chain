@@ -129,7 +129,7 @@ int main() {
         const std::string before = slurp(chain);
         CHECK(run(base + " --serve 7001 --api 7002 --serve-timeout 3") == 2);                      // a node that never makes blocks would keep transactions for ever
         CHECK(run(base + " --listen 7001 --api 7002") == 2);
-        CHECK(run(base + " --peer 7001 --api 7002") == 2);
+        CHECK(run(base + " --peer 7001 --api 7002 --max-peers 2") == 2); // --max-peers still requires --serve
         CHECK(run(base + " --serve 7001 --produce-every 1 --api 0 --serve-timeout 3") == 2);
         CHECK(run(base + " --serve 7001 --produce-every 1 --api abc --serve-timeout 3") == 2);
         CHECK(run(base + " --serve 7001 --produce-every 1 --api 7001 --serve-timeout 3") == 2);     // the API and the peer port cannot be the same

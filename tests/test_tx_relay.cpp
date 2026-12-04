@@ -34,8 +34,8 @@ int main() {
     CHECK(source.init_genesis(alice.address, 1000000, bob.address, 0));
     CHECK(producer.init_genesis(alice.address, 1000000, bob.address, 0));
     Mempool source_pool, producer_pool;
-    std::shared_mutex source_chain_lock, producer_chain_lock;
-    std::mutex source_pool_lock, producer_pool_lock;
+    std::shared_mutex producer_chain_lock;
+    std::mutex producer_pool_lock;
     TxRelayState source_relay, producer_relay;
     TxRelayStats stats;
     const Transaction tx = transfer(alice, bob.address, 25, 0);
@@ -102,6 +102,16 @@ int main() {
     CHECK(kMsgTxRelay == 9);
     CHECK(kTxRelayMaxTransactions == 16);
     CHECK(kTxRelayMaxBytes == 64u * 1024u);
+
+    // Both independent batch ceilings are enforced before any frame is written.
+    {
+        std::string encoded;
+        std::vector<Transaction> too_many(kTxRelayMaxTransactions + 1, tx);
+        CHECK(!encode_tx_relay_batch(too_many, encoded, &error));
+        std::vector<Transaction> too_wide(kTxRelayMaxTransactions, tx);
+        for (auto& item : too_wide) item.guardians.assign(100, bob.address);
+        CHECK(!encode_tx_relay_batch(too_wide, encoded, &error));
+    }
 
     // Unknown message types are delivered as opaque frames; the caller can ignore them without a parser crash.
     {

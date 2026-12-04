@@ -1,6 +1,8 @@
 #include "taz/tx_relay.hpp"
 #include "taz/export.hpp"
 #include "taz/persist.hpp"
+#include <chrono>
+#include <utility>
 namespace taz {
 namespace {
 void put_u16(std::string& out, std::uint16_t v) { out.push_back(static_cast<char>(v >> 8)); out.push_back(static_cast<char>(v)); }
@@ -66,7 +68,9 @@ bool send_tx_relay_batch(Transport& transport, const std::vector<Transaction>& p
 bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& pool,
                             std::shared_mutex& chain_lock, std::mutex& pool_lock, TxRelayState& state,
                             std::string peer_id, TxRelayStats& stats, std::string* error, Deadline deadline) {
-    stats = {}; std::uint8_t type = 0; std::string payload;
+    stats = {};
+    if (deadline == no_deadline()) deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
+    std::uint8_t type = 0; std::string payload;
     if (!recv_message(transport, type, payload, error, deadline)) {
         if (error && (*error == "timed out waiting for the peer" || *error == "the connection closed while receiving")) return true;
         return false;
