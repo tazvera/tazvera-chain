@@ -536,9 +536,9 @@ int main(int argc, char** argv) {
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
     // block production or peer sync, so its concurrent readers always observe a stable Chain object.
     if (!api_port_text.empty() && serve_port.empty() && peer_port.empty() && listen_port.empty()) {
-        if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset || signing_asked ||
+        if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || seen_transfer || seen_register || seen_transfer_asset || signing_asked ||
             !every_text.empty() || !retries_text.empty() || !max_peers_text.empty() || !serve_timeout_text.empty())
-            return usage_error("--api is a read-only service mode; do not combine it with peer sync, --transfer, --register-asset or --transfer-asset");
+            return usage_error("--api is a read-only service mode; do not combine it with peer sync or transaction one-shot commands");
         unsigned int value = 0;
         const auto parsed = std::from_chars(api_port_text.data(), api_port_text.data() + api_port_text.size(), value);
         if (api_port_text.empty() || parsed.ec != std::errc{} ||
@@ -571,7 +571,7 @@ int main(int argc, char** argv) {
     if (!listen_port.empty() || !serve_port.empty() || !peer_port.empty()) {
         const int given = (!listen_port.empty() ? 1 : 0) + (!serve_port.empty() ? 1 : 0) + (!peer_port.empty() ? 1 : 0);
         if (given > 1) return usage_error("--listen, --serve and --peer are three different modes; pick one");
-        if (!transfer_spec.empty() || signing_asked)
+        if (seen_transfer || signing_asked)
             return usage_error("transaction one-shot commands cannot be combined with --listen, --serve or --peer");
         if (seen_register || seen_transfer_asset)
             return usage_error("--register-asset and --transfer-asset do one thing and stop; they cannot be combined with --listen, --serve or --peer");
@@ -1397,7 +1397,7 @@ int main(int argc, char** argv) {
     }
 
     // ---- block production: one transaction, one block, then save ----
-    if (!transfer_spec.empty() || seen_register || seen_transfer_asset || signing_asked) {
+    if (seen_transfer || seen_register || seen_transfer_asset || signing_asked) {
         const bool transfer_requested = seen_transfer || seen_sign_transfer;
         const bool sign_only = signing_asked;
         const std::string& active_transfer_spec = seen_sign_transfer ? sign_transfer_spec : transfer_spec;

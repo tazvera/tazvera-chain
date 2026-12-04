@@ -6,7 +6,7 @@ The optional HTTP API is disabled by default and always binds to **127.0.0.1**. 
 - **Producer mode:** `--serve <port> --produce-every <seconds> --api <port>` also enables `POST /tx` and `GET /pending/{address}`. Accepted signed transactions enter this node's mempool and can be included in its next produced block.
 - **Relay mode:** `--peer <address>:<port> --every <seconds> --api <port>` also enables signed `POST /tx`. Transactions accepted by this node are sent to its configured peer during the next peer exchange; `--every` keeps the relay/API process alive for later submissions. This node does not produce blocks in relay mode.
 
-This is a local development API, not a public or LAN endpoint. The HTTP API never manages private keys or signs transactions. The separate `taznode --sign-*` commands can create signed JSON locally without writing to the chain file.
+This is a local development API, not a public or LAN endpoint. It does not manage private keys and does not create or sign transactions for wallets.
 
 ## Start and network safety
 
@@ -98,38 +98,11 @@ Both numeric values are JSON strings. The result is calculated from the node's c
 
 Unknown, duplicate, malformed, or out-of-range query parameters return 400.
 
-## Create and submit a signed transaction
-
-The `taznode` signing commands load the pinned chain file, read the sender key from `--key-file`, take the next confirmed nonce from that chain state, use the chain ID and current fee schedule, sign with the same Ed25519 transaction-signing code as local block production, and print exactly one transaction JSON object. They do not append a block, submit to a mempool, or write any chain data. Standard output contains only the JSON object; diagnostics go to standard error.
-
-Create a transfer JSON file:
-
-~~~sh
-taznode --chain <chain-file> --expect-genesis <64-hex-genesis> \
-  --key-file <sender-key-file> --sign-transfer <40-hex-to-address>:<amount> \
-  > signed-transfer.json
-~~~
-
-Create an asset-transfer JSON file (the signing key must own the asset in the loaded chain):
-
-~~~sh
-taznode --chain <chain-file> --expect-genesis <64-hex-genesis> \
-  --key-file <owner-key-file> --sign-asset-transfer <64-hex-asset-id>:<40-hex-to-address> \
-  > signed-asset-transfer.json
-~~~
-
-Submit the generated transfer JSON to a producer API:
-
-~~~sh
-curl --fail-with-body -H "Content-Type: application/json" \
-  --data-binary @signed-transfer.json http://127.0.0.1:8765/tx
-~~~
-
-The chain file must be current: the command uses the confirmed nonce stored in that file. Pending transactions not yet reflected in the chain file are not included in that nonce calculation. For a browser wallet, the producer API's `GET /pending/{address}` remains the source of the pending next nonce; this CLI utility does not query a remote API.
+## Submit a signed transaction
 
 `POST /tx` is available only in producer mode. It accepts one already-signed transaction per request. The node parses it and submits it to the mempool using the same chain-state, signature, nonce, fee, expiry, and balance checks applied to local transactions. The node never receives the sender's private key.
 
-The JSON body must contain exactly one transaction in the same format used inside a block in the chain export format. Include the `txid`; integer fields are decimal strings, and byte/address fields are hexadecimal strings. A normal transfer has the fields shown below. An asset transfer additionally has exactly `owner`, `asset_kind` (zero), and `doc_hash` (all-zero hash), as required by the strict transaction parser; no other fields are added. Use `Content-Type: application/json` and a correct `Content-Length`. Maximum body size: 8,192 bytes. Transfer-Encoding/chunked requests are not accepted.
+The JSON body must contain exactly one transaction in the same format used inside a block in the chain export format. Include the `txid`; integer fields are decimal strings, and byte/address fields are hexadecimal strings. Use `Content-Type: application/json` and a correct `Content-Length`. Maximum body size: 8,192 bytes. Transfer-Encoding/chunked requests are not accepted.
 
 Example request shape (illustrative values only):
 
@@ -185,7 +158,7 @@ A wallet can:
 - Read a balance and confirmed nonce from `GET /balance/{address}`.
 - Read pending count and the next nonce from `GET /pending/{address}` in producer mode.
 - Read assets owned by an address with `GET /assets/{address}`, or browse the registry with `GET /assets?limit=100`.
-- Build and sign a transfer or asset transfer locally with `taznode --sign-transfer` or `taznode --sign-asset-transfer`, then submit its JSON with `POST /tx` in producer mode.
+- Build and sign a transaction locally, then submit the signed JSON with `POST /tx` in producer mode.
 
 For asset ownership changes, the wallet must create and sign a valid `TransferAsset` transaction using the current owner's authority. The API only accepts the already-signed transaction; it does not sign on behalf of the wallet.
 
