@@ -182,6 +182,8 @@ void v05_size_and_value_limits_are_enforced() {
     CHECK(!encode_vote(vote, bytes, &why));
     vote = make_vote(validator); vote.round = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) + 1U;
     CHECK(!encode_vote(vote, bytes, &why));
+    vote = make_vote(validator); vote.validator_index = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) + 1U;
+    CHECK(!encode_vote(vote, bytes, &why));
     vote = make_vote(validator); vote.step = static_cast<VoteStep>(0x03);
     CHECK(!encode_vote(vote, bytes, &why));
     vote = make_vote(validator); vote.timestamp_nanos = 1000000000U;
