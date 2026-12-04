@@ -38,8 +38,13 @@ void v01_exactly_four_unique_equal_power_validators_are_accepted() {
     std::string why;
     CHECK(validate_validator_set(manifest, &why));
     CHECK(encode_validator_set(manifest, encoded, &why));
-    CHECK(!encoded.empty());
+    CHECK(encoded.size() == kValidatorSetEncodedSize);
     CHECK(validator_set_hash(manifest) != Hash32{});
+    ValidatorSetManifest decoded;
+    CHECK(decode_validator_set(encoded, decoded, &why));
+    std::vector<std::uint8_t> reencoded;
+    CHECK(encode_validator_set(decoded, reencoded, &why));
+    CHECK(reencoded == encoded);
 }
 
 void v02_manifest_order_is_canonical_and_hash_is_deterministic() {
@@ -52,6 +57,9 @@ void v02_manifest_order_is_canonical_and_hash_is_deterministic() {
     CHECK(first == second);
     CHECK(validator_set_hash(manifest) == validator_set_hash(reordered));
     CHECK(validator_set_hash(manifest) == validator_set_hash(manifest));
+    ValidatorSetManifest decoded;
+    CHECK(decode_validator_set(first, decoded));
+    CHECK(validator_set_hash(decoded) == validator_set_hash(manifest));
 }
 
 void v03_missing_extra_duplicate_and_unequal_sets_are_rejected() {
@@ -114,7 +122,29 @@ void v06_expected_validator_set_commitment_must_match() {
     CHECK(!validate_validator_set_commitment(manifest, wrong));
 }
 
-void v07_protocol_three_genesis_contract_is_unchanged() {
+void v07_malformed_and_noncanonical_encodings_are_rejected() {
+    auto manifest = make_manifest();
+    std::vector<std::uint8_t> encoded;
+    CHECK(encode_validator_set(manifest, encoded));
+    ValidatorSetManifest decoded;
+    CHECK(!decode_validator_set(std::span<const std::uint8_t>(encoded).first(encoded.size() - 1), decoded));
+    auto bad_magic = encoded;
+    bad_magic[0] ^= 1;
+    CHECK(!decode_validator_set(bad_magic, decoded));
+    auto bad_count = encoded;
+    bad_count[5] = 3;
+    CHECK(!decode_validator_set(bad_count, decoded));
+    auto bad_version = encoded;
+    bad_version[4] = 2;
+    CHECK(!decode_validator_set(bad_version, decoded));
+    auto bad_key = encoded;
+    std::fill_n(bad_key.begin() + 26, 32, 0);
+    CHECK(!decode_validator_set(bad_key, decoded));
+    encoded.push_back(0);
+    CHECK(!decode_validator_set(encoded, decoded));
+}
+
+void v08_protocol_three_genesis_contract_is_unchanged() {
     static_assert(PROTOCOL_VERSION == 3);
     const Address first{1};
     const Address second{2};
@@ -135,9 +165,10 @@ int main() {
     v04_invalid_keys_and_address_binding_are_rejected();
     v05_any_identity_or_power_change_changes_the_hash();
     v06_expected_validator_set_commitment_must_match();
-    v07_protocol_three_genesis_contract_is_unchanged();
+    v07_malformed_and_noncanonical_encodings_are_rejected();
+    v08_protocol_three_genesis_contract_is_unchanged();
     if (failures == 0) {
-        std::cout << "consensus validator set tests: all passed (7 cases)\n";
+        std::cout << "consensus validator set tests: all passed (8 cases)\n";
         return 0;
     }
     std::cerr << "consensus validator set tests: " << failures << " failure(s)\n";
