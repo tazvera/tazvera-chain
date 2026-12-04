@@ -27,6 +27,26 @@ std::string num(std::uint64_t v) { return q(std::to_string(v)); }
 std::string snum(std::int64_t v) { return q(std::to_string(v)); }
 }
 
+std::string transaction_to_json(const Transaction& tx) {
+    std::string j = "{";
+    j += "\"txid\": " + hex(tx.txid()) + ", ";
+    j += "\"protocol_version\": " + num(tx.protocol_version) + ", ";
+    j += "\"chain_id\": " + q(tx.chain_id) + ", ";
+    j += "\"kind\": " + num(static_cast<std::uint8_t>(tx.kind)) + ", ";
+    j += "\"from\": " + hex(tx.from) + ", \"to\": " + hex(tx.to) + ", ";
+    j += "\"amount\": " + num(tx.amount) + ", \"fee\": " + num(tx.fee) + ", ";
+    j += "\"nonce\": " + num(tx.nonce) + ", \"expiry_height\": " + num(tx.expiry_height) + ", ";
+    j += "\"daily_limit\": " + num(tx.daily_limit) + ", \"hold_threshold\": " + num(tx.hold_threshold) + ", ";
+    j += "\"hold_blocks\": " + num(tx.hold_blocks) + ", \"ref\": " + hex(tx.ref) + ", ";
+    j += "\"new_owner\": " + hex(tx.new_owner) + ", \"veto\": " + hex(tx.veto) + ", \"guardian_threshold\": " + num(tx.guardian_threshold) + ", \"guardians\": [";
+    for (std::size_t g = 0; g < tx.guardians.size(); ++g) j += std::string(g ? ", " : "") + hex(tx.guardians[g]);
+    j += "], ";
+    if (tx.kind == TxKind::RegisterAsset || tx.kind == TxKind::TransferAsset)
+        j += "\"owner\": " + hex(tx.owner) + ", \"asset_kind\": " + num(tx.asset_kind) + ", \"doc_hash\": " + hex(tx.doc_hash) + ", ";
+    j += "\"pubkey\": " + hex(tx.pubkey) + ", \"signature\": " + hex(tx.signature) + "}";
+    return j;
+}
+
 std::string block_to_json(const Block& b) {
     std::string j;
     j += "    {\n";
@@ -44,23 +64,7 @@ std::string block_to_json(const Block& b) {
     j += "      \"hash\": " + hex(b.hash()) + ",\n";
     j += "      \"transactions\": [";
     for (std::size_t t = 0; t < b.transactions.size(); ++t) {
-        const Transaction& tx = b.transactions[t];
-        j += std::string(t ? "," : "") + "\n        {";
-        j += "\"txid\": " + hex(tx.txid()) + ", ";
-        j += "\"protocol_version\": " + num(tx.protocol_version) + ", ";
-        j += "\"chain_id\": " + q(tx.chain_id) + ", ";
-        j += "\"kind\": " + num(static_cast<std::uint8_t>(tx.kind)) + ", ";
-        j += "\"from\": " + hex(tx.from) + ", \"to\": " + hex(tx.to) + ", ";
-        j += "\"amount\": " + num(tx.amount) + ", \"fee\": " + num(tx.fee) + ", ";
-        j += "\"nonce\": " + num(tx.nonce) + ", \"expiry_height\": " + num(tx.expiry_height) + ", ";
-        j += "\"daily_limit\": " + num(tx.daily_limit) + ", \"hold_threshold\": " + num(tx.hold_threshold) + ", ";
-        j += "\"hold_blocks\": " + num(tx.hold_blocks) + ", \"ref\": " + hex(tx.ref) + ", ";
-        j += "\"new_owner\": " + hex(tx.new_owner) + ", \"veto\": " + hex(tx.veto) + ", \"guardian_threshold\": " + num(tx.guardian_threshold) + ", \"guardians\": [";
-        for (std::size_t g = 0; g < tx.guardians.size(); ++g) j += std::string(g ? ", " : "") + hex(tx.guardians[g]);
-        j += "], ";
-        if (tx.kind == TxKind::RegisterAsset || tx.kind == TxKind::TransferAsset)   // only the two asset kinds carry these three fields
-            j += "\"owner\": " + hex(tx.owner) + ", \"asset_kind\": " + num(tx.asset_kind) + ", \"doc_hash\": " + hex(tx.doc_hash) + ", ";
-        j += "\"pubkey\": " + hex(tx.pubkey) + ", \"signature\": " + hex(tx.signature) + "}";
+        j += std::string(t ? "," : "") + "\n        " + transaction_to_json(b.transactions[t]);
     }
     // Same bytes as before this was lifted out of to_json: a block with no transactions closes the array on
     // the same line. The export test compares files byte for byte, which is how this was caught.

@@ -182,7 +182,13 @@ bool wait_socket(socket_t fd, bool write_ready, Deadline deadline) {
         const int rc = ::select(fd + 1, write_ready ? nullptr : &fds, write_ready ? &fds : nullptr, nullptr, &tv);
 #endif
         if (rc > 0) return true;
-        if (rc == 0) return false;
+        if (rc == 0) {
+            // select() may round a sub-millisecond remainder down and time out just before the
+            // absolute deadline. Recheck the clock and wait for the remaining fraction instead
+            // of reporting a premature timeout (notably observable on Windows).
+            if (deadline == no_deadline() || expired(deadline)) return false;
+            continue;
+        }
 #ifndef _WIN32
         if (errno == EINTR) continue;
 #endif

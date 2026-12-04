@@ -129,7 +129,8 @@ int main() {
         const std::string before = slurp(chain);
         CHECK(run(base + " --serve 7001 --api 7002 --serve-timeout 3") == 2);                      // a node that never makes blocks would keep transactions for ever
         CHECK(run(base + " --listen 7001 --api 7002") == 2);
-        CHECK(run(base + " --peer 7001 --api 7002") == 2);
+        CHECK(run(base + " --peer 7001 --api 7002") == 2); // relay API needs --every to remain available
+        CHECK(run(base + " --peer 7001 --api 7002 --every 1 --max-peers 2") == 2); // --max-peers still requires --serve
         CHECK(run(base + " --serve 7001 --produce-every 1 --api 0 --serve-timeout 3") == 2);
         CHECK(run(base + " --serve 7001 --produce-every 1 --api abc --serve-timeout 3") == 2);
         CHECK(run(base + " --serve 7001 --produce-every 1 --api 7001 --serve-timeout 3") == 2);     // the API and the peer port cannot be the same
@@ -169,7 +170,72 @@ int main() {
         CHECK(after.state().balance(bob.address) == 22 && after.state().balance(alice.address) == 1000000 - 22 - 3 * FEE_TRANSFER_V1);
         CHECK(after.state().nonce(alice.address) == 3);
     }
-    // 3. --api alone is still read-only: POST /tx is not served there (it has no stop command, so the test ends it with pkill)
+    // 3. A non-producing peer accepts POST /tx and relays it to a separate producer node.
+    // First, send the new message type where an older peer expects its auth proof: the node refuses that
+    // connection and keeps serving instead of crashing. Then the real relay node connects and succeeds.
+    {
+        const std::string producer_chain_file = dir + "/relay-producer.json";
+        const std::string relay_chain_file = dir + "/relay-node.json";
+        CHECK(save_chain_json(fresh, producer_chain_file, &err));
+        CHECK(save_chain_json(fresh, relay_chain_file, &err));
+        const std::uint16_t peer_port = free_port();
+        std::uint16_t api_port = free_port();
+        while (api_port == peer_port) api_port = free_port();
+        const std::string producer_log = dir + "/relay-producer.log";
+        const std::string relay_log = dir + "/relay-node.log";
+        int producer_rc = -1, relay_rc = -1;
+        const std::string producer_cmd = exe + " --chain " + q(producer_chain_file) + " --expect-genesis " + pin +
+            " --serve " + std::to_string(peer_port) + " --produce-every 8 --max-peers 4 --serve-timeout 20 > " +
+            q(producer_log) + " 2>&1";
+        std::thread producer([&] { producer_rc = run(producer_cmd); });
+        const bool listening = wait_for(producer_log, "listening on 127.0.0.1:" + std::to_string(peer_port), 100);
+        CHECK(listening);
+        if (listening) {
+            Socket old_peer_socket; std::string old_peer_error;
+            CHECK(connect_loopback(peer_port, old_peer_socket, &old_peer_error));
+            PlainTransport old_peer(old_peer_socket);
+            Hello old_ours = hello_for(fresh), old_theirs;
+            CHECK(exchange_hello(old_peer, old_ours, old_theirs, true, &old_peer_error));
+            std::uint8_t old_type = 0; std::string old_payload;
+            CHECK(recv_message(old_peer, old_type, old_payload, &old_peer_error));
+            CHECK(old_type == kMsgAuth);
+            CHECK(send_message(old_peer, kMsgTxRelay, "not-an-auth-proof", &old_peer_error));
+            old_peer_socket.close();
+            CHECK(wait_for(producer_log, "refused one connection", 100));
+        }
+
+        const std::string relay_cmd = exe + " --chain " + q(relay_chain_file) + " --expect-genesis " + pin +
+            " --peer " + std::to_string(peer_port) + " --every 3 --retries 1 --api " + std::to_string(api_port) +
+            " > " + q(relay_log) + " 2>&1";
+        std::thread relay([&] { relay_rc = run(relay_cmd); });
+        const bool api_ready = wait_for(relay_log, "HTTP API listening on 127.0.0.1:" + std::to_string(api_port), 100);
+        CHECK(api_ready);
+        CHECK(wait_for(relay_log, "round 1 done", 100));
+        Transaction relayed = transfer(alice, bob.address, 25, 0);
+        relayed.expiry_height = 100; // remains valid after the producer's next sync round
+        resign(relayed, alice);
+        CHECK(status(post(api_port, tx_json(relayed))) == 202);
+        const bool produced_relayed_tx = wait_for(producer_log, "transactions=1", 300);
+        if (!produced_relayed_tx) {
+            std::cerr << "relay producer log:\n" << slurp(producer_log)
+                      << "\nrelay node log:\n" << slurp(relay_log) << "\n";
+        }
+        CHECK(produced_relayed_tx);
+        CHECK(wait_for(producer_log, "served 4 of 4", 300));
+        producer.join();
+        relay.join();
+        (void)producer_rc; (void)relay_rc;
+
+        Chain received_chain;
+        CHECK(load_chain_json(producer_chain_file, received_chain, &err));
+        bool found = false;
+        for (const Block& block : received_chain.blocks())
+            for (const Transaction& tx : block.transactions)
+                if (tx.txid() == relayed.txid()) found = true;
+        CHECK(found); // the second node's saved chain contains the transaction relayed from the first node
+    }
+
+    // 4. --api alone is still read-only: POST /tx is not served there (it has no stop command, so the test ends it with pkill)
 #ifndef _WIN32
     {
         const std::uint16_t api_port = free_port(); const std::string log = dir + "/ro.log";

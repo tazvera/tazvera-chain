@@ -1,9 +1,10 @@
 # TAZVERA Chain HTTP API
 
-The optional HTTP API is disabled by default and always binds to **127.0.0.1**. It has two modes:
+The optional HTTP API is disabled by default and always binds to **127.0.0.1**. It has three modes:
 
 - **Standalone mode:** `--api <port>` provides read-only GET endpoints.
 - **Producer mode:** `--serve <port> --produce-every <seconds> --api <port>` also enables `POST /tx` and `GET /pending/{address}`. Accepted signed transactions enter this node's mempool and can be included in its next produced block.
+- **Relay mode:** `--peer <address>:<port> --every <seconds> --api <port>` also enables signed `POST /tx`. Transactions accepted by this node are sent to its configured peer during the next peer exchange; `--every` keeps the relay/API process alive for later submissions. This node does not produce blocks in relay mode.
 
 This is a local development API, not a public or LAN endpoint. It does not manage private keys and does not create or sign transactions for wallets.
 
