@@ -99,8 +99,11 @@ int main() {
 
     // An otherwise valid but expired transaction is rejected by the same mempool admission path.
     {
+        const auto later = std::chrono::duration_cast<std::chrono::seconds>(
+            std::chrono::system_clock::now().time_since_epoch()).count();
+        CHECK(producer.append_block({}, later).ok);
         Transaction expired = transfer(alice, bob.address, 7, 1);
-        expired.expiry_height = 0;
+        expired.expiry_height = 1;
         CHECK(sign(alice.sk, expired.signable_bytes(), expired.signature));
         Pair p; CHECK(pair_open(p));
         PlainTransport sending(p.sender), receiving(p.receiver);
