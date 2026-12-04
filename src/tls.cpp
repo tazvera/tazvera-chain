@@ -131,8 +131,8 @@ int remaining_ms(Deadline deadline) {
  // Nonblocking I/O plus select() makes each retry share the same absolute deadline.
 class NonBlockingGuard {
     socket_t fd_{kInvalidSocket};
-#ifdef _WIN32
     bool active_{false};
+#ifdef _WIN32
 #else
     int old_flags_{-1};
 #endif
