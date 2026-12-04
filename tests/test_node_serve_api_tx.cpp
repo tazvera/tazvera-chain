@@ -178,7 +178,9 @@ int main() {
         const std::string relay_chain_file = dir + "/relay-node.json";
         CHECK(save_chain_json(fresh, producer_chain_file, &err));
         CHECK(save_chain_json(fresh, relay_chain_file, &err));
-        const std::uint16_t peer_port = free_port(), api_port = free_port();
+        const std::uint16_t peer_port = free_port();
+        std::uint16_t api_port = free_port();
+        while (api_port == peer_port) api_port = free_port();
         const std::string producer_log = dir + "/relay-producer.log";
         const std::string relay_log = dir + "/relay-node.log";
         int producer_rc = -1, relay_rc = -1;

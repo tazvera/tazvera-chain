@@ -611,8 +611,8 @@ int main(int argc, char** argv) {
             if (produce_every == 0 && peer_port.empty())
                 return usage_error("--api with --serve needs --produce-every; with --peer it accepts transactions for upstream relay");
             if (!parse_port(api_port_text, api_port)) return usage_error("--api port must be a decimal number between 1 and 65535");
-            if (peer_port.empty() && api_port == port)
-                return usage_error("--api and the local peer-listening port cannot use the same port");
+            if (api_port == port)
+                return usage_error("--api port must differ from the peer port");
         }
         // The chain and the pool are shared with the API threads. The serve loop is the only writer of the chain: it
         // takes chain_lock exclusively for each change; the API takes it shared. Order everywhere: chain, then pool.
