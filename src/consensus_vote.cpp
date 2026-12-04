@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <limits>
 #include <type_traits>
 
@@ -64,7 +65,10 @@ bool valid_shape(const VoteMessage& vote, std::string* why) {
 template <typename T>
 void put_le(std::vector<std::uint8_t>& out, std::size_t offset, T value) {
     using U = std::make_unsigned_t<T>;
-    const U bits = static_cast<U>(value);
+    const U bits = [] (T v) {
+        if constexpr (std::is_signed_v<T>) return std::bit_cast<U>(v);
+        else return static_cast<U>(v);
+    }(value);
     for (std::size_t i = 0; i < sizeof(T); ++i)
         out[offset + i] = static_cast<std::uint8_t>((bits >> (i * 8U)) & static_cast<U>(0xff));
 }
@@ -75,7 +79,8 @@ T get_le(std::span<const std::uint8_t> bytes, std::size_t offset) {
     U value = 0;
     for (std::size_t i = 0; i < sizeof(T); ++i)
         value |= static_cast<U>(bytes[offset + i]) << (i * 8U);
-    return static_cast<T>(value);
+    if constexpr (std::is_signed_v<T>) return std::bit_cast<T>(value);
+    else return static_cast<T>(value);
 }
 
 std::vector<std::uint8_t> encode_unchecked(const VoteMessage& vote) {
