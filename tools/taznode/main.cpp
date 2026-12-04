@@ -1212,7 +1212,7 @@ int main(int argc, char** argv) {
                     : taz::outbound_retry_delay_seconds(every, failures);
                 if (round_ok) {
                     std::cout << "taznode: round " << round << " done, our height is "
-                              << chain.height() << "; waiting " << retry_delay << "s\n";
+                              << chain.height() << "; waiting " << retry_delay << "s" << std::endl;
                 } else {
                     std::cout << "taznode: retrying after " << retry_delay
                               << "s (exponential backoff after " << failures << " consecutive failure(s))\n";
