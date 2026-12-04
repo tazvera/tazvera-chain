@@ -68,6 +68,7 @@ std::string encode_hello(const Hello& hello) {
     out += "root=" + to_hex(hello.state_root) + "\n";
     out += "tip=" + to_hex(hello.tip_hash) + "\n";
     out += "nonce=" + to_hex(hello.nonce) + "\n";
+    if (hello.has_address) out += "address=" + to_hex(hello.address) + "\n";
     if (hello_has_identity(hello)) {
         out += "pubkey=" + to_hex(hello.pubkey) + "\n";
         if (!all_zero(hello.signature)) out += "signature=" + to_hex(hello.signature) + "\n";
@@ -84,6 +85,12 @@ std::string hello_signable_bytes(const Hello& hello) {
 
 bool sign_hello(Hello& hello, const PrivKey& private_seed) {
     if (!public_from_private(private_seed, hello.pubkey)) return false;
+    // New signed peers announce the address derived from their identity key. An explicitly supplied claim is
+    // preserved so check_peer() can reject a signed but false claim. Old wire messages may omit this field.
+    if (!hello.has_address) {
+        hello.address = address_from_pubkey(hello.pubkey);
+        hello.has_address = true;
+    }
     const std::string bytes = hello_signable_bytes(hello);
     return sign(private_seed, std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(bytes.data()),
                                                            bytes.size()),
@@ -125,7 +132,7 @@ bool decode_hello(std::string_view text, Hello& out, std::string* why) {
 
     Hello parsed;
     bool have_proto = false, have_chain = false, have_genesis = false, have_height = false;
-    bool have_root = false, have_tip = false, have_pubkey = false, have_signature = false, have_nonce = false;
+    bool have_root = false, have_tip = false, have_pubkey = false, have_signature = false, have_nonce = false, have_address = false;
     for (std::size_t i = 1; i < lines.size(); ++i) {
         const std::string& line = lines[i];
         if (line.empty()) continue;
@@ -164,6 +171,11 @@ bool decode_hello(std::string_view text, Hello& out, std::string* why) {
             if (have_nonce) return fail("duplicate nonce");
             if (!parse_hex32(value, parsed.nonce)) return fail("nonce must be 64 hex characters");
             have_nonce = true;
+        } else if (key == "address") {
+            if (have_address) return fail("duplicate address");
+            if (!parse_hex_n(value, parsed.address)) return fail("address must be 40 hex characters");
+            parsed.has_address = true;
+            have_address = true;
         } else if (key == "pubkey") {
             if (have_pubkey) return fail("duplicate pubkey");
             if (!parse_hex32(value, parsed.pubkey)) return fail("pubkey must be 64 hex characters");
@@ -195,6 +207,11 @@ HandshakeDecision check_peer(const Hello& ours, const Hello& theirs) {
     // v9.2: the same nonce as ours means our own hello was bounced back (reflection). The transcript is ordered by nonce,
     // so it cannot tell the two sides apart; this rule is what stops our own proof from being believed.
     if (theirs.nonce == ours.nonce) return {false, "peer nonce equals ours (reflected hello)"};
+    if (theirs.has_address) {
+        if (!hello_has_identity(theirs)) return {false, "peer announced an address without an identity key"};
+        if (address_from_pubkey(theirs.pubkey) != theirs.address)
+            return {false, "peer address does not match its public key"};
+    }
     return {true, {}};
 }
 
