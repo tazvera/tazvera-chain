@@ -114,7 +114,7 @@ For four equal validators, a commit requires **3 of 4** precommit votes (strictl
 
 ## 8. Implementation plan in slices
 
-**Approval gate:** this is a plan only. Do not start consensus implementation until the owner explicitly approves the plan. Keep each slice on its own fresh branch/PR, add failing tests before the implementation fix, do not weaken existing tests, and require green CI before merging or starting the next slice. No slice may touch `src/`, `tests/`, `include/taz/net.hpp` (or `net.hpp`), or any `taznode` file unless a later, separately approved implementation task explicitly changes that boundary. The current task changes documentation only.
+**Approval gate:** this is a plan only. Do not start consensus implementation until the owner explicitly approves the plan. Keep each slice on its own fresh branch/PR, add failing tests before the implementation fix, do not weaken existing tests, and require green CI before merging or starting the next slice. This documentation task does not touch `src/`, `tests/`, `include/taz/net.hpp` (or `net.hpp`), or any `taznode` file. Future implementation PRs must declare their exact file scope and receive separate approval before touching protected node/network files; tests for an approved slice must be added in that slice's test scope.
 
 Before Slice 1, record the exact upstream CometBFT/Tendermint specification and version whose safety rules will be followed. Do not invent a custom lock/unlock or valid-round protocol.
 
