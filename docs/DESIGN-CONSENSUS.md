@@ -1,6 +1,6 @@
 # Consensus and Finality Design
 
-**Status:** owner decisions recorded; design and implementation plan only. No consensus code or tests are implemented by this document.
+**Status:** owner decisions recorded. Slice 1 vote-message implementation is merged; Slice 2 validator-manifest implementation is under review in PR #162. No consensus state machine, certificate, or finality enforcement exists yet.
 
 **Baseline reviewed:** docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.
 
@@ -126,7 +126,7 @@ Before Slice 1, record the exact upstream CometBFT/Tendermint specification and 
 
 ### Slice 1 — canonical vote message format and standalone validation
 
-**Smallest independently testable first step.** Specify and implement only the vote data type, canonical bounded encoding/decoding, signing bytes, and pure validation helpers in a newly approved, isolated consensus module. Do not add a running consensus state machine, networking, block acceptance, or finality in this slice.
+**Completed in PR #161.** The isolated vote module implements the vote data type, canonical bounded encoding/decoding, signing bytes, and pure validation helpers. It does not add a running consensus state machine, networking, block acceptance, or finality.
 
 - Vote fields: chain ID, genesis commitment, height, round, step (PREVOTE or PRECOMMIT), block hash or explicit nil target, validator identity, and signature. The exact signed domain must be unambiguous and domain-separated.
 - Validation checks: canonical encoding; maximum message size; valid field ranges; supported step; correct chain/genesis domain; known validator identity; signature correctness; and rejection of malformed, truncated, non-canonical, or trailing-byte encodings.
@@ -135,9 +135,13 @@ Before Slice 1, record the exact upstream CometBFT/Tendermint specification and 
 
 ### Slice 2 — fixed validator set and genesis commitment
 
-- Define the four validator identities and equal voting power in a deterministic protocol-4 genesis manifest. Compute and verify the canonical validator-set hash. Reject duplicate identities, invalid keys, non-four-member sets, and non-equal voting power for this phase.
-- Freeze the set for the lifetime of this protocol-4 genesis; there is no runtime update operation.
-- **Tests:** deterministic manifest/hash across repeated runs; field/order canonicalization; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; a changed identity or power changes the hash; protocol-3 genesis remains unchanged; protocol-4 nodes reject a mismatched validator-set commitment.
+**Implementation under review in PR #162.** This slice defines the manifest and commitment primitive only; it does not yet connect that commitment to protocol-4 block/genesis loading or enable consensus.
+
+- The manifest contains exactly four unique validator addresses and Ed25519 public keys, each with voting power exactly 1. Each address must match its public key.
+- Canonical encoding is fixed-size, versioned, and sorted by validator address. The validator-set hash is SHA-256 over the canonical bytes with the dedicated `TAZVERA/CONSENSUS/VALIDATOR-SET/v1` domain.
+- The set is immutable for this protocol-4 genesis; no runtime update operation is provided.
+- **Tests:** deterministic manifest/hash across repeated runs; order-independent canonical encoding; encode/decode round-trip; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; invalid keys and address mismatch rejected; malformed/truncated/oversized encodings rejected; identity changes alter the commitment; commitment mismatch rejected; protocol-3 genesis remains unchanged.
+- **Not yet included:** no protocol-version bump, no protocol-4 genesis loader or block metadata integration, no validator-set persistence/networking, and no finality claim. These belong to later separately scoped slices.
 
 ### Slice 3 — protocol-4 block metadata and commit-certificate format
 
