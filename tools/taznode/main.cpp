@@ -63,6 +63,7 @@ constexpr const char* kUsage =
     "                            also POST /tx, a signed transaction that this node puts into its next block\n"
     "  --api-allow-origin <origin> allow exact browser Origin (repeatable; default: none)\n"
     "  --max-peers <n>           how many peers --serve accepts before stopping (default 5)\n"
+    "  --sync-budget-blocks <n>  process-wide inbound sync block-work units per 60s (default 800; range 1..1000000)\n"
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
     "  --tls-cert <path>         TLS local certificate PEM (requires --tls-key and one peer trust option)\n"
     "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
@@ -185,6 +186,8 @@ int main(int argc, char** argv) {
     std::vector<std::string> api_allow_origins;
     std::string max_peers_text;
     std::string serve_timeout_text;
+    std::string sync_budget_blocks_text;
+    bool seen_sync_budget_blocks = false;
     std::string produce_every_text;   // --produce-every
     std::string producers_text, slot_seconds_text;   // --producers, --slot-seconds (only with --init-genesis)
     bool seen_producers = false, seen_slot_seconds = false;
@@ -257,6 +260,12 @@ int main(int argc, char** argv) {
             continue;
         }
         if (a == "--max-peers" && i + 1 < argc) { max_peers_text = argv[++i]; continue; }
+        if (a == "--sync-budget-blocks" && i + 1 < argc) {
+            if (seen_sync_budget_blocks) return usage_error("--sync-budget-blocks was given twice");
+            seen_sync_budget_blocks = true;
+            sync_budget_blocks_text = argv[++i];
+            continue;
+        }
         if (a == "--serve-timeout" && i + 1 < argc) { serve_timeout_text = argv[++i]; continue; }
         if (a == "--every" && i + 1 < argc) { every_text = argv[++i]; continue; }
         if (a == "--retries" && i + 1 < argc) { retries_text = argv[++i]; continue; }
@@ -307,6 +316,16 @@ int main(int argc, char** argv) {
             seen_transfer_asset = true; transfer_asset_spec = argv[++i]; continue;
         }
         return usage_error("unknown argument \"" + a + "\"");
+    }
+    std::size_t sync_budget_block_limit = 800;
+    if (seen_sync_budget_blocks) {
+        std::uint64_t parsed = 0;
+        const char* begin = sync_budget_blocks_text.data();
+        const char* end = begin + sync_budget_blocks_text.size();
+        const auto result = std::from_chars(begin, end, parsed);
+        if (result.ec != std::errc{} || result.ptr != end || parsed == 0 || parsed > 1000000)
+            return usage_error("--sync-budget-blocks must be a decimal number from 1 to 1000000");
+        sync_budget_block_limit = static_cast<std::size_t>(parsed);
     }
     if (!api_allow_origins.empty() && api_port_text.empty())
         return usage_error("--api-allow-origin requires --api");
@@ -644,7 +663,9 @@ int main(int argc, char** argv) {
         // message each. The receiver knows how many to expect from the hello heights, so no end marker is
         // needed, and every block goes through accept_block() — the same validation a block from disk gets.
         constexpr std::uint64_t kMaxBlocksPerSync = 200;   // keeps one conversation short; the next poll continues
-        taz::GlobalSyncBudget global_sync_budget;          // one aggregate budget shared across all peer sessions
+        taz::GlobalSyncBudget::Config sync_budget_config;
+        sync_budget_config.max_blocks_per_window = sync_budget_block_limit;
+        taz::GlobalSyncBudget global_sync_budget(sync_budget_config); // one aggregate budget shared across all peer sessions
         // announced is the height this node put in the hello, and it is what the receiver counted with. Using
         // chain.height() here instead would send one block too many whenever this node produced a block between
         // the hello and the send, and that extra block would sit in the socket and be read as the next
@@ -711,7 +732,8 @@ int main(int argc, char** argv) {
                     break;
                 }
                 if (!global_sync_budget.consume(payload.size())) {
-                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or 800 blocks per 60-second window); retry after the window resets\n";
+                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or "
+                              << sync_budget_block_limit << " blocks per 60-second window); retry after the window resets\n";
                     ok = false;
                     break;
                 }
@@ -1002,7 +1024,8 @@ int main(int argc, char** argv) {
                 // Fork comparison replays the local prefix before checking the received tip.
                 const std::size_t fork_replay_blocks = static_cast<std::size_t>(chain.height());
                 if (!global_sync_budget.consume(payload.size(), fork_replay_blocks)) {
-                    std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the 800-unit/60-second cap; refusing safely\n";
+                    std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the "
+                              << sync_budget_block_limit << "-unit/60-second cap; refusing safely\n";
                     return false;
                 }
                 taz::Block theirs_tip;

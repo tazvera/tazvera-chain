@@ -130,6 +130,17 @@ int main() {
         CHECK(budget.used_blocks() == 2);
     }
 
+    // The production default is exactly 800 block-work units per 60-second window.
+    // Reaching the cap is allowed; the next block is refused without increasing usage.
+    {
+        GlobalSyncBudget budget;
+        for (std::size_t i = 0; i < 800; ++i)
+            CHECK(budget.consume(0, 1, start));
+        CHECK(budget.used_blocks() == 800);
+        CHECK(!budget.consume(0, 1, start + 1s));
+        CHECK(budget.used_blocks() == 800);
+    }
+
     // A single oversized payload must not partially consume either counter.
     {
         GlobalSyncBudget::Config cfg;
@@ -156,7 +167,7 @@ int main() {
     }
 
     if (failures == 0) {
-        std::cout << "peer rate-limit tests: all passed (9 cases)\n";
+        std::cout << "peer rate-limit tests: all passed (10 cases)\n";
         return 0;
     }
     std::cerr << "peer rate-limit tests: " << failures << " failure(s)\n";

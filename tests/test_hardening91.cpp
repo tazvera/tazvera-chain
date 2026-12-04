@@ -195,8 +195,10 @@ static void f1_syncs_when_peer_is_more_than_1000_blocks_ahead() {
     const std::uint16_t port = free_port();
     const std::string server_out = (dir / "server.out").string();
     const std::string chain_arg = " --chain \"" + (dir / "behind.json").string() + "\" --expect-genesis " + pin(behind);
+    // This regression is about catching up across six bounded sessions; raise only the operator budget,
+    // while keeping the 1001-block height assertion and all per-session limits unchanged.
     const std::string server = node() + chain_arg + " --serve " + std::to_string(port) +
-                               " --max-peers 6 --serve-timeout 60";
+                               " --max-peers 6 --serve-timeout 60 --sync-budget-blocks 2000";
     CHECK(run_in_background(server, server_out));
     CHECK(wait_for(server_out, "listening", 10));
     // Six successful connections are needed: five batches of 200 and one batch of 1.
