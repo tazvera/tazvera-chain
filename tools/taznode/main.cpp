@@ -1361,6 +1361,7 @@ int main(int argc, char** argv) {
                 }
             }
         }
+        if (serve_api) api.stop();
         taz::net_cleanup();
         return all_ok ? 0 : 3;
     }
