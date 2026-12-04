@@ -63,6 +63,7 @@ constexpr const char* kUsage =
     "                            also POST /tx, a signed transaction that this node puts into its next block\n"
     "  --api-allow-origin <origin> allow exact browser Origin (repeatable; default: none)\n"
     "  --max-peers <n>           how many peers --serve accepts before stopping (default 5)\n"
+    "  --sync-budget-blocks <n>  process-wide inbound sync block-work units per 60s (default 800; range 1..1000000)\n"
     "  --serve-timeout <s>       stop waiting for peers after this many seconds (default: no limit)\n"
     "  --tls-cert <path>         TLS local certificate PEM (requires --tls-key and one peer trust option)\n"
     "  --tls-key <path>          TLS local private key PEM; never generated automatically\n"
@@ -186,6 +187,8 @@ int main(int argc, char** argv) {
     std::vector<std::string> api_allow_origins;
     std::string max_peers_text;
     std::string serve_timeout_text;
+    std::string sync_budget_blocks_text;
+    bool seen_sync_budget_blocks = false;
     std::string produce_every_text;   // --produce-every
     std::string producers_text, slot_seconds_text;   // --producers, --slot-seconds (only with --init-genesis)
     bool seen_producers = false, seen_slot_seconds = false;
@@ -259,6 +262,12 @@ int main(int argc, char** argv) {
             continue;
         }
         if (a == "--max-peers" && i + 1 < argc) { max_peers_text = argv[++i]; continue; }
+        if (a == "--sync-budget-blocks" && i + 1 < argc) {
+            if (seen_sync_budget_blocks) return usage_error("--sync-budget-blocks was given twice");
+            seen_sync_budget_blocks = true;
+            sync_budget_blocks_text = argv[++i];
+            continue;
+        }
         if (a == "--serve-timeout" && i + 1 < argc) { serve_timeout_text = argv[++i]; continue; }
         if (a == "--every" && i + 1 < argc) { every_text = argv[++i]; continue; }
         if (a == "--retries" && i + 1 < argc) { retries_text = argv[++i]; continue; }
@@ -315,6 +324,16 @@ int main(int argc, char** argv) {
             seen_transfer_asset = true; transfer_asset_spec = argv[++i]; continue;
         }
         return usage_error("unknown argument \"" + a + "\"");
+    }
+    std::size_t sync_budget_block_limit = 800;
+    if (seen_sync_budget_blocks) {
+        std::uint64_t parsed = 0;
+        const char* begin = sync_budget_blocks_text.data();
+        const char* end = begin + sync_budget_blocks_text.size();
+        const auto result = std::from_chars(begin, end, parsed);
+        if (result.ec != std::errc{} || result.ptr != end || parsed == 0 || parsed > 1000000)
+            return usage_error("--sync-budget-blocks must be a decimal number from 1 to 1000000");
+        sync_budget_block_limit = static_cast<std::size_t>(parsed);
     }
     if (!api_allow_origins.empty() && api_port_text.empty())
         return usage_error("--api-allow-origin requires --api");
@@ -656,6 +675,9 @@ int main(int argc, char** argv) {
         // message each. The receiver knows how many to expect from the hello heights, so no end marker is
         // needed, and every block goes through accept_block() — the same validation a block from disk gets.
         constexpr std::uint64_t kMaxBlocksPerSync = 200;   // keeps one conversation short; the next poll continues
+        taz::GlobalSyncBudget::Config sync_budget_config;
+        sync_budget_config.max_blocks_per_window = sync_budget_block_limit;
+        taz::GlobalSyncBudget global_sync_budget(sync_budget_config); // one aggregate budget shared across all peer sessions
         // announced is the height this node put in the hello, and it is what the receiver counted with. Using
         // chain.height() here instead would send one block too many whenever this node produced a block between
         // the hello and the send, and that extra block would sit in the socket and be read as the next
@@ -721,6 +743,12 @@ int main(int argc, char** argv) {
                     ok = false;
                     break;
                 }
+                if (!global_sync_budget.consume(payload.size())) {
+                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or "
+                              << sync_budget_block_limit << " blocks per 60-second window); retry after the window resets\n";
+                    ok = false;
+                    break;
+                }
                 bytes += payload.size();
                 taz::Block block;
                 std::string why;
@@ -775,9 +803,11 @@ int main(int argc, char** argv) {
         // on our chain or misbehaves; the caller decides whether that ends the program or just this peer.
         // Returns true only when the peer proved an identity (or none was required) and the exchange finished.
         // The serve loop counts that, not the bare fact that a socket opened.
+        taz::AuthenticatedPeerSyncLimiter authenticated_sync_limits;
         auto handle_peer = [&](taz::Transport& sock, bool we_speak_first, taz::Deadline deadline) -> bool {
             taz::Hello ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
             taz::Hello theirs;
+            std::string authenticated_peer_id;
             if (require_identity) {
                 // Strict mode uses the shared, tested API: it refreshes our nonce, signs the hello, checks the
                 // peer's hello, and verifies the connection-bound identity proof. The CLI still performs the
@@ -787,8 +817,9 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: authenticated handshake refused: " << net_err << "\n";
                     return false;
                 }
+                authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs.pubkey));
                 std::cout << "taznode: peer identity="
-                          << taz::to_hex(taz::address_from_pubkey(theirs.pubkey))
+                          << authenticated_peer_id
                           << " (proof verified on this connection)\n";
             } else {
                 // Optional-identity mode intentionally retains anonymous-peer compatibility. It still verifies
@@ -875,7 +906,8 @@ int main(int argc, char** argv) {
                         std::cerr << "taznode: the peer's identity proof does not verify; refused\n";
                         return false;
                     }
-                    std::cout << "taznode: peer identity=" << taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey))
+                    authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey));
+                    std::cout << "taznode: peer identity=" << authenticated_peer_id
                               << " (proof verified on this connection)\n";
                 }
             }
@@ -897,6 +929,16 @@ int main(int argc, char** argv) {
                     }
                     return false;
                 }
+            }
+
+            // Charge authenticated peers only after the connection-bound proof and allowlist check. Anonymous
+            // peers remain covered by the pre-authentication source-IP limiter.
+            if (!we_speak_first && !authenticated_peer_id.empty() &&
+                !authenticated_sync_limits.allow(authenticated_peer_id)) {
+                const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
+                std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\n";
+                (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
+                return false;
             }
 
             // A refusal must be visible to the other side. Without this the connecting node had already read its
@@ -955,14 +997,16 @@ int main(int argc, char** argv) {
                 return false;
             }
             {
+                // One absolute deadline covers the entire fork-tip exchange, including both sends and reads.
+                const taz::Deadline fork_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
                 const std::string want = std::to_string(chain.height());
-                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err, deadline)) {
+                if (!taz::send_message(sock, taz::kMsgWant, want, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
                 std::uint8_t type = 0;
                 std::string payload;
-                if (!taz::recv_message(sock, type, payload, &net_err, deadline)) {
+                if (!taz::recv_message(sock, type, payload, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -971,11 +1015,11 @@ int main(int argc, char** argv) {
                               << static_cast<int>(type) << "\n";
                     return false;
                 }
-                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err, deadline)) {
+                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
-                if (!taz::recv_message(sock, type, payload, &net_err, deadline)) {
+                if (!taz::recv_message(sock, type, payload, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -987,6 +1031,13 @@ int main(int argc, char** argv) {
                 if (type != taz::kMsgBlocks) {
                     std::cerr << "taznode: expected the peer's tip block, got message type "
                               << static_cast<int>(type) << "\n";
+                    return false;
+                }
+                // Fork comparison replays the local prefix before checking the received tip.
+                const std::size_t fork_replay_blocks = static_cast<std::size_t>(chain.height());
+                if (!global_sync_budget.consume(payload.size(), fork_replay_blocks)) {
+                    std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the "
+                              << sync_budget_block_limit << "-unit/60-second cap; refusing safely\n";
                     return false;
                 }
                 taz::Block theirs_tip;
