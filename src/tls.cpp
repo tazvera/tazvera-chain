@@ -15,6 +15,8 @@
 #else
 #include <sys/socket.h>
 #include <sys/time.h>
+#include <fcntl.h>
+#include <unistd.h>
 #endif
 
 #include <algorithm>
@@ -123,6 +125,69 @@ int remaining_ms(Deadline deadline) {
     const auto left = std::chrono::duration_cast<std::chrono::milliseconds>(
         deadline - std::chrono::steady_clock::now()).count();
     return left <= 0 ? 1 : static_cast<int>(left);
+}
+
+ // OpenSSL's blocking SSL_write can restart the OS send timeout after each partial write.
+ // Nonblocking I/O plus select() makes each retry share the same absolute deadline.
+class NonBlockingGuard {
+    socket_t fd_{kInvalidSocket};
+#ifdef _WIN32
+    bool active_{false};
+#else
+    int old_flags_{-1};
+#endif
+public:
+    explicit NonBlockingGuard(socket_t fd) : fd_(fd) {
+#ifdef _WIN32
+        u_long enabled = 1;
+        active_ = (::ioctlsocket(static_cast<SOCKET>(fd_), FIONBIO, &enabled) == 0);
+#else
+        old_flags_ = ::fcntl(fd_, F_GETFL, 0);
+        if (old_flags_ >= 0) active_ = (::fcntl(fd_, F_SETFL, old_flags_ | O_NONBLOCK) == 0);
+#endif
+    }
+    ~NonBlockingGuard() {
+#ifdef _WIN32
+        if (active_) { u_long disabled = 0; (void)::ioctlsocket(static_cast<SOCKET>(fd_), FIONBIO, &disabled); }
+#else
+        if (active_) (void)::fcntl(fd_, F_SETFL, old_flags_);
+#endif
+    }
+    bool ready() const noexcept {
+#ifdef _WIN32
+        return active_;
+#else
+        return old_flags_ >= 0 && active_;
+#endif
+    }
+};
+
+bool wait_socket(socket_t fd, bool write_ready, Deadline deadline) {
+    for (;;) {
+        if (expired(deadline)) return false;
+        const int ms = remaining_ms(deadline);
+        fd_set fds;
+        FD_ZERO(&fds);
+#ifdef _WIN32
+        FD_SET(static_cast<SOCKET>(fd), &fds);
+#else
+        FD_SET(fd, &fds);
+#endif
+        timeval tv{};
+        tv.tv_sec = ms / 1000;
+        tv.tv_usec = (ms % 1000) * 1000;
+#ifdef _WIN32
+        const int rc = ::select(0, write_ready ? nullptr : &fds, write_ready ? &fds : nullptr, nullptr, &tv);
+#else
+        const int rc = ::select(fd + 1, write_ready ? nullptr : &fds, write_ready ? &fds : nullptr, nullptr, &tv);
+#endif
+        if (rc > 0) return true;
+        if (rc == 0) return false;
+#ifndef _WIN32
+        if (errno == EINTR) continue;
+#endif
+        return false;
+    }
 }
 
 struct CtxDeleter { void operator()(SSL_CTX* p) const { if (p) SSL_CTX_free(p); } };
@@ -447,19 +512,24 @@ Hash32 TlsContext::Conn::peer_certificate_fingerprint() const {
 
 bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
-    TimeoutGuard guard(fd);
+    TimeoutGuard timeout_guard(fd);
+    NonBlockingGuard nonblocking_guard(fd);
+    if (!nonblocking_guard.ready()) {
+        if (error) *error = "could not make the socket nonblocking for TLS I/O";
+        return false;
+    }
     std::size_t sent = 0;
     while (sent < bytes.size()) {
         if (expired(deadline)) { if (error) *error = "TLS write deadline expired"; return false; }
-        if (!apply_socket_timeout(fd, remaining_ms(deadline))) {
-            if (error) *error = "could not set the socket timeout for TLS I/O";
-            return false;
-        }
         const int n = SSL_write(impl_->ssl.get(), bytes.data() + sent,
                                 static_cast<int>(std::min<std::size_t>(bytes.size() - sent, 1u << 20)));
         if (n > 0) { sent += static_cast<std::size_t>(n); continue; }
         const int code = SSL_get_error(impl_->ssl.get(), n);
-        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) continue;
+        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) {
+            if (wait_socket(fd, code == SSL_ERROR_WANT_WRITE, deadline)) continue;
+            if (error) *error = expired(deadline) ? "TLS write deadline expired" : "TLS write timed out";
+            return false;
+        }
         if (error) {
             *error = ran_out_of_time(code, deadline)
                          ? "TLS write deadline expired"
@@ -473,21 +543,27 @@ bool TlsContext::Conn::send_all(std::string_view bytes, std::string* error, Dead
 
 bool TlsContext::Conn::recv_exact(std::size_t count, std::string& out, std::string* error, Deadline deadline) {
     const socket_t fd = SSL_get_fd(impl_->ssl.get());
-    TimeoutGuard guard(fd);
+    TimeoutGuard timeout_guard(fd);
+    NonBlockingGuard nonblocking_guard(fd);
+    if (!nonblocking_guard.ready()) {
+        if (error) *error = "could not make the socket nonblocking for TLS I/O";
+        out.clear();
+        return false;
+    }
     out.assign(count, '\0');
     std::size_t got = 0;
     while (got < count) {
         if (expired(deadline)) { out.clear(); if (error) *error = "TLS read deadline expired"; return false; }
-        if (!apply_socket_timeout(fd, remaining_ms(deadline))) {
-            if (error) *error = "could not set the socket timeout for TLS I/O";
-            out.clear();
-            return false;
-        }
         const int n = SSL_read(impl_->ssl.get(), &out[got],
                                static_cast<int>(std::min<std::size_t>(count - got, 1u << 20)));
         if (n > 0) { got += static_cast<std::size_t>(n); continue; }
         const int code = SSL_get_error(impl_->ssl.get(), n);
-        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) continue;
+        if (code == SSL_ERROR_WANT_READ || code == SSL_ERROR_WANT_WRITE) {
+            if (wait_socket(fd, code == SSL_ERROR_WANT_WRITE, deadline)) continue;
+            if (error) *error = expired(deadline) ? "TLS read deadline expired" : "TLS read timed out";
+            out.clear();
+            return false;
+        }
         if (error) {
             *error = ran_out_of_time(code, deadline)
                          ? "TLS read deadline expired"
