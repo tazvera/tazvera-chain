@@ -11,6 +11,8 @@ std::string to_json(const Chain& chain);
 // v9.0: one block, in the same shape the file format uses for a block. Needed by block-by-block sync,
 // which sends the blocks a peer is missing instead of the whole chain.
 std::string block_to_json(const Block& block);
+// Canonical transaction object in the same format used by blocks and POST /tx.
+std::string transaction_to_json(const Transaction& tx);
 
 enum class EntryKind {
     Sent,        // transfer that arrived at once

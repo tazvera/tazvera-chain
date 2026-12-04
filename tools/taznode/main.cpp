@@ -12,6 +12,7 @@
 #include "taz/auth.hpp"
 #include "taz/api.hpp"
 #include "taz/mempool.hpp"
+#include "taz/tx_relay.hpp"
 #include "taz/peer_limits.hpp"
 #include "taz/tls.hpp"
 #include "taz/tls_transport.hpp"
@@ -605,8 +606,8 @@ int main(int argc, char** argv) {
         std::uint16_t api_port = 0;
         const bool serve_api = !api_port_text.empty();
         if (serve_api) {
-            if (produce_every == 0)
-                return usage_error("--api with --serve needs --produce-every: this node must make the blocks that carry the transactions it accepts");
+            if (produce_every == 0 && peer_port.empty())
+                return usage_error("--api with --serve needs --produce-every; with --peer it accepts transactions for relay to that peer");
             if (!parse_port(api_port_text, api_port)) return usage_error("--api port must be a decimal number between 1 and 65535");
             if (api_port == port) return usage_error("--api and --serve cannot use the same port");
         }
@@ -615,6 +616,8 @@ int main(int argc, char** argv) {
         std::shared_mutex chain_lock;
         std::mutex pool_lock;
         taz::Mempool pool;
+        taz::TxRelayState tx_relay_state;
+        taz::ApiServer api;
         auto prune_pool = [&]() {
             std::lock_guard<std::mutex> guard(pool_lock);
             pool.prune_stale(chain.state(), chain.height());
@@ -804,7 +807,7 @@ int main(int argc, char** argv) {
         // Returns true only when the peer proved an identity (or none was required) and the exchange finished.
         // The serve loop counts that, not the bare fact that a socket opened.
         taz::AuthenticatedPeerSyncLimiter authenticated_sync_limits;
-        auto handle_peer = [&](taz::Transport& sock, bool we_speak_first, taz::Deadline deadline) -> bool {
+        auto handle_peer = [&](taz::Transport& sock, bool we_speak_first, taz::Deadline deadline, std::string peer_id) -> bool {
             taz::Hello ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
             taz::Hello theirs;
             std::string authenticated_peer_id;
@@ -967,6 +970,28 @@ int main(int argc, char** argv) {
                       << " protocol=" << theirs.protocol_version
                       << " height=" << theirs.best_height
                       << " genesis=" << taz::to_hex(theirs.genesis_commitment) << "\n";
+            auto relay_transactions = [&]() -> bool {
+                const std::string relay_peer_id = authenticated_peer_id.empty() ? peer_id : authenticated_peer_id;
+                if (we_speak_first) {
+                    std::vector<taz::Transaction> pending;
+                    { std::lock_guard<std::mutex> guard(pool_lock); pending = pool.get_pending(pool.size()); }
+                    if (!taz::send_tx_relay_batch(sock, pending, tx_relay_state, relay_peer_id, &net_err)) {
+                        std::cerr << "taznode: transaction relay deferred: " << net_err << "\n";
+                        return true;
+                    }
+                } else {
+                    taz::TxRelayStats stats;
+                    if (!taz::receive_tx_relay_batch(sock, chain, pool, chain_lock, pool_lock,
+                                                     tx_relay_state, relay_peer_id, stats, &net_err)) {
+                        std::cerr << "taznode: transaction relay rejected: " << net_err << "\n";
+                        return false;
+                    }
+                    if (stats.accepted || stats.duplicates || stats.rejected)
+                        std::cout << "taznode: relayed transactions accepted=" << stats.accepted
+                                  << " duplicate=" << stats.duplicates << " rejected=" << stats.rejected << "\n";
+                }
+                return true;
+            };
             // Both sides can see the same two hellos, so this decision is symmetric: when the height and the
             // state root agree there is nothing to send in either direction, and re-sending the whole chain
             // every few seconds would be pure waste.
@@ -975,7 +1000,7 @@ int main(int argc, char** argv) {
             const taz::Hash32 our_tip = chain.blocks().empty() ? taz::Hash32{} : chain.blocks().back().hash();
             if (theirs.best_height == chain.height() && theirs.tip_hash == our_tip) {
                 std::cout << "taznode: already in sync at height " << chain.height() << "; nothing to send\n";
-                return true;
+                return relay_transactions();
             }
             // The hello height is not a per-connection work budget. send_blocks/receive_blocks already cap
             // each exchange at kMaxBlocksPerSync (200 blocks, plus time and byte budgets). Refusing a peer
@@ -983,10 +1008,14 @@ int main(int argc, char** argv) {
             // Let one bounded batch through; --every reconnects and continues from the newly saved height.
             // Both sides see the same two hellos, so both compute the same direction: the one that is ahead
             // sends, the one that is behind receives. Nobody waits for data the other decided not to send.
-            if (chain.height() > theirs.best_height)
-                return send_blocks(sock, theirs.best_height, ours.best_height);
-            if (theirs.best_height > chain.height())
-                return receive_blocks(sock, theirs.best_height - chain.height());
+            if (chain.height() > theirs.best_height) {
+                if (!send_blocks(sock, theirs.best_height, ours.best_height)) return false;
+                return relay_transactions();
+            }
+            if (theirs.best_height > chain.height()) {
+                if (!receive_blocks(sock, theirs.best_height - chain.height())) return false;
+                return relay_transactions();
+            }
             // Same height, same genesis, different tip: a real fork. Both sides run the same four steps in the
             // same order, so neither can be left waiting: ask, read the peer's ask, answer with our tip, read
             // their tip. Then the rule in fork.cpp decides, and truncate_to() makes the decision real.
@@ -1067,7 +1096,7 @@ int main(int argc, char** argv) {
                 if (fork.choice != taz::ForkChoice::TakeTheirs) {
                     std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
                               << ", keeping our chain\n";
-                    return true;
+                    return relay_transactions();
                 }
                 std::string save_err;
                 if (!taz::save_chain_json(candidate, chain_file, &save_err)) {
@@ -1093,7 +1122,7 @@ int main(int argc, char** argv) {
                 }
                 std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
                           << ", took the peer's chain (tip " << taz::to_hex(chain.blocks().back().hash()) << ")\n";
-                return true;
+                return relay_transactions();
             }
         };
 
@@ -1114,6 +1143,16 @@ int main(int argc, char** argv) {
 
         bool all_ok = true;
         if (!peer_port.empty()) {
+            if (serve_api) {
+                std::string api_err;
+                if (!api.start(chain, pool, taz::ApiServer::ApiLocks{&chain_lock, &pool_lock}, api_port, api_allow_origins, &api_err)) {
+                    std::cerr << "taznode: cannot start HTTP API: " << api_err << "\n";
+                    taz::net_cleanup();
+                    return 3;
+                }
+                std::cout << "taznode: HTTP API listening on 127.0.0.1:" << api.port()
+                          << " (GET, POST /tx; accepted transactions relay to --peer)" << std::endl;
+            }
             // Poll gossip: without threads this node cannot be pushed to, so it pulls. Connect, sync, close,
             // wait, repeat. It is not gossip in the academic sense and it does not scale, but it means a new
             // block reaches the other node without anyone typing a command — which is the point.
@@ -1141,12 +1180,12 @@ int main(int argc, char** argv) {
                                 round_ok = false;
                             } else {
                                 taz::TlsTransport transport(socket, std::move(context), std::move(connection));
-                                round_ok = handle_peer(transport, true, auth_deadline);
+                                round_ok = handle_peer(transport, true, auth_deadline, peer_address);
                             }
                         }
                     } else {
                         taz::PlainTransport transport(socket);
-                        round_ok = handle_peer(transport, true, auth_deadline);
+                        round_ok = handle_peer(transport, true, auth_deadline, peer_address);
                     }
                     socket.close();
                 }
@@ -1177,6 +1216,7 @@ int main(int argc, char** argv) {
                 }
                 std::this_thread::sleep_for(std::chrono::seconds(retry_delay));
             }
+            if (serve_api) api.stop();
         } else {
             taz::Listener listener;
             if (!taz::listen_on(listen_on_address, port, listener, &net_err)) {
@@ -1201,7 +1241,6 @@ int main(int argc, char** argv) {
             // would use up the quota and stop the node.
             std::uint64_t served = 0;
             taz::PeerRateLimiter peer_limits;
-            taz::ApiServer api;
             if (serve_api) {
                 std::string api_err;
                 if (!api.start(chain, pool, taz::ApiServer::ApiLocks{&chain_lock, &pool_lock}, api_port, api_allow_origins, &api_err)) {
@@ -1303,12 +1342,12 @@ int main(int argc, char** argv) {
                             std::cerr << "taznode: TLS peer refused: " << net_err << "\n";
                         } else {
                             taz::TlsTransport transport(peer, std::move(context), std::move(connection));
-                            peer_ok = handle_peer(transport, false, auth_deadline);
+                            peer_ok = handle_peer(transport, false, auth_deadline, peer_ipv4);
                         }
                     }
                 } else {
                     taz::PlainTransport transport(peer);
-                    peer_ok = handle_peer(transport, false, auth_deadline);
+                    peer_ok = handle_peer(transport, false, auth_deadline, peer_ipv4);
                 }
                 peer_limits.record_result(peer_ipv4, peer_ok);
                 if (peer_ok) {

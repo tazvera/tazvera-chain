@@ -42,6 +42,7 @@ add_library(tazcore
     src/chain.cpp
     src/export.cpp
     src/mempool.cpp
+    src/tx_relay.cpp
     src/persist.cpp
     src/startup.cpp
     src/hello.cpp

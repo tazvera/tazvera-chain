@@ -60,6 +60,7 @@ int main() {
         const auto now = std::chrono::duration_cast<std::chrono::seconds>(
             std::chrono::system_clock::now().time_since_epoch()).count();
         CHECK(producer.append_block(included, now).ok);
+        producer_pool.remove_included(included);
         CHECK(producer.blocks().back().transactions.size() == 1);
         CHECK(producer.blocks().back().transactions.front().txid() == tx.txid());
         CHECK(producer.state().balance(bob.address) == 25);
@@ -107,9 +108,10 @@ int main() {
         Pair p; CHECK(pair_open(p));
         PlainTransport sending(p.sender), receiving(p.receiver);
         CHECK(send_message(sending, 250, "future message", &error));
-        std::uint8_t type = 0; std::string payload;
-        CHECK(recv_message(receiving, type, payload, &error));
-        CHECK(type == 250 && payload == "future message");
+        TxRelayStats ignored;
+        CHECK(receive_tx_relay_batch(receiving, producer, producer_pool, producer_chain_lock,
+                                     producer_pool_lock, producer_relay, "legacy-peer", ignored, &error));
+        CHECK(producer_pool.size() == 0);
     }
 
     net_cleanup();
