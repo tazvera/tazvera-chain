@@ -97,6 +97,24 @@ int main() {
         CHECK(bad_stats.rejected == 1);
     }
 
+    // An otherwise valid but expired transaction is rejected by the same mempool admission path.
+    {
+        Transaction expired = transfer(alice, bob.address, 7, 1);
+        expired.expiry_height = 0;
+        CHECK(sign(alice.sk, expired.signable_bytes(), expired.signature));
+        Pair p; CHECK(pair_open(p));
+        PlainTransport sending(p.sender), receiving(p.receiver);
+        TxRelayStats expired_stats;
+        std::thread server([&] {
+            CHECK(receive_tx_relay_batch(receiving, producer, producer_pool, producer_chain_lock,
+                                         producer_pool_lock, producer_relay, "node-A", expired_stats, &error));
+        });
+        CHECK(send_tx_relay_batch(sending, {expired}, source_relay, "node-B", &error));
+        server.join();
+        CHECK(producer_pool.size() == 0);
+        CHECK(expired_stats.rejected == 1);
+    }
+
     // The transaction is not sent back to the peer it arrived from.
     CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-A").empty());
     producer_relay.remember(tx.txid(), "node-C"); // duplicate copies can arrive from more than one neighbour

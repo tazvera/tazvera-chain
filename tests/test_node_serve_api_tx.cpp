@@ -211,7 +211,9 @@ int main() {
         const bool api_ready = wait_for(relay_log, "HTTP API listening on 127.0.0.1:" + std::to_string(api_port), 100);
         CHECK(api_ready);
         CHECK(wait_for(relay_log, "round 1 done", 100));
-        const Transaction relayed = transfer(alice, bob.address, 25, 0);
+        Transaction relayed = transfer(alice, bob.address, 25, 0);
+        relayed.expiry_height = 100; // remains valid after the producer's next sync round
+        resign(relayed, alice);
         CHECK(status(post(api_port, tx_json(relayed))) == 202);
         CHECK(wait_for(producer_log, "transactions=1", 300));
         CHECK(wait_for(producer_log, "served 4 of 4", 300));
