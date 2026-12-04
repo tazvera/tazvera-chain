@@ -185,7 +185,7 @@ int main() {
         const std::string relay_log = dir + "/relay-node.log";
         int producer_rc = -1, relay_rc = -1;
         const std::string producer_cmd = exe + " --chain " + q(producer_chain_file) + " --expect-genesis " + pin +
-            " --serve " + std::to_string(peer_port) + " --produce-every 2 --max-peers 3 --serve-timeout 20 > " +
+            " --serve " + std::to_string(peer_port) + " --produce-every 8 --max-peers 4 --serve-timeout 20 > " +
             q(producer_log) + " 2>&1";
         std::thread producer([&] { producer_rc = run(producer_cmd); });
         const bool listening = wait_for(producer_log, "listening on 127.0.0.1:" + std::to_string(peer_port), 100);
@@ -214,7 +214,7 @@ int main() {
         const Transaction relayed = transfer(alice, bob.address, 25, 0);
         CHECK(status(post(api_port, tx_json(relayed))) == 202);
         CHECK(wait_for(producer_log, "transactions=1", 300));
-        CHECK(wait_for(producer_log, "served 3 of 3", 300));
+        CHECK(wait_for(producer_log, "served 4 of 4", 300));
         producer.join();
         relay.join();
         (void)producer_rc; (void)relay_rc;
