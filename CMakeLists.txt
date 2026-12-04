@@ -36,6 +36,7 @@ find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto SSL)
 
 add_library(tazcore
     src/crypto.cpp
+    src/consensus_vote.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
