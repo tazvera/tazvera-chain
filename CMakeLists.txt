@@ -36,6 +36,7 @@ find_package(OpenSSL 3.0 REQUIRED COMPONENTS Crypto SSL)
 
 add_library(tazcore
     src/crypto.cpp
+    src/consensus_vote.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -125,6 +126,11 @@ add_test(NAME taz_peer_limits_tests COMMAND taz_peer_limits_tests)
 add_executable(taz_hello_tests tests/test_hello.cpp)
 target_link_libraries(taz_hello_tests PRIVATE tazcore)
 add_test(NAME taz_hello_tests COMMAND taz_hello_tests)
+
+# Consensus Slice 1: isolated vote-message encoding and signature validation only.
+add_executable(taz_consensus_vote_tests tests/test_consensus_vote.cpp)
+target_link_libraries(taz_consensus_vote_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_vote_tests COMMAND taz_consensus_vote_tests)
 
 add_executable(taz_startup_tests tests/test_startup.cpp)
 target_link_libraries(taz_startup_tests PRIVATE tazcore)
