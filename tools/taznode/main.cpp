@@ -61,7 +61,7 @@ constexpr const char* kUsage =
     "                            (a chain that declares producers needs the key of one of them); then --max-peers\n"
     "                            does not apply unless given, and --serve-timeout still stops the node\n"
     "  --api <port>              HTTP API on 127.0.0.1 (disabled by default). Alone: read-only, GET only. With --serve and --produce-every:\n"
-    "                            also POST /tx, a signed transaction that this node puts into its next block\n"
+    "                            POST /tx enters this producer's next block; with --peer it enters the pool and relays upstream\n"
     "  --api-allow-origin <origin> allow exact browser Origin (repeatable; default: none)\n"
     "  --max-peers <n>           how many peers --serve accepts before stopping (default 5)\n"
     "  --sync-budget-blocks <n>  process-wide inbound sync block-work units per 60s (default 800; range 1..1000000)\n"

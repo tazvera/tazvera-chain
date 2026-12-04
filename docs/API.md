@@ -1,6 +1,6 @@
 # TAZVERA Chain HTTP API
 
-The optional HTTP API is disabled by default and always binds to **127.0.0.1**. It has two modes:
+The optional HTTP API is disabled by default and always binds to **127.0.0.1**. It has three modes:
 
 - **Standalone mode:** `--api <port>` provides read-only GET endpoints.
 - **Producer mode:** `--serve <port> --produce-every <seconds> --api <port>` also enables `POST /tx` and `GET /pending/{address}`. Accepted signed transactions enter this node's mempool and can be included in its next produced block.
