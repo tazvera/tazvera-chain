@@ -28,6 +28,8 @@ constexpr std::size_t kTimestampNanosOffset = 142;
 constexpr std::size_t kValidatorOffset = 146;
 constexpr std::size_t kValidatorIndexOffset = 166;
 constexpr std::size_t kSignatureOffset = 170;
+static_assert(kValidatorIndexOffset == kValidatorOffset + sizeof(Address));
+static_assert(kSignatureOffset == kValidatorIndexOffset + sizeof(std::uint32_t));
 static_assert(kSignatureOffset + sizeof(Signature) == kVoteEncodedSize);
 
 template <std::size_t N>
