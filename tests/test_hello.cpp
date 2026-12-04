@@ -152,12 +152,65 @@ static void h06_identity_is_signed_and_checked() {
     CHECK(!decode_hello(encode_hello(half), back, &why));
 }
 
+// An announced peer address is part of the signed hello and must be derived from that hello's key.
+static void h07_matching_announced_address_is_accepted() {
+    Chain chain = make_chain(1000);
+    PrivKey peer_key{}; PubKey peer_pub{};
+    CHECK(generate_keypair(peer_key, peer_pub));
+    Hello ours = hello_for(chain), peer = hello_for(chain);
+    peer.has_address = true;
+    peer.address = address_from_pubkey(peer_pub);
+    CHECK(sign_hello(peer, peer_key));
+    CHECK(hello_signature_ok(peer));
+    const HandshakeDecision decision = check_peer(ours, peer);
+    CHECK(decision.ok);
+}
+
+// A peer cannot sign a false address claim, even when the false claim itself is correctly signed.
+static void h08_mismatched_announced_address_is_refused() {
+    Chain chain = make_chain(1000);
+    PrivKey peer_key{}; PubKey peer_pub{};
+    CHECK(generate_keypair(peer_key, peer_pub));
+    Hello ours = hello_for(chain), peer = hello_for(chain);
+    peer.has_address = true;
+    peer.address = address_from_pubkey(peer_pub);
+    peer.address[0] ^= 0x01;
+    CHECK(sign_hello(peer, peer_key));
+    CHECK(hello_signature_ok(peer));
+    const HandshakeDecision decision = check_peer(ours, peer);
+    CHECK(!decision.ok);
+    CHECK(decision.reason.find("address does not match") != std::string::npos);
+}
+
+// A previously released signed peer that does not announce an address remains compatible.
+static void h09_legacy_signed_hello_without_address_is_accepted() {
+    Chain chain = make_chain(1000);
+    PrivKey peer_key{}; PubKey peer_pub{};
+    CHECK(generate_keypair(peer_key, peer_pub));
+    Hello ours = hello_for(chain), peer = hello_for(chain);
+    peer.pubkey = peer_pub;
+    const std::string old_signable = hello_signable_bytes(peer); // legacy encoding has no address line
+    CHECK(sign(peer_key,
+        std::span<const std::uint8_t>(reinterpret_cast<const std::uint8_t*>(old_signable.data()), old_signable.size()),
+        peer.signature));
+    CHECK(!peer.has_address);
+    CHECK(hello_signature_ok(peer));
+    Hello decoded;
+    std::string why;
+    CHECK(decode_hello(encode_hello(peer), decoded, &why));
+    CHECK(!decoded.has_address);
+    CHECK(check_peer(ours, decoded).ok);
+}
+
 int main() {
     h01_round_trip();
     h02_decision();
     h03_malformed();
     h04_size_limits();
     h06_identity_is_signed_and_checked();
+    h07_matching_announced_address_is_accepted();
+    h08_mismatched_announced_address_is_refused();
+    h09_legacy_signed_hello_without_address_is_accepted();
     if (failures == 0) { std::cout << "hello tests: all passed\n"; return 0; }
     std::cerr << "hello tests: " << failures << " failure(s)\n";
     return 1;

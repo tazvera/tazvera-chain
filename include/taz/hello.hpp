@@ -28,6 +28,9 @@ struct Hello {
     // without it a recorded handshake could be replayed by anyone.
     Hash32 nonce{};
     PubKey pubkey{};
+    // Optional claimed account address. When present, it is signed and must derive from pubkey.
+    bool has_address{false};
+    Address address{};
     Signature signature{};
 };
 
@@ -41,6 +44,7 @@ struct Hello {
 //   root=<64 hex>
 //   tip=<64 hex>
 //   nonce=<64 hex>
+//   address=<40 hex>   (optional, must derive from pubkey when present)
 //   pubkey=<64 hex>      (optional, only with signature)
 //   signature=<128 hex>  (optional, only with pubkey)
 //
@@ -65,7 +69,7 @@ HandshakeDecision check_peer(const Hello& ours, const Hello& theirs);
 // Convenience: our own Hello for a chain we already loaded.
 Hello hello_for(const class Chain& chain);
 
-// The bytes a node signs: the hello as text, carrying its public key and without the signature. The encoding is
+// The bytes a node signs: the hello as text, including any claimed address, and without the signature. The encoding is
 // fixed order and fixed spelling, so the verifier rebuilds exactly what the signer signed.
 std::string hello_signable_bytes(const Hello& hello);
 bool sign_hello(Hello& hello, const PrivKey& private_seed);
