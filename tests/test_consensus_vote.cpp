@@ -70,6 +70,7 @@ void v01_fixed_wire_round_trip() {
     CHECK(decoded.timestamp_seconds == vote.timestamp_seconds);
     CHECK(decoded.timestamp_nanos == vote.timestamp_nanos);
     CHECK(decoded.validator_address == vote.validator_address);
+    CHECK(decoded.validator_index == vote.validator_index);
     CHECK(decoded.signature == vote.signature);
     CHECK(vote_sign_bytes(decoded) == vote_sign_bytes(vote));
 }
@@ -112,6 +113,7 @@ void v03_any_signed_field_change_is_rejected() {
     changed = original; changed.timestamp_nanos++; rejected(changed);
     changed = original; changed.block_hash[0] ^= 1; rejected(changed);
     changed = original; changed.validator_address[0] ^= 1; rejected(changed);
+    changed = original; ++changed.validator_index; rejected(changed);
     changed = original; changed.step = VoteStep::Precommit; rejected(changed);
     changed = original; changed.chain_id = "other-chain"; rejected(changed);
     changed = original; changed.genesis_commitment[0] ^= 1; rejected(changed);
@@ -133,6 +135,9 @@ void v04_context_and_known_validator_are_required() {
     wrong_genesis[0] ^= 1;
     CHECK(!validate_vote(vote, CHAIN_ID, wrong_genesis, validators, &why));
     CHECK(!validate_vote(vote, CHAIN_ID, vote.genesis_commitment, strangers, &why));
+    VoteMessage out_of_range = vote;
+    out_of_range.validator_index = 1;
+    CHECK(!validate_vote(out_of_range, CHAIN_ID, out_of_range.genesis_commitment, validators, &why));
     CHECK(!validate_vote(vote, CHAIN_ID, vote.genesis_commitment, std::span<const PubKey>{}, &why));
 }
 
