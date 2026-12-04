@@ -101,6 +101,7 @@ int main() {
     CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-A").empty());
     producer_relay.remember(tx.txid(), "node-C"); // duplicate copies can arrive from more than one neighbour
     CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-C").empty());
+    CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-B").size() == 1);
     CHECK(kMsgTxRelay == 9);
     CHECK(kTxRelayMaxTransactions == 16);
     CHECK(kTxRelayMaxBytes == 64u * 1024u);
