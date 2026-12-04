@@ -66,6 +66,47 @@ int main() {
         CHECK(producer.state().balance(bob.address) == 25);
     }
 
+    // More than one batch rotates through the pool instead of starving entries after the first 16.
+    {
+        for (std::uint64_t nonce = 1; nonce < 20; ++nonce) {
+            const Transaction next = transfer(alice, bob.address, 1, nonce);
+            CHECK(source_pool.submit(next, source.state(), source.height(), &error));
+        }
+        Chain rotation_chain;
+        CHECK(rotation_chain.init_genesis(alice.address, 1000000, bob.address, 0));
+        const auto rotation_stamp = rotation_chain.blocks().back().timestamp + 1;
+        CHECK(rotation_chain.append_block({tx}, rotation_stamp).ok);
+        Mempool rotation_pool;
+        std::shared_mutex rotation_chain_lock;
+        std::mutex rotation_pool_lock;
+        TxRelayState rotation_relay;
+        TxRelayStats first_batch_stats, second_batch_stats;
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread server([&] {
+                CHECK(receive_tx_relay_batch(receiving, rotation_chain, rotation_pool, rotation_chain_lock,
+                                             rotation_pool_lock, rotation_relay, "node-A", first_batch_stats, &error));
+            });
+            CHECK(send_tx_relay_batch(sending, source_pool.get_pending(32), source_relay, "node-B", &error));
+            server.join();
+        }
+        CHECK(first_batch_stats.accepted == 16);
+        CHECK(rotation_pool.size() == 16);
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread server([&] {
+                CHECK(receive_tx_relay_batch(receiving, rotation_chain, rotation_pool, rotation_chain_lock,
+                                             rotation_pool_lock, rotation_relay, "node-A", second_batch_stats, &error));
+            });
+            CHECK(send_tx_relay_batch(sending, source_pool.get_pending(32), source_relay, "node-B", &error));
+            server.join();
+        }
+        CHECK(second_batch_stats.accepted == 3);
+        CHECK(rotation_pool.size() == 19);
+    }
+
     // A second copy, including after the transaction is known, is ignored by txid.
     {
         Pair p; CHECK(pair_open(p));

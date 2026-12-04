@@ -3,6 +3,7 @@
 #include "taz/persist.hpp"
 #include <chrono>
 #include <utility>
+#include <algorithm>
 namespace taz {
 namespace {
 void put_u16(std::string& out, std::uint16_t v) { out.push_back(static_cast<char>(v >> 8)); out.push_back(static_cast<char>(v)); }
@@ -42,15 +43,37 @@ void TxRelayState::remember(const Hash32& id, std::string peer_id) {
         origins_.erase(oldest);
     }
 }
+bool TxRelayState::send_cursor(std::string_view peer_id, Hash32& id) const {
+    const auto it = send_cursors_.find(peer_id);
+    if (it == send_cursors_.end()) return false;
+    id = it->second;
+    return true;
+}
+void TxRelayState::mark_sent(std::string peer_id, const Hash32& id) {
+    if (!send_cursors_.count(peer_id) && send_cursors_.size() >= kTxRelayMaxTrackedPeers)
+        send_cursors_.erase(send_cursors_.begin());
+    send_cursors_[std::move(peer_id)] = id;
+}
 std::vector<Transaction> filter_tx_relay_for_peer(const std::vector<Transaction>& pending,
                                                    const TxRelayState& state, std::string_view peer_id) {
-    std::vector<Transaction> out; std::size_t bytes = 6;
-    for (const Transaction& tx : pending) {
-        if (out.size() >= kTxRelayMaxTransactions) break;
+    std::vector<Transaction> out;
+    if (pending.empty()) return out;
+    std::size_t start = 0;
+    Hash32 cursor{};
+    if (state.send_cursor(peer_id, cursor)) {
+        const auto it = std::find_if(pending.begin(), pending.end(), [&](const Transaction& tx) { return tx.txid() == cursor; });
+        if (it != pending.end()) start = (static_cast<std::size_t>(it - pending.begin()) + 1) % pending.size();
+    }
+    std::size_t bytes = 6;
+    // Rotate after the last successful batch. This prevents a 16-item cap from starving later pool entries.
+    // Wrapping intentionally retransmits old entries eventually; the receiver's txid cache makes that safe.
+    for (std::size_t offset = 0; offset < pending.size() && out.size() < kTxRelayMaxTransactions; ++offset) {
+        const Transaction& tx = pending[(start + offset) % pending.size()];
         if (state.came_from(tx.txid(), peer_id)) continue;
         const std::string json = transaction_to_json(tx);
         if (json.empty() || json.size() > kTxRelayMaxTransactionBytes || bytes + 4 + json.size() > kTxRelayMaxBytes) continue;
-        bytes += 4 + json.size(); out.push_back(tx);
+        bytes += 4 + json.size();
+        out.push_back(tx);
     }
     return out;
 }
@@ -70,11 +93,13 @@ bool encode_tx_relay_batch(const std::vector<Transaction>& transactions, std::st
     return true;
 }
 bool send_tx_relay_batch(Transport& transport, const std::vector<Transaction>& pending,
-                         const TxRelayState& state, std::string_view peer_id, std::string* error, Deadline deadline) {
+                         TxRelayState& state, std::string_view peer_id, std::string* error, Deadline deadline) {
     const auto selected = filter_tx_relay_for_peer(pending, state, peer_id);
     std::string payload;
     if (!encode_tx_relay_batch(selected, payload, error)) return false;
-    return send_message(transport, kMsgTxRelay, payload, error, deadline);
+    if (!send_message(transport, kMsgTxRelay, payload, error, deadline)) return false;
+    if (!selected.empty()) state.mark_sent(std::string(peer_id), selected.back().txid());
+    return true;
 }
 bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& pool,
                             std::shared_mutex& chain_lock, std::mutex& pool_lock, TxRelayState& state,
