@@ -89,6 +89,11 @@ void v02_sign_bytes_are_stable_and_signature_verifies() {
     const std::array<PubKey, 1> validators{validator.public_key};
     std::string why;
     CHECK(validate_vote(vote, CHAIN_ID, vote.genesis_commitment, validators, &why));
+
+    VoteMessage precommit = make_vote(validator);
+    precommit.step = VoteStep::Precommit;
+    CHECK(sign_test_vote(precommit, validator));
+    CHECK(validate_vote(precommit, CHAIN_ID, precommit.genesis_commitment, validators, &why));
 }
 
 void v03_any_signed_field_change_is_rejected() {
@@ -141,6 +146,25 @@ void v05_size_and_value_limits_are_enforced() {
     CHECK(!decode_vote(std::span<const std::uint8_t>(bytes.data(), bytes.size() - 1), vote, &why));
     bytes.push_back(0);
     CHECK(!decode_vote(bytes, vote, &why));
+
+    vote = make_vote(validator);
+    vote.chain_id = std::string(kMaxVoteChainIdBytes, 'x');
+    vote.height = static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max());
+    vote.round = static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max());
+    vote.timestamp_nanos = 999999999U;
+    CHECK(encode_vote(vote, bytes, &why)); // inclusive upper bounds are valid
+
+    vote = make_vote(validator);
+    CHECK(encode_vote(vote, bytes, &why));
+    bytes[6 + vote.chain_id.size()] = 0x01; // nonzero padding creates a second spelling
+    VoteMessage decoded;
+    CHECK(!decode_vote(bytes, decoded, &why));
+    CHECK(encode_vote(vote, bytes, &why));
+    bytes[0] ^= 0x01;
+    CHECK(!decode_vote(bytes, decoded, &why));
+    CHECK(encode_vote(vote, bytes, &why));
+    bytes[4] = 2;
+    CHECK(!decode_vote(bytes, decoded, &why));
 
     vote.chain_id = std::string(kMaxVoteChainIdBytes + 1, 'x');
     CHECK(!encode_vote(vote, bytes, &why));
