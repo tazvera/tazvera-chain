@@ -81,11 +81,15 @@ bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& p
                             std::string peer_id, TxRelayStats& stats, std::string* error, Deadline deadline) {
     stats = {};
     if (deadline == no_deadline()) deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
-    std::uint8_t type = 0; std::string payload;
-    if (!recv_message(transport, type, payload, error, deadline)) {
-        if (error && (*error == "timed out waiting for the peer" ||
-                      *error == "the connection closed while receiving" ||
-                      *error == "the peer took longer than the time allowed for this exchange")) return true;
+    std::uint8_t type = 0;
+    std::string payload;
+    std::string receive_error;
+    std::string* receive_error_out = error ? error : &receive_error;
+    if (!recv_message(transport, type, payload, receive_error_out, deadline)) {
+        const std::string& why = *receive_error_out;
+        if (why == "timed out waiting for the peer" ||
+            why == "the connection closed while receiving" ||
+            why == "the peer took longer than the time allowed for this exchange") return true;
         return false;
     }
     if (type != kMsgTxRelay) return true;
