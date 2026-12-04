@@ -26,7 +26,9 @@ constexpr std::size_t kBlockHashOffset = 102;
 constexpr std::size_t kTimestampSecondsOffset = 134;
 constexpr std::size_t kTimestampNanosOffset = 142;
 constexpr std::size_t kValidatorOffset = 146;
-constexpr std::size_t kSignatureOffset = 166;
+constexpr std::size_t kValidatorIndexOffset = 166;
+constexpr std::size_t kSignatureOffset = 170;
+static_assert(kSignatureOffset + sizeof(Signature) == kVoteEncodedSize);
 
 template <std::size_t N>
 bool all_zero(const std::array<std::uint8_t, N>& value) {
@@ -98,6 +100,7 @@ std::vector<std::uint8_t> encode_unchecked(const VoteMessage& vote) {
     put_le(out, kTimestampSecondsOffset, vote.timestamp_seconds);
     put_le(out, kTimestampNanosOffset, vote.timestamp_nanos);
     std::copy(vote.validator_address.begin(), vote.validator_address.end(), out.begin() + static_cast<std::ptrdiff_t>(kValidatorOffset));
+    put_le(out, kValidatorIndexOffset, vote.validator_index);
     std::copy(vote.signature.begin(), vote.signature.end(), out.begin() + static_cast<std::ptrdiff_t>(kSignatureOffset));
     return out;
 }
@@ -146,6 +149,7 @@ bool decode_vote(std::span<const std::uint8_t> bytes, VoteMessage& out, std::str
     parsed.timestamp_seconds = get_le<std::int64_t>(bytes, kTimestampSecondsOffset);
     parsed.timestamp_nanos = get_le<std::uint32_t>(bytes, kTimestampNanosOffset);
     std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(kValidatorOffset), parsed.validator_address.size(), parsed.validator_address.begin());
+    parsed.validator_index = get_le<std::uint32_t>(bytes, kValidatorIndexOffset);
     std::copy_n(bytes.begin() + static_cast<std::ptrdiff_t>(kSignatureOffset), parsed.signature.size(), parsed.signature.begin());
 
     if (!valid_shape(parsed, why)) return false;
@@ -176,16 +180,12 @@ bool validate_vote(const VoteMessage& vote,
     if (vote.chain_id != expected_chain_id) return fail("wrong chain ID");
     if (vote.genesis_commitment != expected_genesis) return fail("wrong genesis commitment");
 
-    const PubKey* signer = nullptr;
-    for (const auto& candidate : known_validators) {
-        if (address_from_pubkey(candidate) == vote.validator_address) {
-            signer = &candidate;
-            break;
-        }
-    }
-    if (!signer) return fail("validator is not in the known validator set");
+    if (vote.validator_index >= known_validators.size()) return fail("validator index is outside the known validator set");
+    const PubKey& signer = known_validators[vote.validator_index];
+    if (address_from_pubkey(signer) != vote.validator_address)
+        return fail("validator address does not match the indexed validator");
     const auto bytes = vote_sign_bytes(vote);
-    if (bytes.empty() || !verify(*signer, bytes, vote.signature)) return fail("invalid Ed25519 vote signature");
+    if (bytes.empty() || !verify(signer, bytes, vote.signature)) return fail("invalid Ed25519 vote signature");
     return true;
 }
 
