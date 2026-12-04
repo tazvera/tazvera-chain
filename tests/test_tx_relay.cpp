@@ -120,6 +120,22 @@ int main() {
         CHECK(producer_pool.size() == 0); // the first copy is already in the producer's block
         CHECK(stats.duplicates >= 1);
     }
+    // A duplicate arriving from another neighbour is also remembered as an origin and never bounced back.
+    {
+        TxRelayStats duplicate_stats;
+        Pair p; CHECK(pair_open(p));
+        PlainTransport sending(p.sender), receiving(p.receiver);
+        std::thread server([&] {
+            CHECK(receive_tx_relay_batch(receiving, producer, producer_pool, producer_chain_lock,
+                                         producer_pool_lock, producer_relay, "node-C", duplicate_stats, &error));
+        });
+        CHECK(send_tx_relay_batch(sending, {tx}, source_relay, "node-C", &error));
+        server.join();
+        CHECK(duplicate_stats.duplicates == 1);
+        CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-A").empty());
+        CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-C").empty());
+        CHECK(filter_tx_relay_for_peer({tx}, producer_relay, "node-B").size() == 1);
+    }
 
     // A malicious peer cannot bypass POST /tx validation: a bad signature never enters the receiving pool.
     {
