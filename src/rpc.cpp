@@ -16,9 +16,10 @@ struct Json {
     std::string text;                                  // String: decoded; Number/Bool/Null: as written
     std::string raw;                                   // exactly as written (used to echo an id)
     std::vector<Json> items;                           // Array
-    std::vector<std::pair<std::string, Json>> members; // Object
+    std::vector<std::string> keys;                     // Object: keys[i] belongs to members[i] (two vectors: a pair of an incomplete type is not allowed)
+    std::vector<Json> members;
     const Json* find(std::string_view key) const {
-        for (const auto& m : members) if (m.first == key) return &m.second;
+        for (std::size_t i = 0; i < keys.size(); ++i) if (keys[i] == key) return &members[i];
         return nullptr;
     }
 };
@@ -149,14 +150,15 @@ private:
             if (pos_ >= s_.size() || s_[pos_] != '"') return false;
             std::string key;
             if (!string(key)) return false;
-            for (const auto& m : out.members) if (m.first == key) return false;   // a repeated key is ambiguous: refused
+            for (const auto& k : out.keys) if (k == key) return false;   // a repeated key is ambiguous: refused
             skip();
             if (pos_ >= s_.size() || s_[pos_] != ':') return false;
             ++pos_;
             skip();
             Json v;
             if (!value(v, depth + 1)) return false;
-            out.members.emplace_back(std::move(key), std::move(v));
+            out.keys.push_back(std::move(key));
+            out.members.push_back(std::move(v));
             skip();
             if (pos_ >= s_.size()) return false;
             if (s_[pos_] == ',') { ++pos_; continue; }
