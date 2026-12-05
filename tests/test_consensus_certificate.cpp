@@ -15,7 +15,7 @@ using namespace taz;
 
 namespace {
 int failures = 0;
-#define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\\n"; ++failures; } } while (false)
+#define CHECK(x) do { if (!(x)) { std::cerr << "FAIL line " << __LINE__ << ": " #x "\n"; ++failures; } } while (false)
 
 struct Key {
     PrivKey seed{};
@@ -251,9 +251,9 @@ int main() {
     c07_certificate_encoding_is_bounded_and_canonical();
     c08_protocol_four_block_hash_commits_only_its_consensus_fields();
     if (failures == 0) {
-        std::cout << "consensus certificate tests: all passed (8 cases)\\n";
+        std::cout << "consensus certificate tests: all passed (8 cases)\n";
         return 0;
     }
-    std::cerr << "consensus certificate tests: " << failures << " failure(s)\\n";
+    std::cerr << "consensus certificate tests: " << failures << " failure(s)\n";
     return 1;
 }
