@@ -135,17 +135,21 @@ void s05_restart_restores_both_votes_and_lock_state() {
         CHECK(store.persist_prevote_proof(proof));
         CHECK(store.persist_vote(make_vote(set,0,VoteStep::Precommit,false)));
     }
-    auto restarted=make_store(p,set); CHECK(restarted.load());
-    CHECK(restarted.record().has_prevote && restarted.record().has_precommit);
-    CHECK(restarted.record().has_locked_block);
-    CHECK(restarted.record().locked_block==block(0x51));
-    ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
-    CHECK(restored.restore(restarted.record()));
-    CHECK(restored.state().phase==ConsensusPhase::Precommit);
-    CHECK(restored.may_precommit(block(0x51)));
-    CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,2,0x55)));
-    CHECK(restarted.advance_to(8,3));
-    CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3,0x55)));
+    {
+        auto restarted=make_store(p,set); CHECK(restarted.load());
+        CHECK(restarted.record().has_prevote && restarted.record().has_precommit);
+        CHECK(restarted.record().has_locked_block);
+        CHECK(restarted.record().locked_block==block(0x51));
+        ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
+        std::string restore_why;
+        CHECK(restored.restore(restarted.record(),&restore_why));
+        if(!restore_why.empty()) std::cerr << "s05 restore: " << restore_why << "\\n";
+        CHECK(restored.state().phase==ConsensusPhase::Precommit);
+        CHECK(restored.may_precommit(block(0x51)));
+        CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,2,0x55)));
+        CHECK(restarted.advance_to(8,3));
+        CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3,0x55)));
+    }
     fs::remove_all(d);
 }
 void s06_lock_cannot_change_without_a_new_valid_round_proof() {
@@ -369,20 +373,24 @@ void s13_verified_commit_survives_restart_and_gates_next_height() {
         CHECK(store.mark_height_committed(certificate));
         CHECK(store.record().height_committed);
     }
-    auto restarted=make_store(p,set);
-    CHECK(restarted.load());
-    CHECK(restarted.record().height_committed);
-    CHECK(restarted.record().committed_block==block(0x51));
-    ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
-    CHECK(restored.restore(restarted.record()));
-    CHECK(restored.state().phase==ConsensusPhase::Commit);
-    CHECK(restored.state().has_committed_block && restored.state().committed_block==block(0x51));
-    CHECK(restored.state().commit_round==0);
-    CHECK(restored.start_height(9));
-    CHECK(restarted.advance_to(9,0));
-    CHECK(restarted.record().height==9);
-    CHECK(!restarted.record().height_committed);
-    CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,0)));
+    {
+        auto restarted=make_store(p,set);
+        CHECK(restarted.load());
+        CHECK(restarted.record().height_committed);
+        CHECK(restarted.record().committed_block==block(0x51));
+        ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
+        std::string restore_why;
+        CHECK(restored.restore(restarted.record(),&restore_why));
+        if(!restore_why.empty()) std::cerr << "s13 restore: " << restore_why << "\\n";
+        CHECK(restored.state().phase==ConsensusPhase::Commit);
+        CHECK(restored.state().has_committed_block && restored.state().committed_block==block(0x51));
+        CHECK(restored.state().commit_round==0);
+        CHECK(restored.start_height(9));
+        CHECK(restarted.advance_to(9,0));
+        CHECK(restarted.record().height==9);
+        CHECK(!restarted.record().height_committed);
+        CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,0)));
+    }
     fs::remove_all(d);
 }
 } // namespace
