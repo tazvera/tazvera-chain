@@ -191,6 +191,48 @@ int main() {
     const std::string prod_pin = taz::to_hex(fresh.genesis_commitment());
     const std::string base_args = " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin;
 
+    // Signing-only mode: emit the exact POST /tx object and leave the chain file byte-for-byte unchanged.
+    const std::string signed_transfer_file = tmpdir() + "/signed-transfer.json";
+    const std::string chain_before_sign = slurp(prod_chain);
+    CHECK(run(exe + base_args + " --key-file " + q(key_file) + " --sign-transfer " +
+              to_hex_addr + ":10 > " + q(signed_transfer_file)) == 0);
+    const std::string signed_transfer_json = slurp(signed_transfer_file);
+    taz::Transaction signed_transfer;
+    std::string signed_parse_error;
+    CHECK(taz::parse_transaction_text(signed_transfer_json, signed_transfer, &signed_parse_error));
+    CHECK(signed_transfer.kind == taz::TxKind::Transfer && signed_transfer.to == taz::address_from_pubkey(pk2));
+    CHECK(signed_transfer.amount == 10 && signed_transfer.nonce == 0 && signed_transfer.fee == taz::FEE_TRANSFER_V1);
+    CHECK(taz::verify(signed_transfer.pubkey, signed_transfer.signable_bytes(), signed_transfer.signature));
+    CHECK(slurp(prod_chain) == chain_before_sign);
+
+    // Asset-transfer signing emits the API's canonical asset transaction and does not save the chain.
+    const std::string asset_chain_file = tmpdir() + "/sign-asset-chain.json";
+    taz::Chain asset_chain = fresh;
+    taz::Transaction registration;
+    registration.kind = taz::TxKind::RegisterAsset;
+    registration.from = taz::address_from_pubkey(pk);
+    registration.owner = registration.from;
+    registration.asset_kind = 1;
+    registration.doc_hash[0] = 0x42;
+    registration.pubkey = pk;
+    CHECK(taz::sign(sk, registration.signable_bytes(), registration.signature));
+    CHECK(asset_chain.append_block({registration}, 1).ok);
+    CHECK(taz::save_chain_json(asset_chain, asset_chain_file, &err));
+    const taz::Hash32 registered_asset_id = taz::asset_id(taz::CHAIN_ID, registration.owner, 0);
+    const std::string asset_pin = taz::to_hex(asset_chain.genesis_commitment());
+    const std::string asset_before_sign = slurp(asset_chain_file);
+    const std::string signed_asset_file = tmpdir() + "/signed-asset-transfer.json";
+    CHECK(run(exe + " --chain " + q(asset_chain_file) + " --expect-genesis " + asset_pin +
+              " --key-file " + q(key_file) + " --sign-asset-transfer " +
+              taz::to_hex(registered_asset_id) + ":" + to_hex_addr + " > " + q(signed_asset_file)) == 0);
+    const std::string signed_asset_json = slurp(signed_asset_file);
+    taz::Transaction signed_asset;
+    CHECK(taz::parse_transaction_text(signed_asset_json, signed_asset, &signed_parse_error));
+    CHECK(signed_asset.kind == taz::TxKind::TransferAsset && signed_asset.ref == registered_asset_id);
+    CHECK(signed_asset.owner == registration.owner && signed_asset.to == taz::address_from_pubkey(pk2));
+    CHECK(signed_asset.nonce == 1 && signed_asset.fee == taz::FEE_TRANSFER_V1);
+    CHECK(slurp(asset_chain_file) == asset_before_sign);
+
     // a transfer needs a key; without one it is a usage error, not a silent no-op
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --transfer " + to_hex_addr + ":10") == 2);
 
@@ -221,6 +263,15 @@ int main() {
     // a key file whose public key does not belong to its seed is refused, and nothing is written
     const std::string bad_key = tmpdir() + "/bad.key";
     write_text(bad_key, taz::to_hex(sk) + "\n" + taz::to_hex(pk2) + "\n");
+
+    const std::string before_bad_sign = slurp(prod_chain);
+    CHECK(run(exe + base_args + " --key-file " + q(bad_key) + " --sign-transfer " +
+              to_hex_addr + ":1 > " + q(tmpdir() + "/bad-sign.json")) == 2);
+    CHECK(slurp(prod_chain) == before_bad_sign);
+    // A valid signature is not emitted when amount plus fee exceeds the sender's balance.
+    CHECK(run(exe + base_args + " --key-file " + q(key_file) + " --sign-transfer " +
+              to_hex_addr + ":999999999 > " + q(tmpdir() + "/poor-sign.json")) == 5);
+    CHECK(slurp(prod_chain) == before_bad_sign);
     CHECK(run(exe + " --chain " + q(prod_chain) + " --expect-genesis " + prod_pin + " --key-file " + q(bad_key) + " --transfer " + to_hex_addr + ":1") == 2);
 
     // a non-hex address is a usage error, not a garbage address

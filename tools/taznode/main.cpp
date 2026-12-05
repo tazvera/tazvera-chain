@@ -48,6 +48,8 @@ constexpr const char* kUsage =
     "  --key-file <path>         prototype key file: line 1 = 64 hex private seed, line 2 = 64 hex public key\n"
     "  --new-key <path>          make a new key file and print its address, then stop (never overwrites)\n"
     "  --transfer <a>:<n>        produce one block with a transfer from the key's address to <a>\n"
+    "  --sign-transfer <a>:<n>   print signed transfer JSON for POST /tx, then stop (does not write the chain)\n"
+    "  --sign-asset-transfer <id>:<a> print signed asset-transfer JSON for POST /tx, then stop (no chain write)\n"
     "  --register-asset <k>:<h>  produce one block that registers an asset owned by the key's address:\n"
     "                            <k> = kind 1 land, 2 vehicle, 3 invoice, 4 other; <h> = 64 hex SHA-256 of the document\n"
     "                            (prints the asset id)\n"
@@ -160,6 +162,16 @@ bool read_key_file(const std::string& path, taz::PrivKey& sk, taz::PubKey& pk, s
     return true;
 }
 
+bool sign_transaction(taz::Transaction& tx, const taz::PrivKey& sk, const taz::PubKey& pk, std::string& why) {
+    const std::vector<std::uint8_t> signable = tx.signable_bytes();
+    if (!taz::sign(sk, signable, tx.signature)) { why = "the key cannot sign (is the key file right?)"; return false; }
+    if (!taz::verify(pk, signable, tx.signature)) {
+        why = "the key file is inconsistent: that public key does not belong to that seed";
+        return false;
+    }
+    return true;
+}
+
 bool parse_amount(const std::string& s, taz::Amount& out) {
     if (s.empty() || s.size() > 19) return false;
     taz::Amount v = 0;
@@ -178,8 +190,8 @@ int main(int argc, char** argv) {
     std::string expect_hex;
     std::vector<std::string> init_specs;
     std::string key_file;
-    std::string transfer_spec;
-    std::string register_spec, transfer_asset_spec;
+    std::string transfer_spec, sign_transfer_spec;
+    std::string register_spec, transfer_asset_spec, sign_asset_transfer_spec;
     std::string listen_port;
     std::string listen_on_address = "127.0.0.1";   // --listen-on; loopback unless the operator names another address
     bool seen_listen_on = false;
@@ -209,6 +221,7 @@ int main(int argc, char** argv) {
     bool seen_peer = false;
     bool seen_chain = false, seen_pin = false, seen_key = false, seen_transfer = false, seen_api = false;
     bool seen_register = false, seen_transfer_asset = false;
+    bool seen_sign_transfer = false, seen_sign_asset_transfer = false;
     std::string new_key_file;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -308,6 +321,14 @@ int main(int argc, char** argv) {
             if (seen_transfer) return usage_error("--transfer was given twice");
             seen_transfer = true; transfer_spec = argv[++i]; continue;
         }
+        if (a == "--sign-transfer" && i + 1 < argc) {
+            if (seen_sign_transfer) return usage_error("--sign-transfer was given twice");
+            seen_sign_transfer = true; sign_transfer_spec = argv[++i]; continue;
+        }
+        if (a == "--sign-asset-transfer" && i + 1 < argc) {
+            if (seen_sign_asset_transfer) return usage_error("--sign-asset-transfer was given twice");
+            seen_sign_asset_transfer = true; sign_asset_transfer_spec = argv[++i]; continue;
+        }
         if (a == "--produce-every" && i + 1 < argc) {
             if (seen_produce_every) return usage_error("--produce-every was given twice");
             seen_produce_every = true; produce_every_text = argv[++i]; continue;
@@ -349,10 +370,13 @@ int main(int argc, char** argv) {
     }
     if (seen_tls_server_name && (peer_port.empty() || !seen_tls_ca))
         return usage_error("--tls-server-name requires --peer together with --tls-ca");
-    // --transfer, --register-asset and --transfer-asset each make one block and stop: one of them per run.
+    // Each one-shot action is exclusive: produce one block OR print one signed JSON transaction.
     const bool production_asked = seen_transfer || seen_register || seen_transfer_asset;
-    if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) > 1)
-        return usage_error("--transfer, --register-asset and --transfer-asset each do one thing and stop; use one of them");
+    const bool signing_asked = seen_sign_transfer || seen_sign_asset_transfer;
+    const bool one_shot_asked = production_asked || signing_asked;
+    if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) +
+        (seen_sign_transfer ? 1 : 0) + (seen_sign_asset_transfer ? 1 : 0) > 1)
+        return usage_error("choose exactly one of --transfer, --register-asset, --transfer-asset, --sign-transfer or --sign-asset-transfer");
     if ((seen_producers || seen_slot_seconds) && init_specs.empty())
         return usage_error("--producers and --slot-seconds belong to --init-genesis: they are part of a new chain's genesis and cannot be changed later");
     if (seen_slot_seconds && !seen_producers)
@@ -395,7 +419,7 @@ int main(int argc, char** argv) {
 
     // Making a key needs no chain, so this is handled before that check and then stops.
     if (!new_key_file.empty()) {
-        if (seen_chain || !init_specs.empty() || production_asked || seen_listen_on || !peer_port.empty() || !listen_port.empty() ||
+        if (seen_chain || !init_specs.empty() || one_shot_asked || seen_listen_on || !peer_port.empty() || !listen_port.empty() ||
             !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty() || tls_enabled)
             return usage_error("--new-key makes a key and stops; it cannot be combined with other actions");
         if (std::ifstream(new_key_file)) return usage_error("the key file already exists; refusing to overwrite it");
@@ -425,8 +449,8 @@ int main(int argc, char** argv) {
     // Creating a chain: no pin is needed, because there is nothing to trust yet. The commitment this prints is
     // what an operator hands to everyone else, and what this node will demand on every later start.
     if (!init_specs.empty()) {
-        if (!api_port_text.empty() || tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty())
-            return usage_error("--init-genesis creates a chain and cannot be combined with API, TLS or peer networking");
+        if (!api_port_text.empty() || tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || one_shot_asked)
+            return usage_error("--init-genesis creates a chain and cannot be combined with API, TLS, peer networking or transaction actions");
         if (init_specs.size() != 2) return usage_error("--init-genesis must be given exactly twice");
         taz::Address a0{}, a1{};
         taz::Amount n0 = 0, n1 = 0;
@@ -496,6 +520,7 @@ int main(int argc, char** argv) {
         return 3;                                   // refused: wrong chain, unreadable file, or no pin
     }
 
+    if (!signing_asked) {
     // One block an operator can compare with the release notes without opening a file.
     std::cout << "taznode: loaded"
               << " chain_id=" << taz::CHAIN_ID
@@ -506,12 +531,14 @@ int main(int argc, char** argv) {
               << " state_root=" << taz::to_hex(chain.state().state_root())
               << "\n";
 
+    }
+
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
     // block production or peer sync, so its concurrent readers always observe a stable Chain object.
     if (!api_port_text.empty() && serve_port.empty() && peer_port.empty() && listen_port.empty()) {
-        if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || !transfer_spec.empty() || seen_register || seen_transfer_asset ||
+        if (tls_enabled || !listen_port.empty() || !serve_port.empty() || !peer_port.empty() || seen_transfer || seen_register || seen_transfer_asset || signing_asked ||
             !every_text.empty() || !retries_text.empty() || !max_peers_text.empty() || !serve_timeout_text.empty())
-            return usage_error("--api is a read-only service mode; do not combine it with peer sync, --transfer, --register-asset or --transfer-asset");
+            return usage_error("--api is a read-only service mode; do not combine it with peer sync or transaction one-shot commands");
         unsigned int value = 0;
         const auto parsed = std::from_chars(api_port_text.data(), api_port_text.data() + api_port_text.size(), value);
         if (api_port_text.empty() || parsed.ec != std::errc{} ||
@@ -544,8 +571,8 @@ int main(int argc, char** argv) {
     if (!listen_port.empty() || !serve_port.empty() || !peer_port.empty()) {
         const int given = (!listen_port.empty() ? 1 : 0) + (!serve_port.empty() ? 1 : 0) + (!peer_port.empty() ? 1 : 0);
         if (given > 1) return usage_error("--listen, --serve and --peer are three different modes; pick one");
-        if (!transfer_spec.empty())
-            return usage_error("--transfer does one thing and stops; it cannot be combined with --listen, --serve or --peer");
+        if (seen_transfer || signing_asked)
+            return usage_error("transaction one-shot commands cannot be combined with --listen, --serve or --peer");
         if (seen_register || seen_transfer_asset)
             return usage_error("--register-asset and --transfer-asset do one thing and stop; they cannot be combined with --listen, --serve or --peer");
 
@@ -1370,19 +1397,24 @@ int main(int argc, char** argv) {
     }
 
     // ---- block production: one transaction, one block, then save ----
-    if (!transfer_spec.empty() || seen_register || seen_transfer_asset) {
-        const char* what = !transfer_spec.empty() ? "--transfer" : (seen_register ? "--register-asset" : "--transfer-asset");
+    if (seen_transfer || seen_register || seen_transfer_asset || signing_asked) {
+        const bool transfer_requested = seen_transfer || seen_sign_transfer;
+        const bool sign_only = signing_asked;
+        const std::string& active_transfer_spec = seen_sign_transfer ? sign_transfer_spec : transfer_spec;
+        const std::string& active_asset_transfer_spec = seen_sign_asset_transfer ? sign_asset_transfer_spec : transfer_asset_spec;
+        const char* what = transfer_requested ? (seen_sign_transfer ? "--sign-transfer" : "--transfer")
+                          : (seen_register ? "--register-asset" : (seen_sign_asset_transfer ? "--sign-asset-transfer" : "--transfer-asset"));
         if (key_file.empty()) return usage_error(std::string(what) + " needs --key-file: a transaction must be signed by its sender");
         // Everything that can be wrong with the arguments is checked before the key is read or the chain is touched.
         taz::Address to{};
         taz::Amount amount = 0;
         std::uint8_t asset_kind = 0;
         taz::Hash32 doc_or_asset{};   // --register-asset: the document hash; --transfer-asset: the asset id
-        if (!transfer_spec.empty()) {
-            const std::size_t colon = transfer_spec.find(':');
-            if (colon == std::string::npos) return usage_error("--transfer wants <address>:<amount>");
-            if (!parse_address(transfer_spec.substr(0, colon), to)) return usage_error("the transfer address must be 40 hex characters");
-            if (!parse_amount(transfer_spec.substr(colon + 1), amount)) return usage_error("the transfer amount must be a decimal number");
+        if (transfer_requested) {
+            const std::size_t colon = active_transfer_spec.find(':');
+            if (colon == std::string::npos) return usage_error(std::string(what) + " wants <address>:<amount>");
+            if (!parse_address(active_transfer_spec.substr(0, colon), to)) return usage_error("the transfer address must be 40 hex characters");
+            if (!parse_amount(active_transfer_spec.substr(colon + 1), amount)) return usage_error("the transfer amount must be a decimal number");
         } else if (seen_register) {
             const std::size_t colon = register_spec.find(':');
             if (colon == std::string::npos) return usage_error("--register-asset wants <kind>:<document hash>");
@@ -1395,11 +1427,11 @@ int main(int argc, char** argv) {
             const std::vector<std::uint8_t> raw = from_hex(doc_text);
             for (std::size_t i = 0; i < doc_or_asset.size(); ++i) doc_or_asset[i] = raw[i];
         } else {
-            const std::size_t colon = transfer_asset_spec.find(':');
-            if (colon == std::string::npos) return usage_error("--transfer-asset wants <asset id>:<address>");
-            const std::string id_text = transfer_asset_spec.substr(0, colon);
+            const std::size_t colon = active_asset_transfer_spec.find(':');
+            if (colon == std::string::npos) return usage_error(std::string(what) + " wants <asset id>:<address>");
+            const std::string id_text = active_asset_transfer_spec.substr(0, colon);
             if (!is_hex64(id_text)) return usage_error("the asset id must be 64 hex characters");
-            if (!parse_address(transfer_asset_spec.substr(colon + 1), to)) return usage_error("the new owner's address must be 40 hex characters");
+            if (!parse_address(active_asset_transfer_spec.substr(colon + 1), to)) return usage_error("the new owner's address must be 40 hex characters");
             const std::vector<std::uint8_t> raw = from_hex(id_text);
             for (std::size_t i = 0; i < doc_or_asset.size(); ++i) doc_or_asset[i] = raw[i];
         }
@@ -1415,7 +1447,7 @@ int main(int argc, char** argv) {
         tx.fee = taz::FEE_TRANSFER_V1;
         tx.nonce = chain.state().nonce(from);
         tx.pubkey = pk;
-        if (!transfer_spec.empty()) {
+        if (transfer_requested) {
             tx.to = to;
             tx.amount = amount;
         } else if (seen_register) {
@@ -1429,13 +1461,26 @@ int main(int argc, char** argv) {
             tx.to = to;
             tx.owner = from;                 // the signer says he is the current owner; the chain checks the registry
         }
-        const std::vector<std::uint8_t> signable = tx.signable_bytes();
-        if (!taz::sign(sk, signable, tx.signature)) return usage_error("the key cannot sign (is the key file right?)");
-        // The file carries the seed and the public key side by side, so they can disagree. Signing with one and
-        // claiming the other would produce a transaction that fails much later with a confusing message; catch
-        // it here instead.
-        if (!taz::verify(pk, signable, tx.signature))
-            return usage_error("the key file is inconsistent: that public key does not belong to that seed");
+        if (!sign_transaction(tx, sk, pk, why)) {
+            taz::secure_wipe(sk);
+            return usage_error(why);
+        }
+
+        if (sign_only) {
+            // Validate the same state transition against a disposable copy. Nothing is appended or persisted.
+            taz::State preview = chain.state();
+            const std::uint64_t next_height = chain.height() + 1;
+            preview.begin_block(next_height);
+            const taz::ApplyResult checked = preview.apply(tx, next_height);
+            if (!checked.ok) {
+                std::cerr << "taznode: transaction was refused: " << checked.error << "\n";
+                taz::secure_wipe(sk);
+                return 5;
+            }
+            std::cout << taz::transaction_to_json(tx) << "\n";
+            taz::secure_wipe(sk);
+            return 0;
+        }
 
         const std::int64_t now = now_seconds();
         // The chain requires a timestamp strictly greater than the previous block. Two blocks produced inside the
