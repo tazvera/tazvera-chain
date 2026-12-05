@@ -402,6 +402,11 @@ Block parse_block(const JVal& jv, bool with_veto, const std::string& where) {
     b.timestamp = dec_i64(field(o, "timestamp"), where + ".timestamp");
     b.state_root = hex_of<Hash32>(field(o, "state_root"), where + ".state_root");
     if (b.protocol_version == 4) {
+        // These fields are optional only for legacy protocol-3 blocks. Check all three
+        // before calling field(), whose contract is for a key already known to exist.
+        if (!find(o, "consensus_round") || !find(o, "validator_set_hash") ||
+            !find(o, "last_commit_certificate"))
+            fail(where + " protocol-4 block is missing required consensus metadata");
         const std::uint64_t round = dec_u64(field(o, "consensus_round"), where + ".consensus_round");
         if (round > static_cast<std::uint64_t>(UINT32_MAX)) fail(where + ".consensus_round is out of range");
         b.consensus_round = static_cast<std::uint32_t>(round);
