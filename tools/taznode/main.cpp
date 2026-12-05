@@ -1447,7 +1447,7 @@ int main(int argc, char** argv) {
         tx.fee = taz::FEE_TRANSFER_V1;
         tx.nonce = chain.state().nonce(from);
         tx.pubkey = pk;
-        if (!transfer_spec.empty()) {
+        if (transfer_requested) {
             tx.to = to;
             tx.amount = amount;
         } else if (seen_register) {
