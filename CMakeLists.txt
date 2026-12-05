@@ -293,6 +293,11 @@ add_test(NAME taz_node_producer_slots_tests COMMAND taz_node_producer_slots_test
 set_tests_properties(taz_node_producer_slots_tests PROPERTIES PASS_REGULAR_EXPRESSION "node producer slots tests: all passed")
 
 # Consensus Slice 2: deterministic four-validator genesis manifest and commitment tests.
+# Consensus Slice 3: bounded commit-certificate structure and protocol-4 block metadata tests.
+add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.cpp)
+target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
+
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_validator_set_tests COMMAND taz_consensus_validator_set_tests)
