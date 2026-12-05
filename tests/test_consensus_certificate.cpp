@@ -155,7 +155,7 @@ void c06_only_non_nil_precommits_for_one_block_are_allowed() {
     CHECK(!validate_commit_certificate(nil_vote, CHAIN_ID, test_genesis(), set.manifest));
 
     CommitCertificate wrong_target = make_certificate(set);
-    wrong_target.votes[1] = make_precommit(set, 1, wrong_target.height, wrong_target.round, Hash32{});
+    wrong_target.votes[1] = make_precommit(set, 1, wrong_target.height, wrong_target.round, Hash32{0x77});
     CHECK(!validate_commit_certificate(wrong_target, CHAIN_ID, test_genesis(), set.manifest));
 }
 
