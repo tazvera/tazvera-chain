@@ -211,10 +211,38 @@ Changing the validator list to `[B, A, C, D]` changes height 1 / round 0 to B an
 6. Verify all three phase timeouts are 3, 6, 12, 24, 48, 96, 96 seconds for rounds 0–6; verify the 96-second cap for very large valid rounds and reject negative/out-of-range rounds without overflow.
 7. Keep the existing F7 slot tests and all protocol-3 tests unchanged; do not add networking, block production, voting, or state-machine behavior.
 
-### Slice 5 — consensus state machine and durable safety state
+### Slice 5 — consensus state machine and durable signing safety
 
-- Implement the protocol's proposal/prevote/precommit/commit transitions, timeout-driven round changes, and upstream-compliant lock, unlock, and valid-round rules. Persist last-vote and lock state durably before emitting a vote; restore it before the node may vote after restart.
-- **Tests:** transition/state-table tests; invalid or conflicting votes do not advance state; lock prevents unsafe conflicting precommit; valid-round unlock behavior matches the pinned upstream specification; restart restores last-vote/lock; crash between persistence and send cannot cause a conflicting second vote; repeated messages are idempotent.
+**Implementation scope:** pure protocol-4 consensus state plus a per-validator durable signing guard. No networking, no block-acceptance/finality enforcement, no node wiring, no protocol-3 behavior change. Proposal/block validity is supplied by the existing caller; the state machine does not mutate the chain.
+
+**State transitions:**
+
+- `PROPOSE`: accept only the deterministic proposer index supplied by the Slice-4 proposer calculation. A proposal with an invalid proposer is rejected. A malformed/invalid block proposal is marked invalid and advances to `PREVOTE`; an unlocked validator may prevote NIL, while a locked validator must preserve its lock.
+- `PREVOTE`: collect at most one signed PREVOTE per validator for the current height/round. Identical retransmission is idempotent; a conflicting second vote (including NIL versus non-NIL) is rejected. Three of four matching non-NIL PREVOTEs form a polka; three NIL PREVOTEs advance to `PRECOMMIT` with NIL.
+- `PRECOMMIT`: a verified 3-of-4 non-NIL PREVOTE polka in the current round is itself sufficient to lock that block and precommit it, even if this validator's own PREVOTE was for a different block. Before that current-round polka exists, a validator already locked on A may PREVOTE a different proposal B only when B carries a verified prior-round polka with `valid_round >= locked_round`; otherwise it must preserve A (or prevote NIL if the proposal/block is invalid). Three of four matching non-NIL PRECOMMITs advance to `COMMIT`.
+- `COMMIT`: terminal for this height. The next height may start only after commit; a timeout cannot move a committed height.
+- **Timeout transitions:** propose timeout -> prevote; prevote timeout -> precommit/NIL; precommit timeout -> next round's propose. Rounds only increase. A new height starts at round 0. No local clock or timer is created here; the caller invokes the phase timeout event when its Slice-4 timer expires.
+
+**Durable anti-double-sign record:**
+
+- One record is bound to the chain ID, genesis commitment, local validator address/index, and the fixed canonical four-validator manifest.
+- It stores height, round, the complete signed PREVOTE and PRECOMMIT envelopes (separately), locked block hash/round, valid block hash/round, verified-height-commit flag plus committed block hash/round, monotonically increasing record sequence, and SHA-256 checksum.
+- At one (height, round), one PREVOTE and one PRECOMMIT are independently permitted. PREVOTE followed by PRECOMMIT is valid. A second different signed envelope for the same step is refused; exact retransmission is idempotent. NIL is stored as a real vote.
+- Older heights/rounds are refused. Advancing a round clears only that round's vote slots and preserves the lock/valid state. Advancing height is exactly one step, starts at round 0, and is refused until `mark_height_committed` has durably verified a 3-of-4 non-NIL PRECOMMIT certificate for the previous height. The commit marker survives restart; the next height then resets the previous-height lock/valid state.
+- The caller durably advances the record to the new height/round before signing. `persist_vote` refuses a local PREVOTE that conflicts with the lock unless a prior-round PREVOTE proof for that block is durably stored with `valid_round >= locked_round`. Once a current-round 3-of-4 PREVOTE polka is verified, `persist_prevote_proof` durably updates both valid-round and lock to that polka; a non-NIL PRECOMMIT must match that durable lock.
+- Because this first durable format retains only the current-round signed vote envelopes, it will not count an untracked historical local signature: a prior-round proof used to authorize a conflicting local PREVOTE must be independently supported by the other three validators. This is deliberately fail-closed and can halt an unlock if one of those three is unavailable; it avoids accepting a stale/conflicting local signature after restart.
+
+**Crash-safe write and recovery:**
+
+- The record is encoded canonically with a versioned magic and checksum. Write to a unique temporary file, flush the file (`fsync` / `FlushFileBuffers`), atomically replace the record (`rename` / `MoveFileExW(...WRITE_THROUGH)`), then flush the parent directory on POSIX.
+- An exclusive permanent sidecar lock serializes processes using the same validator record. Its durable marker makes a missing record after prior signing a fatal error rather than silently treating the validator as new.
+- On restart, load the safety record and call `ConsensusStateMachine::restore(record)`. The state machine resumes in `COMMIT` only when the durable record contains a verified commit marker. `mark_height_committed` verifies the signed 3-of-4 PRECOMMIT certificate before writing that marker; this slice does not accept or validate the block itself.
+- The in-memory record is updated only after the durable write succeeds. If any write/flush/replace step fails, the store becomes unusable until reload; the caller must not release the vote. The optional post-write fault hook exists only for deterministic failure testing; a reported failure still blocks release and forces reload. Truncated, checksum-invalid, wrong-chain, wrong-genesis, wrong-validator, or missing-after-initialization records fail closed.
+- Call order is mandatory: `advance_to(height, round)`; if unlocking is needed, persist the prior-round proof with `persist_valid_round_proof`; check the state-machine vote decision; persist the signed vote with `persist_vote`; register it with `ConsensusStateMachine::observe_vote`; only after both persistence and state registration succeed may the caller release that vote. After a current-round polka, persist it with `persist_prevote_proof` before releasing the corresponding non-NIL PRECOMMIT. Before the next height, verify and persist its 3-of-4 PRECOMMIT certificate with `mark_height_committed`. A phase timeout cannot advance until the local vote for that phase is registered.
+
+**Tests:** state transition path; invalid proposer/block; phase timeout and round progression; 3-of-4 PREVOTE/PRECOMMIT quorum; duplicate PREVOTE and PRECOMMIT; NIL-versus-block conflict; PREVOTE then PRECOMMIT; old height/round rejection; restart restores both votes, lock, valid-round proof and commit marker; valid-round-only unlock; next-height gate until commit; corrupt/truncated/missing-after-signing record; unavailable storage, post-write fault and exclusive-writer lock. Existing protocol-3 tests remain unchanged.
+
+**Explicit non-goals:** no vote/proposal gossip, no peer handling, no node process integration, no block acceptance/finality enforcement, no protocol version bump, and no wallet or RPC changes. Those remain separate later slices.
 
 ### Slice 6 — finality enforcement on every block acceptance path
 
