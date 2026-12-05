@@ -39,6 +39,7 @@ add_library(tazcore
     src/consensus_vote.cpp
     src/consensus_validator_set.cpp
     src/consensus_certificate.cpp
+    src/consensus_safety.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -301,6 +302,11 @@ set_tests_properties(taz_node_producer_slots_tests PROPERTIES PASS_REGULAR_EXPRE
 
 # Consensus Slice 2: deterministic four-validator genesis manifest and commitment tests.
 # Consensus Slice 3: bounded commit-certificate structure and protocol-4 block metadata tests.
+# Consensus Slice 5: durable anti-double-sign state, restart recovery, and fail-closed disk tests.
+add_executable(taz_consensus_safety_tests tests/test_consensus_safety.cpp)
+target_link_libraries(taz_consensus_safety_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_safety_tests COMMAND taz_consensus_safety_tests)
+
 add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.cpp)
 target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
