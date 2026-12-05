@@ -1,5 +1,6 @@
 #pragma once
 #include "taz/tx.hpp"
+#include <vector>
 namespace taz {
 struct Block {
     std::uint32_t protocol_version{PROTOCOL_VERSION};
@@ -14,6 +15,11 @@ struct Block {
     Address producer{};
     PubKey producer_pubkey{};
     Signature producer_signature{};
+    // Protocol 4 only. This is the parent block's certificate; the current block's own
+    // certificate is carried by its child. Height 1 is anchored by the trusted genesis.
+    std::uint32_t consensus_round{0};
+    Hash32 validator_set_hash{};
+    std::vector<std::uint8_t> last_commit_certificate;
     Hash32 hash() const;
 };
 }

@@ -1,6 +1,6 @@
 # Consensus and Finality Design
 
-**Status:** owner decisions recorded. Slice 1 vote-message implementation is merged; Slice 2 validator-manifest implementation is under review in PR #162. No consensus state machine, certificate, or finality enforcement exists yet.
+**Status:** Slice 1 vote messages and Slice 2 fixed validator manifest are merged. Slice 3 certificate structure and protocol-4 block metadata are in PR #164. No consensus state machine or finality enforcement exists; a structurally valid certificate is not itself an activation or finality claim.
 
 **Baseline reviewed:** docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.
 
@@ -44,15 +44,21 @@ The current F7 same-height lower-tip-hash rule is only a deterministic fork tie-
 
 ## 4. Block and wire-format changes; protocol version
 
-The current block already has F7's producer and producer_signature; do not add a second producer identity field.
+The current block already has F7's producer and Protocol-4 block metadata and the certificate envelope are defined by Slice 3:
 
-Proposed protocol-4 additions:
+1. Existing header height: reuse the block's existing unsigned height; do not add a duplicate field.
+2. consensus_round: unsigned round number in which this block was proposed. It is committed by the protocol-4 block hash.
+3. validator_set_hash: Slice-2 commitment to the exact four genesis validators. It is committed by the protocol-4 block hash.
+4. last_commit_certificate: bounded canonical bytes for the parent block's certificate. The block hash commits to a domain-separated hash of these bytes. Height 1 has no prior non-genesis block certificate and uses an empty value; later protocol-4 heights are expected to carry the certificate for height-1. The current block's own certificate is not embedded in its own hash (which would be circular); it is carried as the next block's last_commit_certificate.
 
-1. **Header consensus_round:** unsigned round number in which the proposal was made. It is included in the block hash and proposer signature.
-2. **Header validator_set_hash:** commitment to the exact genesis validator addresses and voting powers. It is included in the block hash and checked against the active validator set.
-3. **Commit certificate** (separate block-commit/envelope data, not recursively included in the block's own hash): height, round, block hash, validator-set hash, and unique validator precommit signatures. Each signature covers a domain-separated tuple containing chain ID, genesis commitment, height, round, step=PRECOMMIT, block hash, and validator-set hash. The certificate is persisted and gossiped with the committed block.
+Commit-certificate wire structure (Slice 3):
 
-The block hash commits to proposal round and validator-set identity; the certificate proves quorum voted for that exact block. Duplicate votes, unknown validators, wrong steps, wrong heights/rounds, mismatched hashes, and insufficient voting power are rejected. Certificate encoding must be canonical and bounded.
+- Fixed 50-byte header: magic TVCC, wire version 1, vote count (3 or 4), height (u64 little-endian), round (u32 little-endian), and 32-byte block hash.
+- Followed by exactly 3 or 4 fixed 234-byte Slice-1 vote envelopes. Maximum encoded size is 986 bytes; no trailing bytes or alternate encodings are accepted.
+- Votes are sorted by canonical validator index (the validator manifest sorted by address). Each vote must be a non-nil PRECOMMIT for the certificate's exact height, round, and block hash. Every validator index is unique.
+- For the fixed four-validator equal-power set, strictly more than two-thirds means 3 of 4. Validation checks the expected chain ID and genesis commitment, validator membership/address binding, and every Ed25519 signature. Two votes, duplicate validators, mixed height/round/target, nil/prevote messages, and altered signatures are rejected.
+
+This slice defines the data structure, canonical encoding, block-hash commitment, and independent previous-certificate validation only. It does not activate or persist protocol-4 chains, enforce certificates during block acceptance, run proposal/prevote/precommit state transitions, or claim finality. Protocol 3 remains active; the protocol version is not bumped here. Protocol-3 block hashes ignore these new fields and remain byte-for-byte unchanged. are rejected. Certificate encoding must be canonical and bounded.
 
 **Version policy:**
 - Keep existing protocol-3 devnet behavior unchanged. Do not silently reinterpret protocol-3 blocks as finalized.

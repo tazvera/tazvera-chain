@@ -1,6 +1,8 @@
 #include "taz/consensus_certificate.hpp"
 #include "taz/consensus_validator_set.hpp"
 #include "taz/block.hpp"
+#include "taz/export.hpp"
+#include "taz/persist.hpp"
 #include "taz/crypto.hpp"
 
 #include <algorithm>

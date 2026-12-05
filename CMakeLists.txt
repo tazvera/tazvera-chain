@@ -38,6 +38,7 @@ add_library(tazcore
     src/crypto.cpp
     src/consensus_vote.cpp
     src/consensus_validator_set.cpp
+    src/consensus_certificate.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp

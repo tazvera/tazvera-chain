@@ -14,6 +14,20 @@ Hash32 Block::hash() const {
     put_u64(out,static_cast<std::uint64_t>(timestamp)); put_u64(out,transactions.size());
     for (const auto& tx : transactions) { const auto id=tx.txid(); out.insert(out.end(),id.begin(),id.end()); }
     out.insert(out.end(),state_root.begin(),state_root.end());
+    if (protocol_version == 4) {
+        // Consensus metadata is committed only for protocol 4. Protocol-3 hash preimages
+        // remain byte-for-byte unchanged.
+        put_u32(out, consensus_round);
+        out.insert(out.end(), validator_set_hash.begin(), validator_set_hash.end());
+        Hash32 last_commit_hash{};
+        if (!last_commit_certificate.empty()) {
+            constexpr std::string_view cert_domain = "TAZVERA/CONSENSUS/LAST-COMMIT-CERT/v1";
+            std::vector<std::uint8_t> cert_preimage(cert_domain.begin(), cert_domain.end());
+            cert_preimage.insert(cert_preimage.end(), last_commit_certificate.begin(), last_commit_certificate.end());
+            last_commit_hash = sha256(cert_preimage);
+        }
+        out.insert(out.end(), last_commit_hash.begin(), last_commit_hash.end());
+    }
     return sha256(out);
 }
 }
