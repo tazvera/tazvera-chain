@@ -221,10 +221,14 @@ void c08_protocol_four_block_hash_commits_only_its_consensus_fields() {
     CHECK(decoded.last_commit_certificate == block.last_commit_certificate);
 
     std::string missing_metadata = block_to_json(block);
-    const std::string round_field = "      \\"consensus_round\\": \\"3\\",\\n";
-    const std::size_t round_pos = missing_metadata.find(round_field);
+    const std::size_t round_pos = missing_metadata.find("consensus_round");
     CHECK(round_pos != std::string::npos);
-    if (round_pos != std::string::npos) missing_metadata.erase(round_pos, round_field.size());
+    if (round_pos != std::string::npos) {
+        const std::size_t line_start = missing_metadata.rfind('\\n', round_pos);
+        const std::size_t line_end = missing_metadata.find('\\n', round_pos);
+        if (line_start != std::string::npos && line_end != std::string::npos)
+            missing_metadata.erase(line_start + 1, line_end - line_start - 1);
+    }
     CHECK(!parse_block_text(missing_metadata, decoded, &why));
 
     Block wrong_parent = block;
