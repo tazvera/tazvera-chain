@@ -130,10 +130,10 @@ void s05_restart_restores_both_votes_and_lock_state() {
     {
         auto store=make_store(p,set); CHECK(store.load());
         CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false)));
-        CHECK(store.persist_vote(make_vote(set,0,VoteStep::Precommit,false)));
         std::vector<VoteMessage> proof;
         for(std::size_t i=0;i<3;++i) proof.push_back(make_vote(set,i,VoteStep::Prevote,false));
         CHECK(store.persist_prevote_proof(proof));
+        CHECK(store.persist_vote(make_vote(set,0,VoteStep::Precommit,false)));
     }
     auto restarted=make_store(p,set); CHECK(restarted.load());
     CHECK(restarted.record().has_prevote && restarted.record().has_precommit);
@@ -234,10 +234,12 @@ void s10_missing_record_after_prior_signing_fails_closed() {
 }
 void s11_two_process_instances_cannot_open_the_same_signer_record() {
     auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
-    auto first=make_store(p,set);
-    auto second=make_store(p,set);
-    CHECK(first.load());
-    CHECK(!second.load());
+    {
+        auto first=make_store(p,set);
+        auto second=make_store(p,set);
+        CHECK(first.load());
+        CHECK(!second.load());
+    }
     fs::remove_all(d);
 }
 
