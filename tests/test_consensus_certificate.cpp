@@ -227,6 +227,16 @@ void c08_protocol_four_block_hash_commits_only_its_consensus_fields() {
     wrong_set.validator_set_hash[0] ^= 1;
     CHECK(!validate_protocol4_block_metadata(wrong_set, CHAIN_ID, test_genesis(), set.manifest, &why));
 
+    Block genesis;
+    genesis.protocol_version = 4;
+    genesis.chain_id = std::string(CHAIN_ID);
+    genesis.height = 0;
+    genesis.previous_hash = test_genesis();
+    genesis.validator_set_hash = validator_set_hash(set.manifest);
+    CHECK(validate_protocol4_block_metadata(genesis, CHAIN_ID, test_genesis(), set.manifest, &why));
+    genesis.previous_hash[0] ^= 1;
+    CHECK(!validate_protocol4_block_metadata(genesis, CHAIN_ID, test_genesis(), set.manifest, &why));
+
     // These protocol-4 fields are inert on protocol 3, preserving every legacy block hash.
     Block legacy;
     legacy.protocol_version = 3;

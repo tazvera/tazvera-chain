@@ -185,9 +185,18 @@ bool validate_protocol4_block_metadata(const Block& block,
     if (block.validator_set_hash != validator_set_hash(validator_set))
         return fail(why, "block validator-set hash does not match the genesis validator set");
 
-    if (block.height <= 1) {
+    if (block.height == 0) {
+        if (block.previous_hash != expected_genesis)
+            return fail(why, "protocol-4 genesis block does not carry the pinned genesis commitment");
+        if (block.consensus_round != 0)
+            return fail(why, "protocol-4 genesis block round must be zero");
         if (!block.last_commit_certificate.empty())
-            return fail(why, "genesis and height-1 blocks must not carry a prior commit certificate");
+            return fail(why, "genesis block must not carry a prior commit certificate");
+        return true;
+    }
+    if (block.height == 1) {
+        if (!block.last_commit_certificate.empty())
+            return fail(why, "height-1 block must not carry a prior commit certificate");
         return true;
     }
     if (block.last_commit_certificate.empty())
