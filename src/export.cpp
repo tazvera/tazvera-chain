@@ -59,6 +59,11 @@ std::string block_to_json(const Block& b) {
         j += "      \"producer_pubkey\": " + hex(b.producer_pubkey) + ",\n";
         j += "      \"producer_signature\": " + hex(b.producer_signature) + ",\n";
     }
+    if (b.protocol_version == 4) {
+        j += "      \"consensus_round\": " + num(b.consensus_round) + ",\n";
+        j += "      \"validator_set_hash\": " + hex(b.validator_set_hash) + ",\n";
+        j += "      \"last_commit_certificate\": " + hex(b.last_commit_certificate) + ",\n";
+    }
     j += "      \"timestamp\": " + snum(b.timestamp) + ",\n";
     j += "      \"state_root\": " + hex(b.state_root) + ",\n";
     j += "      \"hash\": " + hex(b.hash()) + ",\n";
