@@ -180,12 +180,26 @@ void c07_certificate_encoding_is_bounded_and_canonical() {
 }
 
 void c08_protocol_four_block_hash_commits_only_its_consensus_fields() {
+    const TestSet set = make_test_set();
+    CommitCertificate previous;
+    previous.height = 1;
+    previous.round = 0;
+    previous.block_hash[0] = 0x31;
+    for (std::size_t i = 0; i < 3; ++i)
+        previous.votes.push_back(make_precommit(set, i, previous.height, previous.round, previous.block_hash));
+    std::vector<std::uint8_t> certificate_bytes;
+    CHECK(encode_commit_certificate(previous, certificate_bytes));
+
     Block block;
     block.protocol_version = 4;
+    block.chain_id = std::string(CHAIN_ID);
     block.height = 2;
+    block.previous_hash = previous.block_hash;
     block.consensus_round = 3;
-    block.validator_set_hash[0] = 0x22;
-    block.last_commit_certificate = {0x54, 0x56, 0x43, 0x43, 0x01};
+    block.validator_set_hash = validator_set_hash(set.manifest);
+    block.last_commit_certificate = certificate_bytes;
+    std::string why;
+    CHECK(validate_protocol4_block_metadata(block, CHAIN_ID, test_genesis(), set.manifest, &why));
     const Hash32 original = block.hash();
 
     Block changed = block;
@@ -197,6 +211,21 @@ void c08_protocol_four_block_hash_commits_only_its_consensus_fields() {
     changed = block;
     changed.last_commit_certificate.push_back(0x01);
     CHECK(changed.hash() != original);
+
+    // The block-by-block JSON wire representation round-trips the three protocol-4 fields.
+    Block decoded;
+    CHECK(parse_block_text(block_to_json(block), decoded, &why));
+    CHECK(decoded.hash() == block.hash());
+    CHECK(decoded.consensus_round == block.consensus_round);
+    CHECK(decoded.validator_set_hash == block.validator_set_hash);
+    CHECK(decoded.last_commit_certificate == block.last_commit_certificate);
+
+    Block wrong_parent = block;
+    wrong_parent.previous_hash[0] ^= 1;
+    CHECK(!validate_protocol4_block_metadata(wrong_parent, CHAIN_ID, test_genesis(), set.manifest, &why));
+    Block wrong_set = block;
+    wrong_set.validator_set_hash[0] ^= 1;
+    CHECK(!validate_protocol4_block_metadata(wrong_set, CHAIN_ID, test_genesis(), set.manifest, &why));
 
     // These protocol-4 fields are inert on protocol 3, preserving every legacy block hash.
     Block legacy;

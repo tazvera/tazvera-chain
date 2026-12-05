@@ -1,6 +1,7 @@
 #include "taz/persist.hpp"
 #include "taz/crypto.hpp"
 #include "taz/export.hpp"
+#include "taz/consensus_certificate.hpp"
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
@@ -312,6 +313,21 @@ template <class T> T hex_of(const JVal& v, const std::string& what) {
     for (std::size_t i = 0; i < N; ++i) out[i] = static_cast<std::uint8_t>((nib(s[2 * i]) << 4) | nib(s[2 * i + 1]));
     return out;
 }
+std::vector<std::uint8_t> hex_bytes_of(const JVal& v, const std::string& what) {
+    const std::string& s = str_of(v, what);
+    if ((s.size() % 2) != 0 || s.size() > 2 * kMaxCommitCertificateEncodedSize)
+        fail(what + " has an invalid or oversized hex length");
+    auto nib = [&](char c) -> unsigned {
+        if (c >= '0' && c <= '9') return static_cast<unsigned>(c - '0');
+        if (c >= 'a' && c <= 'f') return static_cast<unsigned>(c - 'a' + 10);
+        fail(what + " must be lowercase hex");
+    };
+    std::vector<std::uint8_t> out(s.size() / 2);
+    for (std::size_t i = 0; i < out.size(); ++i)
+        out[i] = static_cast<std::uint8_t>((nib(s[2 * i]) << 4) | nib(s[2 * i + 1]));
+    return out;
+}
+
 template <class T> bool is_zero(const T& a) { return std::all_of(a.begin(), a.end(), [](std::uint8_t b) { return b == 0; }); }
 
 constexpr std::string_view FORMAT_PREFIX = "tazvera-chain-export-";
@@ -375,16 +391,34 @@ Transaction parse_tx(const JVal& jv, bool with_veto, const std::string& where) {
 Block parse_block(const JVal& jv, bool with_veto, const std::string& where) {
     const JVal& o = obj_of(jv, where);
     exact_keys_with_optional(o, {"height", "protocol_version", "chain_id", "previous_hash", "timestamp", "state_root", "hash", "transactions"},
-                             {"producer", "producer_pubkey", "producer_signature"}, where);
+                             {"producer", "producer_pubkey", "producer_signature", "consensus_round", "validator_set_hash", "last_commit_certificate"}, where);
     Block b;
     b.height = dec_u64(field(o, "height"), where + ".height");
     const std::uint64_t pv = dec_u64(field(o, "protocol_version"), where + ".protocol_version");
-    if (pv != PROTOCOL_VERSION) fail(where + " has an unsupported protocol version");
+    if (pv != PROTOCOL_VERSION && pv != 4) fail(where + " has an unsupported protocol version");
     b.protocol_version = static_cast<std::uint32_t>(pv);
     b.chain_id = str_of(field(o, "chain_id"), where + ".chain_id");
     b.previous_hash = hex_of<Hash32>(field(o, "previous_hash"), where + ".previous_hash");
     b.timestamp = dec_i64(field(o, "timestamp"), where + ".timestamp");
     b.state_root = hex_of<Hash32>(field(o, "state_root"), where + ".state_root");
+    if (b.protocol_version == 4) {
+        const std::uint64_t round = dec_u64(field(o, "consensus_round"), where + ".consensus_round");
+        if (round > static_cast<std::uint64_t>(UINT32_MAX)) fail(where + ".consensus_round is out of range");
+        b.consensus_round = static_cast<std::uint32_t>(round);
+        b.validator_set_hash = hex_of<Hash32>(field(o, "validator_set_hash"), where + ".validator_set_hash");
+        b.last_commit_certificate = hex_bytes_of(field(o, "last_commit_certificate"), where + ".last_commit_certificate");
+        if (b.height <= 1) {
+            if (!b.last_commit_certificate.empty()) fail(where + " genesis/height-1 block must not carry a previous certificate");
+        } else {
+            CommitCertificate previous;
+            if (!decode_commit_certificate(b.last_commit_certificate, previous))
+                fail(where + " has an invalid last_commit_certificate encoding");
+            if (previous.height != b.height - 1 || previous.block_hash != b.previous_hash)
+                fail(where + " last_commit_certificate does not match its parent height/hash");
+        }
+    } else if (find(o, "consensus_round") || find(o, "validator_set_hash") || find(o, "last_commit_certificate")) {
+        fail(where + " protocol-3 block must not contain protocol-4 consensus metadata");
+    }
     if (const JVal* pr = find(o, "producer")) {     // v9: absent on every block written before v9
         b.producer = hex_of<Address>(*pr, where + ".producer");
         b.producer_pubkey = hex_of<PubKey>(field(o, "producer_pubkey"), where + ".producer_pubkey");
