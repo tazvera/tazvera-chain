@@ -1,4 +1,5 @@
 #include "taz/api.hpp"
+#include "taz/rpc.hpp"
 #include "taz/export.hpp"
 #include "taz/net.hpp"
 #include "taz/persist.hpp"
@@ -395,33 +396,54 @@ void drain_quiet(const Socket& socket) {
     }
 }
 
-// POST /tx. One transaction per request. Every way of saying no has a status and a sentence.
-Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, std::shared_mutex* chain_lock, const Socket& socket,
-                 const RequestHeaders& headers, Deadline deadline, bool& body_read) {
+// The body of a POST that carries JSON, with every way of refusing it spelled out. Shared by POST /tx and POST /rpc.
+// `answered` set: the refusal has already been sent (or the client went silent) and nothing more must be said.
+struct JsonBody {
+    bool ok{false};
+    bool answered{false};
+    Response refusal;
+    std::string text;
+};
+JsonBody read_json_body(const Socket& socket, const RequestHeaders& headers, Deadline deadline, bool& body_read, std::uint64_t max_bytes) {
+    JsonBody out;
+    auto refuse = [&](Response r) { out.refusal = std::move(r); return out; };
     if (headers.transfer_encoding_seen)
-        return error_response(400, "Bad Request", "Transfer-Encoding is not accepted; send the body with a Content-Length");
+        return refuse(error_response(400, "Bad Request", "Transfer-Encoding is not accepted; send the body with a Content-Length"));
     if (headers.content_type_duplicate || !headers.content_type_seen || !is_json_media_type(headers.content_type))
-        return error_response(415, "Unsupported Media Type", "Content-Type must be application/json");
+        return refuse(error_response(415, "Unsupported Media Type", "Content-Type must be application/json"));
     if (headers.content_length_duplicate)
-        return error_response(400, "Bad Request", "more than one Content-Length header");
+        return refuse(error_response(400, "Bad Request", "more than one Content-Length header"));
     if (!headers.content_length_seen)
-        return error_response(411, "Length Required", "Content-Length is required");
+        return refuse(error_response(411, "Length Required", "Content-Length is required"));
     const std::string& digits = headers.content_length;
     if (digits.empty() || digits.size() > 19 || digits.find_first_not_of("0123456789") != std::string::npos)
-        return error_response(400, "Bad Request", "Content-Length must be a whole number of bytes");
+        return refuse(error_response(400, "Bad Request", "Content-Length must be a whole number of bytes"));
     const std::uint64_t length = std::stoull(digits);
-    if (length > kApiMaxTxBodyBytes) {
-        Response r = error_response(413, "Payload Too Large", "the body is larger than " + std::to_string(kApiMaxTxBodyBytes) + " bytes");
+    if (length > max_bytes) {
+        Response r = error_response(413, "Payload Too Large", "the body is larger than " + std::to_string(max_bytes) + " bytes");
         send_response(socket, r);
         drain_body(socket, length);
         body_read = true;     // taken and thrown away: nothing is left unread
-        return {0, {}, {}};   // already answered
+        out.answered = true;
+        return out;
     }
-    if (length == 0) return error_response(400, "Bad Request", "the body is empty");
-    std::string text;
+    if (length == 0) return refuse(error_response(400, "Bad Request", "the body is empty"));
     body_read = true;
-    if (!recv_exact(socket, static_cast<std::size_t>(length), text, nullptr, deadline))
-        return {0, {}, {}};   // the client stopped sending: close without an answer, like any slow request
+    if (!recv_exact(socket, static_cast<std::size_t>(length), out.text, nullptr, deadline)) {
+        out.answered = true;  // the client stopped sending: close without an answer, like any slow request
+        return out;
+    }
+    out.ok = true;
+    return out;
+}
+
+// POST /tx. One transaction per request. Every way of saying no has a status and a sentence.
+Response post_tx(const Chain& chain, Mempool& pool, std::mutex& pool_mutex, std::shared_mutex* chain_lock, const Socket& socket,
+                 const RequestHeaders& headers, Deadline deadline, bool& body_read) {
+    JsonBody in = read_json_body(socket, headers, deadline, body_read, kApiMaxTxBodyBytes);
+    if (in.answered) return {0, {}, {}};
+    if (!in.ok) return in.refusal;
+    const std::string& text = in.text;
     Transaction tx;
     std::string why;
     if (!parse_transaction_text(text, tx, &why))
@@ -503,6 +525,31 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
     }
     if (method == "OPTIONS") {
         send_response(socket, Response{204, "No Content", {}}, cors_origin, true, pool != nullptr);
+        return;
+    }
+    if (path == "/rpc") {
+        if (method != "POST") {
+            send_response(socket, error_response(405, "Method Not Allowed", "POST a JSON-RPC 2.0 request to /rpc"), cors_origin);
+            return;
+        }
+        // Same rule as POST /tx: a page from another origin must not drive the node through the user's browser.
+        if (headers.origin_seen && cors_origin.empty()) {
+            send_response(socket, error_response(403, "Forbidden", "this Origin is not allowed to use the JSON-RPC endpoint"));
+            return;
+        }
+        bool body_read = false;
+        guard.armed = true;
+        JsonBody in = read_json_body(socket, headers, deadline, body_read, kApiMaxRpcBodyBytes);
+        if (!in.answered) {
+            if (!in.ok) {
+                send_response(socket, in.refusal, cors_origin);
+            } else {
+                const RpcContext context{chain, pool, pool_mutex, chain_lock};
+                const std::string answer = rpc_handle(in.text, context);
+                send_response(socket, answer.empty() ? Response{204, "No Content", {}} : Response{200, "OK", answer}, cors_origin);
+            }
+        }
+        if (body_read) guard.armed = false;
         return;
     }
     if (pool != nullptr && method == "POST" && path == "/tx") {

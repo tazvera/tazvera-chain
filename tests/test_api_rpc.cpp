@@ -82,7 +82,7 @@ int main() {
     const Key owner = make_key(), alice = make_key(), nobody = make_key();
     Chain chain;
     CHECK(chain.init_genesis(owner.address, 10'000'000, alice.address, 500));
-    CHECK(chain.append_block({}, 1).ok);
+    CHECK(chain.append_block({transfer(owner, alice.address, 100000, 0)}, 1).ok);   // alice can pay the fee
     Mempool pool(100, 8);
     ApiServer server, readonly; std::string err;
     CHECK(server.start(chain, pool, 0, {"http://localhost:5173"}, &err));
@@ -94,9 +94,9 @@ int main() {
     CHECK(CHAIN_ID_NUMBER == 7788);
     CHECK(call(port, "eth_blockNumber", "[]") == ok("\"0x1\""));
     CHECK(call(ro, "eth_blockNumber", "[]") == ok("\"0x1\""));                      // reads work on a read-only server too
-    CHECK(call(port, "eth_getBalance", "[\"0x" + to_hex(alice.address) + "\",\"latest\"]") == ok("\"" + hexq(500) + "\""));
+    CHECK(call(port, "eth_getBalance", "[\"0x" + to_hex(alice.address) + "\",\"latest\"]") == ok("\"" + hexq(100500) + "\""));
     CHECK(call(port, "eth_getBalance", "[\"0x" + to_hex(nobody.address) + "\",\"latest\"]") == ok("\"0x0\""));   // zero is 0x0, not 0x00
-    CHECK(call(port, "eth_getBalance", "[\"0x" + to_hex(owner.address) + "\"]") == ok("\"" + hexq(10'000'000) + "\""));   // the block tag may be left out: latest
+    CHECK(call(port, "eth_getBalance", "[\"0x" + to_hex(owner.address) + "\"]") == ok("\"" + hexq(10'000'000 - 100000 - FEE_TRANSFER_V1) + "\""));   // the block tag may be left out: latest
     CHECK(is_error(call(port, "eth_getBalance", "[\"0x" + to_hex(alice.address) + "\",\"0x1\"]"), -32602));   // history is not served
     CHECK(is_error(call(port, "eth_getBalance", "[\"0x" + to_hex(alice.address) + "\",\"pending\"]"), -32602));
     CHECK(is_error(call(port, "eth_getBalance", "[\"" + to_hex(alice.address) + "\",\"latest\"]"), -32602));   // no 0x
@@ -119,7 +119,7 @@ int main() {
         Transaction bad = transfer(alice, nobody.address, 11, 1); bad.signature[0] ^= 1;
         CHECK(is_error(call(port, "taz_sendTransaction", "[\"" + hex_of_text(tx_json(bad)) + "\"]"), -32000));
         CHECK(pool.size() == 1);
-        CHECK(is_error(call(port, "taz_sendTransaction", "[\"" + tx_json(t0) + "\"]"), -32602));        // not hex
+        CHECK(is_error(call(port, "taz_sendTransaction", "[\"deadbeef\"]"), -32602));        // not hex
         CHECK(is_error(call(port, "taz_sendTransaction", "[\"0xzz\"]"), -32602));
         CHECK(is_error(call(port, "taz_sendTransaction", "[\"0xabc\"]"), -32602));                        // odd length
         CHECK(is_error(call(port, "taz_sendTransaction", "[\"0x" + std::string(40000, 'a') + "\"]"), -32602));   // larger than a transaction can be
@@ -161,6 +161,11 @@ int main() {
             const std::string r = body(rpc(port, bad));
             CHECK(is_error(r, -32600));
         }
+        // a repeated key is ambiguous (which "method" counts?): refused as a parse error, never guessed
+        CHECK(is_error(body(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\",\"method\":\"eth_blockNumber\"}")), -32700));
+        CHECK(is_error(body(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"id\":2,\"method\":\"eth_chainId\"}")), -32700));
+        // nesting is bounded
+        CHECK(is_error(body(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\",\"params\":" + std::string(40, '[') + std::string(40, ']') + "}")), -32700));
         // omitted params are fine for methods that take none
         CHECK(body(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":7,\"method\":\"eth_chainId\"}")) == ok("\"0x1e6c\"", "7"));
         // a batch: one answer per call, in order
@@ -181,7 +186,7 @@ int main() {
         CHECK(status(rpc(port, std::string(70000, ' '))) == 413);
         CHECK(status(post(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "Origin: http://evil.example\r\n", "application/json", "/rpc")) == 403);
         CHECK(status(post(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "Origin: http://localhost:5173\r\n", "application/json", "/rpc")) == 200);
-        CHECK(status(post(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "", "application/json", "/rpc/")) == 404);
+        CHECK(status(post(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "", "application/json", "/rpc/")) == 405);   // only the exact path /rpc is the bridge, as with /tx/
         CHECK(has(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}"), "Content-Type: application/json"));
     }
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }

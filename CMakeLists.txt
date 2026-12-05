@@ -48,6 +48,7 @@ add_library(tazcore
     src/net.cpp
     src/peer_limits.cpp
     src/api.cpp
+    src/rpc.cpp
     src/fork.cpp
     src/auth.cpp
     src/tls.cpp

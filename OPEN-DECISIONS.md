@@ -445,3 +445,28 @@ Status: **done** (suggested by Sarvam: a wallet should learn the chain's rules f
 Choices made: the path is `/chain` (as asked); `transfer_fee` and `height` are decimal strings like every amount and height in this API, `protocol_version` is a number as in `/status`; no `genesis` here (it is in `/status`, which a wallet should use to check it is talking to the right chain).
 
 Limits: there is one fee constant today and every transaction kind pays it, so `transfer_fee` is the fee for any transaction. If kinds ever get different fees, this needs a `fees` object instead; that is a protocol decision, not made here. The fee is a compile-time constant, so "change the fee and the answer changes" is proven by the test comparing against the constant (and by mutation: hard-coding the old number while changing the constant fails the test), not by a runtime setting.
+
+---
+
+## `POST /rpc`: a thin JSON-RPC 2.0 bridge
+
+Status: **done** for our own wallet. Decided with the user (relayed from Sarvam): independent chain, so no attempt to look like Ethereum where it would mislead.
+
+| Method | Behaviour |
+|---|---|
+| `eth_chainId` | `"0x1e6c"` (7788). New constant `CHAIN_ID_NUMBER` in `types.hpp`; the string `CHAIN_ID` is unchanged and is still what the chain commits to. |
+| `eth_blockNumber` | the height as a hex quantity |
+| `eth_getBalance` | `[ "0x<40 hex>", "latest" ]` (the tag may be left out); hex quantity, zero is `0x0`. Any other tag is an error: history is not served. |
+| `taz_sendTransaction` | `[ "0x" + hex of the transaction's JSON ]` (the same JSON as `POST /tx`, at most 8 KiB decoded). Result: `"0x<txid>"`. Same checks and the same pool as `POST /tx`; refusals are error `-32000` with a reason word first (`duplicate:`, `invalid:`, `sender limit:`, `pool full:`). |
+| `taz_getTransactionReceipt` | `[ "0x<64 hex txid>" ]` → `null` while pending or unknown, else `transactionHash, blockHash, blockNumber, transactionIndex, from, to, fee, status:"0x1"`. A transaction in a block has been applied; a failing one is never in a block, so `status` is always `0x1`. |
+| `eth_sendRawTransaction` | **deliberately not served**: `-32601`, and the message names `taz_sendTransaction`. An Ethereum raw transaction (RLP, secp256k1) is not a TAZVERA transaction (JSON, Ed25519). |
+
+Envelope: JSON-RPC 2.0, ids echoed as written (string, number or null), notifications get HTTP 204, batches of at most 8, positional `params` only. A body is at most 64 KiB, `Content-Type: application/json`, `POST /rpc` only. Same Origin rule as `POST /tx` (an Origin that is not allowed gets 403). Reads work on a read-only server; `taz_sendTransaction` there says "this node does not take transactions". The JSON reader is our own and strict: repeated keys, surrogate escapes and nesting deeper than 8 are refused (`-32700`).
+
+What this does NOT give: **ethers.js / viem cannot send through it**: they build Ethereum-format transactions with Ethereum addresses. They can read (chainId, block number, balance). Sending needs this chain's own wallet. If wallets ever must be Ethereum-compatible, that is a protocol 4 decision (address, signature and transaction format), not a bridge.
+
+NOT done / please decide:
+1. `CHAIN_ID_NUMBER = 7788` is a devnet value, registered nowhere. Before the chain is public it must be chosen and listed (chainid.network); changing it is not a protocol change (it is not committed), but wallets that cached it must be told.
+2. `taz_getTransactionReceipt` scans blocks from the newest back: O(chain length) per call, under the shared chain lock. Fine for a prototype; a txid → (height, index) index is the fix before a long chain.
+3. On a read-only server `OPTIONS /rpc` answers `Allow: GET` (the existing preflight answer is per server, not per path); a browser page cannot use `/rpc` there. Pool servers are fine.
+4. No `eth_getTransactionByHash`, `eth_call`, `eth_estimateGas`, `eth_gasPrice`, `net_version`, subscriptions: not asked, each would need a meaning on this chain first.
