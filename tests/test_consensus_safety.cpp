@@ -155,7 +155,13 @@ void s05_restart_restores_both_votes_and_lock_state() {
         CHECK(restarted.record().locked_block==block(0x51));
         ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
         std::string restore_why;
-        CHECK(restored.restore(restarted.record(),&restore_why));
+        const auto& record = restarted.record();
+        std::cerr << "s05 record: chain=" << record.chain_id
+                  << " genesis=" << to_hex(record.genesis_commitment)
+                  << " height=" << record.height
+                  << " round=" << record.round
+                  << " seq=" << record.sequence << "\\n";
+        CHECK(restored.restore(record,&restore_why));
         if(!restore_why.empty()) std::cerr << "s05 restore: " << restore_why << "\\n";
         CHECK(restored.state().phase==ConsensusPhase::Precommit);
         CHECK(restored.may_precommit(block(0x51)));
@@ -409,7 +415,13 @@ void s13_verified_commit_survives_restart_and_gates_next_height() {
         CHECK(restarted.record().committed_block==block(0x51));
         ConsensusStateMachine restored(std::string(CHAIN_ID),genesis(),set.manifest,0);
         std::string restore_why;
-        CHECK(restored.restore(restarted.record(),&restore_why));
+        const auto& record = restarted.record();
+        std::cerr << "s13 record: chain=" << record.chain_id
+                  << " genesis=" << to_hex(record.genesis_commitment)
+                  << " height=" << record.height
+                  << " round=" << record.round
+                  << " seq=" << record.sequence << "\\n";
+        CHECK(restored.restore(record,&restore_why));
         if(!restore_why.empty()) std::cerr << "s13 restore: " << restore_why << "\\n";
         CHECK(restored.state().phase==ConsensusPhase::Commit);
         CHECK(restored.state().has_committed_block && restored.state().committed_block==block(0x51));
