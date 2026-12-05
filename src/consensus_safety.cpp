@@ -34,6 +34,10 @@
 namespace taz {
 namespace {
 
+std::filesystem::path path_from_utf8(std::string_view value) {
+    return std::filesystem::u8path(value.begin(), value.end());
+}
+
 constexpr std::array<std::uint8_t, 8> kMagic{'T','Z','S','A','F','E','6',0};
 constexpr std::uint32_t kVersion = 2;
 constexpr std::size_t kMaxRecordBytes = 4096;
@@ -56,10 +60,10 @@ template<class T>
 bool take_le(std::span<const std::uint8_t> bytes, std::size_t& pos, T& value) {
     if (pos > bytes.size() || bytes.size()-pos < sizeof(T)) return false;
     using U = std::make_unsigned_t<T>;
-    U bits=0;
+    std::uintmax_t bits=0;
     for(std::size_t i=0;i<sizeof(T);++i)
-        bits |= static_cast<U>(bytes[pos+i]) << (i*8U);
-    value=static_cast<T>(bits);
+        bits |= static_cast<std::uintmax_t>(bytes[pos+i]) << (i*8U);
+    value=static_cast<T>(static_cast<U>(bits));
     pos += sizeof(T);
     return true;
 }
@@ -397,8 +401,7 @@ struct DurableSafetyStore::LockHandle {
 DurableSafetyStore::~DurableSafetyStore() = default;
 
 DurableSafetyStore::DurableSafetyStore(std::string path,
-                                       std::string chain_id,
-                                       Hash32 genesis_commitment,
+                                       std::string chain_id,                                       Hash32 genesis_commitment,
                                        Address local_validator,
                                        std::uint32_t local_validator_index,
                                        ValidatorSetManifest validator_set,
@@ -797,8 +800,7 @@ bool ConsensusStateMachine::restore(const ConsensusSafetyRecord& record,
         !validate_vote(record.precommit,chain_id_,genesis_commitment_,validator_keys_,why) ||
         record.precommit.step!=VoteStep::Precommit || record.precommit.height!=record.height ||
         record.precommit.round!=record.round || !record.has_prevote))
-        return fail(why,"durable PRECOMMIT cannot restore the local consensus state");
-    if(record.has_locked_block && (!record.has_valid_block ||
+        return fail(why,"durable PRECOMMIT cannot restore the local consensus state");    if(record.has_locked_block && (!record.has_valid_block ||
        record.valid_round<record.locked_round || record.locked_round>record.round ||
        std::all_of(record.locked_block.begin(),record.locked_block.end(),[](std::uint8_t b){return b==0;})))
         return fail(why,"durable lock and valid-round state are inconsistent");
