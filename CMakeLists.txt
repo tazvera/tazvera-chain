@@ -52,6 +52,7 @@ add_library(tazcore
     src/net.cpp
     src/peer_limits.cpp
     src/api.cpp
+    src/rpc.cpp
     src/fork.cpp
     src/auth.cpp
     src/tls.cpp
@@ -220,6 +221,11 @@ add_executable(taz_api_chain_info_tests tests/test_api_chain_info.cpp)
 target_link_libraries(taz_api_chain_info_tests PRIVATE tazcore Threads::Threads)
 add_test(NAME taz_api_chain_info_tests COMMAND taz_api_chain_info_tests)
 set_tests_properties(taz_api_chain_info_tests PROPERTIES PASS_REGULAR_EXPRESSION "api chain-info tests: all passed")
+
+add_executable(taz_api_rpc_tests tests/test_api_rpc.cpp)
+target_link_libraries(taz_api_rpc_tests PRIVATE tazcore Threads::Threads)
+add_test(NAME taz_api_rpc_tests COMMAND taz_api_rpc_tests)
+set_tests_properties(taz_api_rpc_tests PROPERTIES PASS_REGULAR_EXPRESSION "api rpc tests: all passed")
 add_executable(taz_recovery_assets_tests tests/test_recovery_assets.cpp)
 target_link_libraries(taz_recovery_assets_tests PRIVATE tazcore)
 add_test(NAME taz_recovery_assets_tests COMMAND taz_recovery_assets_tests)
