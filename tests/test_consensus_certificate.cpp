@@ -224,8 +224,8 @@ void c08_protocol_four_block_hash_commits_only_its_consensus_fields() {
     const std::size_t round_pos = missing_metadata.find("consensus_round");
     CHECK(round_pos != std::string::npos);
     if (round_pos != std::string::npos) {
-        const std::size_t line_start = missing_metadata.rfind('\\n', round_pos);
-        const std::size_t line_end = missing_metadata.find('\\n', round_pos);
+        const std::size_t line_start = missing_metadata.rfind('\n', round_pos);
+        const std::size_t line_end = missing_metadata.find('\n', round_pos);
         if (line_start != std::string::npos && line_end != std::string::npos)
             missing_metadata.erase(line_start + 1, line_end - line_start - 1);
     }
