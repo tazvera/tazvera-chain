@@ -52,13 +52,18 @@ fs::path temp_dir() {
         std::chrono::steady_clock::now().time_since_epoch().count()));
     fs::create_directories(p); return p;
 }
+void cleanup_temp_dir(const fs::path& p) noexcept {
+    try { (void)fs::remove_all(p); }
+    catch (const fs::filesystem_error&) { /* Cleanup must not mask test assertions. */ }
+}
 DurableSafetyStore make_store(const fs::path&p,const TestSet&s) {
     return DurableSafetyStore(p.string(),std::string(CHAIN_ID),genesis(),
                               s.keys[0].address,0,s.manifest);
 }
 
 void s01_one_prevote_and_one_precommit_are_separate() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set(); auto store=make_store(p,set);
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set(); auto store=make_store(p,set);
     CHECK(store.load());
     auto pv=make_vote(set,0,VoteStep::Prevote,false);
     auto pc=make_vote(set,0,VoteStep::Precommit,false);
@@ -73,10 +78,12 @@ void s01_one_prevote_and_one_precommit_are_separate() {
     CHECK(store.record().has_prevote && store.record().has_precommit);
     CHECK(store.record().prevote.block_hash==pv.block_hash);
     CHECK(store.record().precommit.block_hash==pc.block_hash);
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s02_conflicting_prevote_is_rejected_including_nil_conflict() {
-    auto d=temp_dir(); auto set=make_set(); auto store=make_store(d/"safety.bin",set);
+    auto d=temp_dir();
+    { auto set=make_set(); auto store=make_store(d/"safety.bin",set);
     CHECK(store.load());
     auto pv=make_vote(set,0,VoteStep::Prevote,false);
     CHECK(store.persist_vote(pv));
@@ -88,10 +95,12 @@ void s02_conflicting_prevote_is_rejected_including_nil_conflict() {
     CHECK(!store.persist_vote(same_target));
     auto nil=make_vote(set,0,VoteStep::Prevote,true);
     CHECK(!store.persist_vote(nil));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s03_conflicting_precommit_is_rejected() {
-    auto d=temp_dir(); auto set=make_set(); auto store=make_store(d/"safety.bin",set);
+    auto d=temp_dir();
+    { auto set=make_set(); auto store=make_store(d/"safety.bin",set);
     CHECK(store.load());
     CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false)));
     std::vector<VoteMessage> polka;
@@ -102,10 +111,12 @@ void s03_conflicting_precommit_is_rejected() {
     ++other.timestamp_seconds;
     CHECK(sign_vote(other,set.keys[0].seed));
     CHECK(!store.persist_vote(other));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s04_old_height_and_round_are_rejected_but_round_can_advance() {
-    auto d=temp_dir(); auto set=make_set(); auto store=make_store(d/"safety.bin",set);
+    auto d=temp_dir();
+    { auto set=make_set(); auto store=make_store(d/"safety.bin",set);
     CHECK(store.load());
     CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,2)));
     CHECK(!store.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,1)));
@@ -123,10 +134,12 @@ void s04_old_height_and_round_are_rejected_but_round_can_advance() {
     CHECK(store.mark_height_committed(commit));
     CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false,9,0)));
     CHECK(!store.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3)));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s05_restart_restores_both_votes_and_lock_state() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     {
         auto store=make_store(p,set); CHECK(store.load());
         CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false)));
@@ -150,10 +163,12 @@ void s05_restart_restores_both_votes_and_lock_state() {
         CHECK(restarted.advance_to(8,3));
         CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3,0x55)));
     }
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s06_lock_cannot_change_without_a_new_valid_round_proof() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set(); auto store=make_store(p,set);
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set(); auto store=make_store(p,set);
     CHECK(store.load());
     CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,2,0x51)));
     std::vector<VoteMessage> first;
@@ -197,34 +212,42 @@ void s06_lock_cannot_change_without_a_new_valid_round_proof() {
     CHECK(restored.restore(store.record()));
     CHECK(restored.state().phase==ConsensusPhase::Precommit);
     CHECK(restored.may_precommit(block(0x52)));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s07_truncated_or_corrupt_record_fails_closed() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     { auto store=make_store(p,set); CHECK(store.load()); CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false))); }
     { std::ofstream out(p,std::ios::binary|std::ios::trunc); out << "TVSAFE"; }
     auto restarted=make_store(p,set);
     CHECK(!restarted.load());
     CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3)));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s08_disk_write_failure_does_not_release_vote() {
-    auto d=temp_dir(); auto impossible=d/"missing"/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto impossible=d/"missing"/"safety.bin"; auto set=make_set();
     auto store=make_store(impossible,set); CHECK(!store.load());
     CHECK(!store.persist_vote(make_vote(set,0,VoteStep::Prevote,false)));
     CHECK(!fs::exists(impossible));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s09_wrong_chain_or_genesis_record_is_rejected() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     { auto store=make_store(p,set); CHECK(store.load()); CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false))); }
     DurableSafetyStore wrong(p.string(),"wrong-chain",genesis(),set.keys[0].address,0,set.manifest);
     CHECK(!wrong.load());
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 
 void s10_missing_record_after_prior_signing_fails_closed() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     {
         auto store=make_store(p,set); CHECK(store.load());
         CHECK(store.persist_vote(make_vote(set,0,VoteStep::Prevote,false)));
@@ -234,17 +257,20 @@ void s10_missing_record_after_prior_signing_fails_closed() {
     auto restarted=make_store(p,set);
     CHECK(!restarted.load());
     CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,3)));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 void s11_two_process_instances_cannot_open_the_same_signer_record() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     {
         auto first=make_store(p,set);
         auto second=make_store(p,set);
         CHECK(first.load());
         CHECK(!second.load());
     }
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 
 void sm01_propose_prevote_precommit_commit_transitions() {
@@ -340,7 +366,8 @@ void sm04_current_polka_locks_and_prior_proof_controls_local_prevote() {
 }
 
 void s12_postwrite_fault_never_releases_or_forgets_the_vote() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     {
         DurableSafetyStore failing(p.string(),std::string(CHAIN_ID),genesis(),
                                    set.keys[0].address,0,set.manifest,[] { return false; });
@@ -352,11 +379,13 @@ void s12_postwrite_fault_never_releases_or_forgets_the_vote() {
     CHECK(restarted.load());
     CHECK(restarted.record().has_prevote);
     CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,2,0x55)));
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 
 void s13_verified_commit_survives_restart_and_gates_next_height() {
-    auto d=temp_dir(); auto p=d/"safety.bin"; auto set=make_set();
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set();
     {
         auto store=make_store(p,set);
         CHECK(store.load());
@@ -391,7 +420,8 @@ void s13_verified_commit_survives_restart_and_gates_next_height() {
         CHECK(!restarted.record().height_committed);
         CHECK(!restarted.persist_vote(make_vote(set,0,VoteStep::Prevote,false,8,0)));
     }
-    fs::remove_all(d);
+    }
+    cleanup_temp_dir(d);
 }
 } // namespace
 
