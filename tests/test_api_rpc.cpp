@@ -189,6 +189,27 @@ int main() {
         CHECK(status(post(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "", "application/json", "/rpc/")) == 405);   // only the exact path /rpc is the bridge, as with /tx/
         CHECK(has(rpc(port, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}"), "Content-Type: application/json"));
     }
+    // 7. a browser page asks first (OPTIONS) and /rpc works on a read-only server, so the answer must say POST there too;
+    //    the other paths of a read-only server keep saying GET only
+    {
+        ApiServer browser_ro; CHECK(browser_ro.start(chain, 0, {"http://localhost:5173"}, &err));
+        const std::uint16_t bp = browser_ro.port();
+        auto preflight = [&](std::uint16_t p, const std::string& path) {
+            return request(p, "OPTIONS " + path + " HTTP/1.1\r\nHost: localhost:" + std::to_string(p) + "\r\nOrigin: http://localhost:5173\r\nAccess-Control-Request-Method: POST\r\n\r\n");
+        };
+        const std::string rpc_pre = preflight(bp, "/rpc");
+        CHECK(status(rpc_pre) == 204);
+        CHECK(has(rpc_pre, "Allow: GET, POST") && has(rpc_pre, "Access-Control-Allow-Methods: GET, POST") && has(rpc_pre, "Access-Control-Allow-Headers: Content-Type"));
+        CHECK(has(rpc_pre, "Access-Control-Allow-Origin: http://localhost:5173"));
+        const std::string tx_pre = preflight(bp, "/tx");
+        CHECK(has(tx_pre, "Allow: GET\r\n") && !has(tx_pre, "POST"));          // read-only: unchanged
+        const std::string status_pre = preflight(bp, "/status");
+        CHECK(has(status_pre, "Allow: GET\r\n") && !has(status_pre, "POST"));
+        // and the call itself then works from that origin on the read-only server
+        CHECK(status(post(bp, "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"eth_chainId\"}", "Origin: http://localhost:5173\r\n", "application/json", "/rpc")) == 200);
+        // a pool server is unchanged
+        CHECK(has(preflight(port, "/rpc"), "Allow: GET, POST") && has(preflight(port, "/tx"), "Allow: GET, POST"));
+    }
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "api rpc tests: all passed\n";
     return EXIT_SUCCESS;

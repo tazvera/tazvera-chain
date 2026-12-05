@@ -524,7 +524,8 @@ void serve_one(const Chain& chain, const Socket& socket, std::uint16_t port,
         return;
     }
     if (method == "OPTIONS") {
-        send_response(socket, Response{204, "No Content", {}}, cors_origin, true, pool != nullptr);
+        // /rpc takes POST on every server (its reads work without a pool); the other paths only where a pool takes transactions.
+        send_response(socket, Response{204, "No Content", {}}, cors_origin, true, pool != nullptr || path == "/rpc");
         return;
     }
     if (path == "/rpc") {

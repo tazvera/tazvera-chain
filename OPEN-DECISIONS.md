@@ -468,5 +468,5 @@ What this does NOT give: **ethers.js / viem cannot send through it**: they build
 NOT done / please decide:
 1. `CHAIN_ID_NUMBER = 7788` is a devnet value, registered nowhere. Before the chain is public it must be chosen and listed (chainid.network); changing it is not a protocol change (it is not committed), but wallets that cached it must be told.
 2. `taz_getTransactionReceipt` scans blocks from the newest back: O(chain length) per call, under the shared chain lock. Fine for a prototype; a txid → (height, index) index is the fix before a long chain.
-3. On a read-only server `OPTIONS /rpc` answers `Allow: GET` (the existing preflight answer is per server, not per path); a browser page cannot use `/rpc` there. Pool servers are fine.
+3. ~~On a read-only server `OPTIONS /rpc` answers `Allow: GET`.~~ Fixed: `OPTIONS /rpc` says `GET, POST` on every server; the other paths on a read-only server still say `GET` only.
 4. No `eth_getTransactionByHash`, `eth_call`, `eth_estimateGas`, `eth_gasPrice`, `net_version`, subscriptions: not asked, each would need a meaning on this chain first.
