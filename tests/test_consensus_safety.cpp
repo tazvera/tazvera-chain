@@ -402,7 +402,7 @@ int main() {
     sm01_propose_prevote_precommit_commit_transitions();
     sm02_wrong_proposer_and_invalid_proposal_cannot_be_voted();
     sm03_timeouts_advance_only_the_current_phase();
-    sm04_lock_changes_only_with_a_verified_new_enough_valid_round();
+    sm04_current_polka_locks_and_prior_proof_controls_local_prevote();
     if(failures==0){std::cout<<"consensus safety tests: all passed (17 cases)\n";return 0;}
     std::cerr<<"consensus safety tests: "<<failures<<" failure(s)\n";return 1;
 }
