@@ -1,6 +1,6 @@
 # Consensus and Finality Design
 
-**Status:** Slice 1 vote messages and Slice 2 fixed validator manifest are merged. Slice 3 certificate structure and protocol-4 block metadata are in PR #164. No consensus state machine or finality enforcement exists; a structurally valid certificate is not itself an activation or finality claim.
+**Status:** Slices 1–3 (vote messages, fixed validator manifest, and protocol-4 block metadata/commit-certificate structure) are merged. Slice 4 defines deterministic proposer rotation and bounded timeout calculation only. No consensus state machine or finality enforcement exists; a structurally valid certificate is not itself an activation or finality claim.
 
 **Baseline reviewed:** docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.
 
@@ -158,8 +158,58 @@ Before Slice 1, record the exact upstream CometBFT/Tendermint specification and 
 
 ### Slice 4 — deterministic proposer rotation and timeout calculation
 
-- Preserve F7's round-0 proposer selection and apply the chosen CometBFT proposer rotation for later rounds over the same four validators. Implement pure timeout calculation: 3 seconds × 2^round independently for propose, prevote, and precommit.
-- **Tests:** known F7 slot vectors still select the same round-0 proposer; round rotation is deterministic across nodes and wraps correctly; same round gives the same proposer; timeout values are 3, 6, 12, 24 seconds for rounds 0–3; overflow is safely bounded/rejected; slot duration equals four block intervals; changing local wall clock alone never creates a vote or commit.
+**Chosen proposer rule (fixed):**
+
+- Use the exact same four-validator set committed by protocol-4 genesis. Its canonical order is the Slice-2 manifest order (validators sorted by address); every node must use that order, never its local insertion order.
+- First determine the round-0 proposer using the existing F7 rule, including its height-based turn and any valid timestamp-derived skipped slots. Do not replace or reinterpret F7.
+- Map that F7 proposer identity to its zero-based index in the canonical validator list. Call this `base_index(height, F7_slot)`.
+- For every round, calculate:
+
+  `proposer_index(height, round) = (base_index(height, F7_slot) + round) % validator_count`
+
+  The proposer is the validator at that index. The validator count is exactly four in protocol 4. The round-0 result is therefore exactly the existing F7 proposer; round 1 selects the next validator, round 2 the next, and so on, wrapping to index 0 after the final validator. Height affects the result through F7's existing `(height - 1) % producer_count` base turn; F7 slot skips are applied before the round offset.
+- This is the equal-voting-power CometBFT proposer rotation profile selected for this fixed four-validator set. Do not add local randomness, wall-clock input, per-node preference, or a separate proposer choice. A validator-list change changes the genesis commitment and is not a runtime reorder.
+
+**Deterministic examples (canonical list [A, B, C, D], no F7 slot skip):**
+
+| Height | Round | Node 1 result | Node 2 result |
+|---:|---:|---|---|
+| 1 | 0 | A (index 0) | A (index 0) |
+| 1 | 1 | B (index 1) | B (index 1) |
+| 1 | 2 | C (index 2) | C (index 2) |
+| 1 | 3 | D (index 3) | D (index 3) |
+| 1 | 4 | A (wrap) | A (wrap) |
+| 2 | 0 | B (index 1) | B (index 1) |
+| 2 | 1 | C (index 2) | C (index 2) |
+
+Changing the validator list to `[B, A, C, D]` changes height 1 / round 0 to B and changes the validator-set commitment. With a single F7 slot skip at height 1, round 0 advances from A to B and round 1 then selects C. Both simulated nodes must receive the same canonical manifest and F7 slot inputs and produce identical results.
+
+**Chosen timeout rule (fixed):**
+
+- Propose, prevote, and precommit each have an independent timeout with the same per-phase duration.
+- The uncapped duration is `3 seconds × 2^round`. The per-phase hard maximum is **96 seconds**; therefore the exact function is:
+
+  `timeout_seconds(round) = min(3 × 2^round, 96)`
+
+- Values are: round 0 = 3s; round 1 = 6s; round 2 = 12s; round 3 = 24s; round 4 = 48s; round 5 and every later round = 96s. The cap is per phase, not a combined three-phase round budget.
+- Implementations must saturate at 96 seconds before performing a potentially overflowing shift/multiplication. The round field remains bounded by the Slice-1 signed 32-bit round range; an out-of-range round is rejected, never wrapped.
+- The 96-second cap is a deliberate bound: it preserves exact doubling through round 5 and prevents unbounded waits or arithmetic overflow. After reaching the cap, later rounds remain at 96 seconds.
+
+**Pure calculation boundary:**
+
+- These functions take explicit height, round, canonical validator list, and F7 round-0 selection inputs. They do not read the local clock, create blocks, sign/send votes, start timers, access peers, or mutate consensus state.
+- F7 slot duration remains `4 × configured block interval`; consensus phase timeouts are separate and do not alter block timestamps.
+- This slice does not implement timeout-driven round changes. It only defines deterministic values for a future state machine. Protocol-3 behavior and hashes remain unchanged; no protocol-version bump.
+
+**Required tests:**
+
+1. Run the same proposer calculation as two independent node instances with identical height, round, F7 selection, and validator manifest; assert identical validator identity and index.
+2. Verify round 0 exactly preserves known F7 slot vectors, including skipped-slot vectors.
+3. Verify the four-validator sequence advances one identity per round and wraps after D to A.
+4. Verify changing height changes the base proposer; changing the validator manifest changes the selected identity/validator-set commitment.
+5. Verify both nodes agree for all test vectors and do not use local wall-clock values.
+6. Verify all three phase timeouts are 3, 6, 12, 24, 48, 96, 96 seconds for rounds 0–6; verify the 96-second cap for very large valid rounds and reject negative/out-of-range rounds without overflow.
+7. Keep the existing F7 slot tests and all protocol-3 tests unchanged; do not add networking, block production, voting, or state-machine behavior.
 
 ### Slice 5 — consensus state machine and durable safety state
 
