@@ -170,6 +170,7 @@ bool decode_record(std::span<const std::uint8_t> bytes,
         return fail(why,"safety record header is truncated");
     if(parsed.chain_id!=expected_chain || genesis!=expected_genesis)
         return fail(why,"safety record belongs to a different chain or genesis");
+    parsed.genesis_commitment=genesis;
     if(local!=expected_local || local_index!=expected_index)
         return fail(why,"safety record belongs to a different local validator");
 
