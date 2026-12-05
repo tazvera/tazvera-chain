@@ -44,7 +44,9 @@ The current F7 same-height lower-tip-hash rule is only a deterministic fork tie-
 
 ## 4. Block and wire-format changes; protocol version
 
-The current block already has F7's producer and Protocol-4 block metadata and the certificate envelope are defined by Slice 3:
+The current block already has F7's producer and producer_signature; do not add a second producer identity field.
+
+Protocol-4 block metadata and the certificate envelope are defined by Slice 3:
 
 1. Existing header height: reuse the block's existing unsigned height; do not add a duplicate field.
 2. consensus_round: unsigned round number in which this block was proposed. It is committed by the protocol-4 block hash.
@@ -58,7 +60,7 @@ Commit-certificate wire structure (Slice 3):
 - Votes are sorted by canonical validator index (the validator manifest sorted by address). Each vote must be a non-nil PRECOMMIT for the certificate's exact height, round, and block hash. Every validator index is unique.
 - For the fixed four-validator equal-power set, strictly more than two-thirds means 3 of 4. Validation checks the expected chain ID and genesis commitment, validator membership/address binding, and every Ed25519 signature. Two votes, duplicate validators, mixed height/round/target, nil/prevote messages, and altered signatures are rejected.
 
-This slice defines the data structure, canonical encoding, block-hash commitment, and independent previous-certificate validation only. It does not activate or persist protocol-4 chains, enforce certificates during block acceptance, run proposal/prevote/precommit state transitions, or claim finality. Protocol 3 remains active; the protocol version is not bumped here. Protocol-3 block hashes ignore these new fields and remain byte-for-byte unchanged. are rejected. Certificate encoding must be canonical and bounded.
+This slice defines the data structure, canonical encoding, block-hash commitment, and independent previous-certificate validation only. It does not activate or persist protocol-4 chains, enforce certificates during block acceptance, run proposal/prevote/precommit state transitions, or claim finality. Protocol 3 remains active; the protocol version is not bumped here.
 
 **Version policy:**
 - Keep existing protocol-3 devnet behavior unchanged. Do not silently reinterpret protocol-3 blocks as finalized.
