@@ -317,7 +317,7 @@ add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_
 add_executable(taz_consensus_gossip_tests tests/test_consensus_gossip.cpp)
 target_link_libraries(taz_consensus_gossip_tests PRIVATE tazcore Threads::Threads)
 add_test(NAME taz_consensus_gossip_tests COMMAND taz_consensus_gossip_tests)
-set_tests_properties(taz_consensus_gossip_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus gossip tests: all passed \\(8 cases\\)")
+set_tests_properties(taz_consensus_gossip_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus gossip tests: all passed \\(9 cases\\)")
 
 add_executable(taz_chain_finality_tests tests/test_chain_finality.cpp)
 target_link_libraries(taz_chain_finality_tests PRIVATE tazcore)
