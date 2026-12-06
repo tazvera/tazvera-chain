@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <cstdlib>
 #include <filesystem>
 #include <iostream>
 #include <string>
@@ -99,7 +100,7 @@ void g01_vote_and_certificate_reach_two_authenticated_nodes() {
     CHECK(send_consensus_vote(sender, vote, &why));
     ConsensusGossipMessage received;
     GossipDisposition disposition = GossipDisposition::Rejected;
-    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub, "node-a",
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
                                    node_b, received, disposition, &why));
     CHECK(received.kind == ConsensusGossipKind::Vote);
     CHECK(received.vote.validator_address == set.keys[0].address);
@@ -107,7 +108,7 @@ void g01_vote_and_certificate_reach_two_authenticated_nodes() {
 
     const CommitCertificate certificate = make_certificate(set);
     CHECK(send_consensus_certificate(receiver, certificate, &why));
-    CHECK(receive_consensus_gossip(sender, set.keys[1].pub, "node-b",
+    CHECK(receive_consensus_gossip(sender, set.keys[1].pub,
                                    node_a, received, disposition, &why));
     CHECK(received.kind == ConsensusGossipKind::Certificate);
     CHECK(received.certificate.height == certificate.height);
@@ -121,8 +122,12 @@ void g02_vote_must_match_authenticated_validator_identity() {
     const VoteMessage vote = make_vote(set, 0, VoteStep::Prevote);
     GossipDisposition disposition = GossipDisposition::Rejected;
     std::string why;
-    CHECK(!cache.accept_vote(vote, set.keys[1].pub, "node-b", disposition, &why));
-    CHECK(cache.accept_vote(vote, set.keys[0].pub, "node-a", disposition, &why));
+    CHECK(!cache.accept_vote(vote, set.keys[1].pub, disposition, &why));
+    VoteMessage wrong_genesis = vote;
+    wrong_genesis.genesis_commitment[0] ^= 0x01;
+    CHECK(sign_vote(wrong_genesis, set.keys[0].seed));
+    CHECK(!cache.accept_vote(wrong_genesis, set.keys[0].pub, disposition, &why));
+    CHECK(cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::New);
 }
 
@@ -132,23 +137,27 @@ void g03_duplicate_and_looped_gossip_is_harmless() {
     const VoteMessage vote = make_vote(set, 0, VoteStep::Prevote);
     GossipDisposition disposition = GossipDisposition::Rejected;
     std::string why;
-    CHECK(cache.accept_vote(vote, set.keys[0].pub, "peer-a", disposition, &why));
+    CHECK(cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::New);
-    CHECK(!cache.should_forward_vote(vote, "peer-a")); // never echo to the source
-    CHECK(cache.should_forward_vote(vote, "peer-b"));
-    CHECK(!cache.should_forward_vote(vote, "peer-b")); // never send twice to one peer
-    CHECK(cache.accept_vote(vote, set.keys[0].pub, "peer-a", disposition, &why));
+    CHECK(!cache.should_forward_vote(vote, set.keys[0].pub)); // never echo to the source
+    CHECK(cache.should_forward_vote(vote, set.keys[1].pub));
+    CHECK(!cache.should_forward_vote(vote, set.keys[1].pub)); // never send twice to one peer
+    CHECK(cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::Duplicate);
-    CHECK(!cache.should_forward_vote(vote, "peer-a"));
+    CHECK(!cache.should_forward_vote(vote, set.keys[0].pub));
 
     const CommitCertificate certificate = make_certificate(set);
-    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, "peer-b", disposition, &why));
+    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::New);
-    CHECK(!cache.should_forward_certificate(certificate, "peer-b"));
-    CHECK(cache.should_forward_certificate(certificate, "peer-c"));
-    CHECK(!cache.should_forward_certificate(certificate, "peer-c"));
-    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, "peer-b", disposition, &why));
+    CHECK(!cache.should_forward_certificate(certificate, set.keys[1].pub));
+    CHECK(cache.should_forward_certificate(certificate, set.keys[2].pub));
+    CHECK(!cache.should_forward_certificate(certificate, set.keys[2].pub));
+    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::Duplicate);
+
+    cache.prune_before(8); // only after durable commit
+    CHECK(!cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
+    CHECK(!cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
 }
 
 void g04_conflicting_vote_slot_and_conflicting_certificate_are_rejected() {
@@ -158,13 +167,13 @@ void g04_conflicting_vote_slot_and_conflicting_certificate_are_rejected() {
     std::string why;
     const VoteMessage first = make_vote(set, 0, VoteStep::Prevote, 7, 2, 0x51);
     const VoteMessage conflict = make_vote(set, 0, VoteStep::Prevote, 7, 2, 0x52);
-    CHECK(cache.accept_vote(first, set.keys[0].pub, "peer-a", disposition, &why));
-    CHECK(!cache.accept_vote(conflict, set.keys[0].pub, "peer-a", disposition, &why));
+    CHECK(cache.accept_vote(first, set.keys[0].pub, disposition, &why));
+    CHECK(!cache.accept_vote(conflict, set.keys[0].pub, disposition, &why));
 
     const CommitCertificate certificate = make_certificate(set, 7, 2, 0x51);
     const CommitCertificate conflicting_certificate = make_certificate(set, 7, 2, 0x52);
-    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, "peer-b", disposition, &why));
-    CHECK(!cache.accept_certificate(conflicting_certificate, set.keys[1].pub, "peer-b", disposition, &why));
+    CHECK(cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
+    CHECK(!cache.accept_certificate(conflicting_certificate, set.keys[1].pub, disposition, &why));
 }
 
 void g05_malformed_and_oversized_network_payloads_are_rejected() {
@@ -177,14 +186,24 @@ void g05_malformed_and_oversized_network_payloads_are_rejected() {
     ConsensusGossipMessage received;
     GossipDisposition disposition = GossipDisposition::Rejected;
 
-    CHECK(send_all(client, raw_frame(kMsgConsensusVote, std::string(kMaxConsensusVoteMessageBytes - 1, 'x')), &why));
-    CHECK(!receive_consensus_gossip(receiver, set.keys[0].pub, "peer-a",
+    CHECK(send_all(client, raw_frame(kMsgConsensusVote, std::string(kMaxConsensusVoteMessageBytes, 'x')), &why));
+    CHECK(!receive_consensus_gossip(receiver, set.keys[0].pub,
                                     cache, received, disposition, &why));
 
     why.clear();
     CHECK(send_all(client, raw_frame(kMsgConsensusVote, std::string(kMaxConsensusVoteMessageBytes + 1, 'x')), &why));
-    CHECK(!receive_consensus_gossip(receiver, set.keys[0].pub, "peer-a",
+    CHECK(!receive_consensus_gossip(receiver, set.keys[0].pub,
                                     cache, received, disposition, &why));
+
+    Listener cert_listener; Socket cert_server, cert_client; why.clear();
+    CHECK(connected_pair(cert_listener, cert_server, cert_client, why));
+    if (!cert_server.valid() || !cert_client.valid()) return;
+    PlainTransport cert_receiver(cert_server);
+    ConsensusGossipCache cert_cache(std::string(CHAIN_ID), genesis(), set.manifest);
+    CHECK(send_all(cert_client, raw_frame(kMsgConsensusCertificate,
+                                          std::string(kMaxConsensusCertificateMessageBytes + 1, 'x')), &why));
+    CHECK(!receive_consensus_gossip(cert_receiver, set.keys[0].pub,
+                                    cert_cache, received, disposition, &why));
 }
 
 void g06_unknown_message_type_is_silently_skipped_on_consensus_stream() {
@@ -199,10 +218,48 @@ void g06_unknown_message_type_is_silently_skipped_on_consensus_stream() {
     CHECK(send_consensus_vote(sender, vote, &why));
     ConsensusGossipMessage received;
     GossipDisposition disposition = GossipDisposition::Rejected;
-    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub, "peer-a",
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
                                    cache, received, disposition, &why));
     CHECK(received.kind == ConsensusGossipKind::Vote);
     CHECK(disposition == GossipDisposition::New);
+}
+
+void g08_duplicate_wire_message_is_skipped_before_next_new_vote() {
+    auto set = make_set();
+    Listener listener; Socket server, client; std::string why;
+    CHECK(connected_pair(listener, server, client, why));
+    if (!server.valid() || !client.valid()) return;
+    PlainTransport sender(client), receiver(server);
+    ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
+    const VoteMessage first = make_vote(set, 0, VoteStep::Prevote);
+    const VoteMessage next = make_vote(set, 0, VoteStep::Precommit);
+    CHECK(send_consensus_vote(sender, first, &why));
+    CHECK(send_consensus_vote(sender, first, &why)); // retransmission is not delivered twice
+    CHECK(send_consensus_vote(sender, next, &why));
+    ConsensusGossipMessage received;
+    GossipDisposition disposition = GossipDisposition::Rejected;
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
+                                   cache, received, disposition, &why));
+    CHECK(received.vote.validator_index == 0);
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
+                                   cache, received, disposition, &why));
+    CHECK(received.vote.validator_index == 0);
+    CHECK(received.vote.step == VoteStep::Precommit);
+    CHECK(disposition == GossipDisposition::New);
+
+    const CommitCertificate first_certificate = make_certificate(set, 7, 2, 0x51);
+    const CommitCertificate next_certificate = make_certificate(set, 8, 0, 0x52);
+    CHECK(send_consensus_certificate(sender, first_certificate, &why));
+    CHECK(send_consensus_certificate(sender, first_certificate, &why)); // duplicate certificate is dropped
+    CHECK(send_consensus_certificate(sender, next_certificate, &why));
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
+                                   cache, received, disposition, &why));
+    CHECK(received.kind == ConsensusGossipKind::Certificate);
+    CHECK(received.certificate.height == 7);
+    CHECK(receive_consensus_gossip(receiver, set.keys[0].pub,
+                                   cache, received, disposition, &why));
+    CHECK(received.kind == ConsensusGossipKind::Certificate);
+    CHECK(received.certificate.height == 8);
 }
 
 void g07_restart_reloads_safety_position_and_rejoins_without_old_round() {
@@ -241,10 +298,14 @@ void g07_restart_reloads_safety_position_and_rejoins_without_old_round() {
         if (server.valid() && client.valid()) {
             PlainTransport sender(client), receiver(server);
             ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
+            cache.prune_before(restarted.record().height, restarted.record().round); // seed both floors from durable state
+            GossipDisposition stale_disposition = GossipDisposition::Rejected;
+            CHECK(!cache.accept_vote(make_vote(set, 1, VoteStep::Prevote, 8, 3),
+                                     set.keys[1].pub, stale_disposition, &why));
             CHECK(send_consensus_vote(sender, make_vote(set, 1, VoteStep::Prevote, 8, 4), &why));
             ConsensusGossipMessage received;
             GossipDisposition disposition = GossipDisposition::Rejected;
-            CHECK(receive_consensus_gossip(receiver, set.keys[1].pub, "rejoined-peer",
+            CHECK(receive_consensus_gossip(receiver, set.keys[1].pub,
                                            cache, received, disposition, &why));
             CHECK(received.vote.height == 8 && received.vote.round == 4);
             CHECK(disposition == GossipDisposition::New);
@@ -266,8 +327,9 @@ int main() {
     g05_malformed_and_oversized_network_payloads_are_rejected();
     g06_unknown_message_type_is_silently_skipped_on_consensus_stream();
     g07_restart_reloads_safety_position_and_rejoins_without_old_round();
+    g08_duplicate_wire_message_is_skipped_before_next_new_vote();
     net_cleanup();
-    if (failures == 0) { std::cout << "consensus gossip tests: all passed (7 cases)\n"; return 0; }
+    if (failures == 0) { std::cout << "consensus gossip tests: all passed (8 cases)\n"; return 0; }
     std::cerr << "consensus gossip tests: " << failures << " failure(s)\n";
     return 1;
 }

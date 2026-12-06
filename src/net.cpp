@@ -439,6 +439,14 @@ void shutdown_connection(const Socket& socket) {
 #endif
 }
 
+bool valid_consensus_payload_size(std::uint8_t type, std::size_t size) {
+    if (type == kMsgConsensusVote) return size == kMaxConsensusVoteMessageBytes;
+    if (type == kMsgConsensusCertificate)
+        return size >= kMinConsensusCertificateMessageBytes &&
+               size <= kMaxConsensusCertificateMessageBytes;
+    return true;
+}
+
 bool read_frame(Transport& transport, std::uint8_t& type, std::string& payload,
                 std::string* error, Deadline deadline) {
     std::string header;
@@ -453,6 +461,11 @@ bool read_frame(Transport& transport, std::uint8_t& type, std::string& payload,
     std::string type_byte;
     if (!transport.recv_exact(1, type_byte, error, deadline)) return false;
     type = static_cast<std::uint8_t>(type_byte[0]);
+    if (!valid_consensus_payload_size(type, length)) {
+        if (error) *error = "consensus message size is outside its fixed limit";
+        transport.shutdown();
+        return false;
+    }
     payload.clear();
     if (length == 0) return true;
     if (!transport.recv_exact(length, payload, error, deadline)) return false;
@@ -470,6 +483,10 @@ bool send_message(Transport& transport, std::uint8_t type, std::string_view payl
             if (error) *error = "the peer took longer than the time allowed for this exchange";
             return false;
         }
+    }
+    if (!valid_consensus_payload_size(type, payload.size())) {
+        if (error) *error = "consensus message size is outside its fixed limit";
+        return false;
     }
     if (!transport.prepare_send(deadline, error)) return false;
     if (type == kMsgChunk || payload.size() > kMaxPayloadBytes ||
@@ -530,7 +547,8 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
     std::string wire_payload;
     if (!read_frame(transport, wire_type, wire_payload, error, deadline)) return false;
     if (wire_type != kMsgChunk) {
-        if (wire_payload.size() > kMaxPayloadBytes ||
+        if (!valid_consensus_payload_size(wire_type, wire_payload.size()) ||
+            wire_payload.size() > kMaxPayloadBytes ||
             (wire_type == kMsgTxRelay && wire_payload.size() > kMaxTxRelayMessageBytes)) {
             if (error) *error = "payload too large";
             transport.shutdown();
@@ -555,6 +573,10 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
 
     const std::uint8_t original_type = static_cast<std::uint8_t>(wire_payload[0]);
     if (original_type == kMsgChunk) return reject("invalid original message type");
+    // Vote and certificate envelopes are deliberately single-frame messages. Reject a chunked
+    // envelope before allocating its body, so the tighter consensus limits cannot be bypassed. 
+    if (original_type == kMsgConsensusVote || original_type == kMsgConsensusCertificate)
+        return reject("consensus messages must not be chunked");
     const std::size_t assembled_limit = original_type == kMsgTxRelay
         ? kMaxTxRelayMessageBytes : kMaxPayloadBytes;
     const std::uint32_t stream_id = get_u32(wire_payload.substr(1, 4));
@@ -596,6 +618,8 @@ bool recv_message(Transport& transport, std::uint8_t& type, std::string& payload
         assembled.append(next_payload.data() + kChunkMetadataBytes, data_size);
     }
     if (assembled.size() > assembled_limit) return reject("payload too large");
+    if (original_type == kMsgConsensusVote || original_type == kMsgConsensusCertificate)
+        return reject("consensus messages must not be chunked");
     type = original_type;
     payload = std::move(assembled);
     return true;
