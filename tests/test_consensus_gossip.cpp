@@ -155,7 +155,13 @@ void g03_duplicate_and_looped_gossip_is_harmless() {
     CHECK(cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::Duplicate);
 
-    cache.prune_before(8); // only after durable commit
+    ConsensusSafetyRecord floor;
+    floor.chain_id = std::string(CHAIN_ID);
+    floor.genesis_commitment = genesis();
+    floor.height = 8;
+    floor.round = 0;
+    floor.sequence = 1;
+    CHECK(cache.restore_safety_record(floor, &why));
     CHECK(!cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
     CHECK(!cache.accept_certificate(certificate, set.keys[1].pub, disposition, &why));
 }
@@ -222,6 +228,32 @@ void g06_unknown_message_type_is_silently_skipped_on_consensus_stream() {
                                    cache, received, disposition, &why));
     CHECK(received.kind == ConsensusGossipKind::Vote);
     CHECK(disposition == GossipDisposition::New);
+}
+
+void g09_committed_block_survives_gossip_cache_restart() {
+    auto set = make_set();
+    ConsensusSafetyRecord record;
+    record.chain_id = std::string(CHAIN_ID);
+    record.genesis_commitment = genesis();
+    record.height = 8;
+    record.round = 4;
+    record.height_committed = true;
+    record.committed_block = block_hash(0x52);
+    record.commit_round = 3;
+    record.sequence = 9;
+
+    ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
+    std::string why;
+    CHECK(cache.restore_safety_record(record, &why));
+
+    GossipDisposition disposition = GossipDisposition::Rejected;
+    const CommitCertificate same_block = make_certificate(set, 8, 3, 0x52);
+    const CommitCertificate conflicting_block = make_certificate(set, 8, 3, 0x53);
+    CHECK(cache.accept_certificate(same_block, set.keys[1].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+    CHECK(!cache.accept_certificate(conflicting_block, set.keys[1].pub, disposition, &why));
+    CHECK(!cache.accept_vote(make_vote(set, 0, VoteStep::Prevote, 8, 4),
+                             set.keys[0].pub, disposition, &why));
 }
 
 void g08_duplicate_wire_message_is_skipped_before_next_new_vote() {
@@ -298,7 +330,7 @@ void g07_restart_reloads_safety_position_and_rejoins_without_old_round() {
         if (server.valid() && client.valid()) {
             PlainTransport sender(client), receiver(server);
             ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
-            cache.prune_before(restarted.record().height, restarted.record().round); // seed both floors from durable state
+            CHECK(cache.restore_safety_record(restarted.record(), &why)); // seed floors from durable state
             GossipDisposition stale_disposition = GossipDisposition::Rejected;
             CHECK(!cache.accept_vote(make_vote(set, 1, VoteStep::Prevote, 8, 3),
                                      set.keys[1].pub, stale_disposition, &why));
@@ -328,8 +360,9 @@ int main() {
     g06_unknown_message_type_is_silently_skipped_on_consensus_stream();
     g07_restart_reloads_safety_position_and_rejoins_without_old_round();
     g08_duplicate_wire_message_is_skipped_before_next_new_vote();
+    g09_committed_block_survives_gossip_cache_restart();
     net_cleanup();
-    if (failures == 0) { std::cout << "consensus gossip tests: all passed (8 cases)\n"; return 0; }
+    if (failures == 0) { std::cout << "consensus gossip tests: all passed (9 cases)\n"; return 0; }
     std::cerr << "consensus gossip tests: " << failures << " failure(s)\n";
     return 1;
 }
