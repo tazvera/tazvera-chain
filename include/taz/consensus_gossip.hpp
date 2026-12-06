@@ -1,6 +1,7 @@
 #pragma once
 
 #include "taz/consensus_certificate.hpp"
+#include "taz/consensus_safety.hpp"
 #include "taz/net.hpp"
 
 #include <cstddef>
@@ -86,6 +87,7 @@ private:
     bool valid_{false};
     std::uint64_t minimum_height_{0};
     std::uint32_t minimum_round_{0};
+    bool minimum_height_committed_{false};
     mutable std::mutex mutex_;
     std::map<VoteKey, SeenEntry> votes_;
     std::map<CertificateKey, SeenEntry> certificates_;
