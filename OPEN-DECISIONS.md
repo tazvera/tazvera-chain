@@ -470,3 +470,23 @@ NOT done / please decide:
 2. `taz_getTransactionReceipt` scans blocks from the newest back: O(chain length) per call, under the shared chain lock. Fine for a prototype; a txid → (height, index) index is the fix before a long chain.
 3. ~~On a read-only server `OPTIONS /rpc` answers `Allow: GET`.~~ Fixed: `OPTIONS /rpc` says `GET, POST` on every server; the other paths on a read-only server still say `GET` only.
 4. No `eth_getTransactionByHash`, `eth_call`, `eth_estimateGas`, `eth_gasPrice`, `net_version`, subscriptions: not asked, each would need a meaning on this chain first.
+
+---
+
+## Post-quantum migration path — decided
+
+Status: **decided, documentation only.** No code, test or `src/` file changes with this entry. Agreed by Sarvam, ChatGPT and Claude (2026-12-06). It keeps the road open; it does not make the chain post-quantum.
+
+What can be said: **"Ed25519 today, with a planned post-quantum upgrade path."** Nothing in code, docs, PR text or the wallet says "quantum-proof" or "quantum-safe".
+
+1. **Today and in protocol 4 the signature scheme stays Ed25519.** No post-quantum library, no prototype, no hybrid scheme is added.
+2. **One door for verification:** `verify_signature(scheme, …)`. Today `state.cpp` and `consensus_vote.cpp` call `verify()` directly and `PubKey` / `Signature` are fixed-size arrays (32 and 64 bytes) in `types.hpp`; swapping the algorithm is therefore not a one-file change, and this door is the first step to make it one.
+3. **A field of its own for the suite: `signature_suite_id`.** The same field goes into the transaction and into the vote. Its value is `0` (Ed25519) for now and always; the scheme is not inferred from `PROTOCOL_VERSION` alone.
+4. **The suite id is inside the signed bytes (`signable_bytes`), not outside.** Otherwise the same signature could be replayed under another scheme's name.
+5. **The verifier checks two things:** `address == derive(suite, pubkey)`, and the existing 20-byte addresses are valid **only with suite 0**. (Without the second check an old address could be claimed by a new scheme: a downgrade or confusion route.)
+6. **New post-quantum addresses are `hash(scheme ‖ pubkey)`.** There is no separate "marker" byte; the type shows through the derivation. **Whether the address becomes longer than 20 bytes is an open question for protocol 4** and is not decided here.
+7. **Sizes, for planning (FIPS 204, signature size):** Ed25519 64 bytes; ML-DSA-44 2,420; ML-DSA-65 3,309; ML-DSA-87 4,627. **ML-DSA-65 is a possible choice, not the final one.** What would change: transaction and vote size and every limit built on it (8 KiB `POST /tx` body, 64 KiB `/rpc` body, pool and block sizes), the serialization and state-root domains, persist/export, the JSON tests that hand-write transactions, the API and the wallet's own signing. Public keys grow as well (ML-DSA public keys are over a kilobyte); that figure is not recorded here because it was not checked.
+
+Timing: waiting has no real risk on this devnet (no real money, the chain can be restarted). The risk begins with a public chain that has no way to change scheme, so the door, the suite field (inside the signed bytes) and the address derivation are to be fixed in the **protocol 4 format**, before the chain is public.
+
+Not decided here: which post-quantum suite, the address length, key and signature serialization for non-zero suites, wallet key storage for large keys, and any hybrid scheme.
