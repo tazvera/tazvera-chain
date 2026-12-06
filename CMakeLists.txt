@@ -311,6 +311,12 @@ add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.
 target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
 
+# Consensus Slice 7: bounded authenticated vote/certificate gossip and restart/rejoin tests.
+add_executable(taz_consensus_gossip_tests tests/test_consensus_gossip.cpp)
+target_link_libraries(taz_consensus_gossip_tests PRIVATE tazcore Threads::Threads)
+add_test(NAME taz_consensus_gossip_tests COMMAND taz_consensus_gossip_tests)
+set_tests_properties(taz_consensus_gossip_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus gossip tests: all passed \\(7 cases\\)")
+
 add_executable(taz_chain_finality_tests tests/test_chain_finality.cpp)
 target_link_libraries(taz_chain_finality_tests PRIVATE tazcore)
 add_test(NAME taz_chain_finality_tests COMMAND taz_chain_finality_tests)
