@@ -150,6 +150,33 @@ An accepted transaction returns HTTP 202:
 
 The `pending` response field is a JSON number (a bounded pool count). The node may later include the transaction in a produced block; acceptance into the mempool is not confirmation or finality.
 
+## JSON-RPC bridge: `POST /rpc`
+
+A thin JSON-RPC 2.0 layer over the same data, for wallets that speak JSON-RPC. It exists in both modes; reads need no pool, `taz_sendTransaction` needs producer mode (otherwise error `-32000`, "this node does not take transactions").
+
+| Method | Params | Result |
+|---|---|---|
+| `eth_chainId` | none | `"0x1e6c"` (7788, `CHAIN_ID_NUMBER`; a devnet number, not registered anywhere) |
+| `eth_blockNumber` | none | height as a hex quantity |
+| `eth_getBalance` | `["0x<40 hex>", "latest"]` (the tag may be left out) | balance as a hex quantity; zero is `0x0`. Any tag other than `latest` is error `-32602` |
+| `taz_sendTransaction` | `["0x" + hex of the transaction JSON]`, at most 8,192 bytes decoded | `"0x<txid>"`; refusals are error `-32000` with a reason word first (`duplicate:`, `invalid:`, `sender limit:`, `pool full:`) |
+| `taz_getTransactionReceipt` | `["0x<64 hex txid>"]` | `null` while pending or unknown, else `transactionHash, blockHash, blockNumber, transactionIndex, from, to, fee, status` (`status` is always `"0x1"`: a transaction in a block has been applied) |
+
+`eth_sendRawTransaction` is **not served** (error `-32601`, the message names `taz_sendTransaction`): an Ethereum raw transaction is not a TAZVERA transaction (JSON + Ed25519, not RLP + secp256k1). Standard Ethereum tools (ethers.js, viem) can therefore read through this endpoint but cannot send through it.
+
+```text
+POST /rpc HTTP/1.1
+Content-Type: application/json
+
+{"jsonrpc":"2.0","id":1,"method":"eth_getBalance","params":["0x<40 hex>","latest"]}
+
+{"jsonrpc":"2.0","id":1,"result":"0x186a4"}
+```
+
+Envelope rules: `Content-Type: application/json`, body at most 65,536 bytes (413 above), `POST` only on exactly `/rpc`; ids are echoed as written (string, number or null); a request without `id` is a notification and gets `204`; a batch has at most 8 calls; only positional `params`; repeated JSON keys and nesting deeper than 8 are `-32700`. Errors are JSON-RPC errors inside a `200` response: `-32700` parse, `-32600` invalid request, `-32601` method not found, `-32602` invalid params, `-32000` refused by the node. The same Origin rule as `POST /tx` applies (an Origin that is not allowlisted gets 403). `OPTIONS /rpc` allows `GET, POST` on every server.
+
+Receipts are found by scanning blocks from the newest back, so the cost grows with the chain's length; there is no transaction index yet.
+
 ## Integer representation
 
 **Wallet developers: 64-bit integer values in chain data are encoded as JSON strings**, not JSON numbers. This avoids precision loss in JavaScript and other clients whose number type cannot exactly represent every 64-bit integer.
@@ -194,6 +221,7 @@ For asset ownership changes, the wallet must create and sign a valid `TransferAs
 - The API is loopback-only and disabled by default; it is not a remote public RPC service.
 - Standalone mode is read-only. Transaction submission requires a producer node started with `--serve`, `--produce-every`, and `--api`.
 - CORS is disabled by default. An allowlisted browser origin does not make the loopback listener remotely reachable.
+- `eth_*` names on `/rpc` cover reads only; Ethereum-format transactions cannot be sent (see the JSON-RPC section).
 - A 202 response means accepted into the mempool, not included in a block, finalized, or irreversible.
 - The node prototype has no production-grade consensus/finality and is not suitable for real funds.
 - All 64-bit integer values in chain data are returned as strings rather than JSON numbers.
