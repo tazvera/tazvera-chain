@@ -455,7 +455,7 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
     const JVal root = parser.parse_document();
     const JVal& r = obj_of(root, "the file");
     exact_keys_with_optional(r, {"format", "chain_id", "protocol_version", "genesis_commitment", "params", "genesis_balances", "blocks"},
-                             {"genesis_producers", "genesis_slot_seconds"}, "the file");
+                             {"genesis_producers", "genesis_slot_seconds", "genesis_validator_set", "genesis_validator_set_hash"}, "the file");
 
     // ---- version / format ----
     const std::string& format = str_of(field(r, "format"), "format");
@@ -543,6 +543,30 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
     if (!chain.init_genesis(genesis[0].first, genesis[0].second, genesis[1].first, genesis[1].second, declared_producers, declared_slot))
         fail("genesis could not be created");
     if (chain.genesis_balances() != genesis) fail("genesis balances do not match");
+
+    const JVal* validator_set_json = find(r, "genesis_validator_set");
+    const JVal* validator_hash_json = find(r, "genesis_validator_set_hash");
+    if ((validator_set_json == nullptr) != (validator_hash_json == nullptr))
+        fail("protocol-4 genesis validator set and commitment must appear together");
+    if (validator_set_json) {
+        const JVal& entries = arr_of(*validator_set_json, "genesis_validator_set");
+        if (entries.arr.size() != kProtocol4ValidatorCount)
+            fail("genesis_validator_set must contain exactly four validators");
+        ValidatorSetManifest manifest;
+        for (std::size_t i = 0; i < entries.arr.size(); ++i) {
+            const std::string where = "genesis_validator_set[" + std::to_string(i) + "]";
+            const JVal& entry = obj_of(entries.arr[i], where);
+            exact_keys(entry, {"address", "public_key", "voting_power"}, where);
+            manifest.validators.push_back({hex_of<Address>(field(entry, "address"), where + ".address"),
+                                            hex_of<PubKey>(field(entry, "public_key"), where + ".public_key"),
+                                            dec_u64(field(entry, "voting_power"), where + ".voting_power")});
+        }
+        const Hash32 declared_hash = hex_of<Hash32>(*validator_hash_json, "genesis_validator_set_hash");
+        if (!validate_validator_set_commitment(manifest, declared_hash))
+            fail("genesis_validator_set_hash does not match the declared validator identities");
+        const ChainResult set_result = chain.set_validator_set(manifest);
+        if (!set_result.ok) fail("genesis validator set is invalid: " + set_result.error);
+    }
     // Independent commitment: must match balances (and match file if the field is present).
     const Hash32 expect_c = chain.genesis_commitment();
     if (!find(r, "genesis_commitment")) fail("genesis_commitment is required for protocol 2 chain files");
@@ -629,12 +653,6 @@ bool load_chain_json(const std::string& path, Chain& out, std::string* error, co
 bool save_chain_json(const Chain& chain, const std::string& path, std::string* error, bool refuse_if_exists) {
     auto set_err = [&](const std::string& m) { if (error) *error = m; };
     if (chain.blocks().empty()) { set_err("the chain has no genesis; nothing to save"); return false; }
-    // Protocol 4: the chain file does not carry the validator set yet, so a saved file would reload as a chain that checks
-    // no certificates. Refusing is the only safe answer until the genesis commitment and this format bind the set.
-    if (chain.protocol4()) {
-        set_err("a protocol-4 chain cannot be saved yet: the chain file does not carry the validator set");
-        return false;
-    }
     static std::atomic<unsigned long> counter{0};
     std::string tmp;
     try {

@@ -718,6 +718,53 @@ static void t20_exclusive_create_race() {
     CHECK(same_chain(overwritten, ok1 ? second : first));
 }
 
+static void t21_protocol4_genesis_persistence() {
+    const Key owner = new_key(), other = new_key();
+    Chain original;
+    CHECK(original.init_genesis(owner.addr, 9000, other.addr, 1000));
+    ValidatorSetManifest manifest;
+    for (int i = 0; i < 4; ++i) {
+        const Key validator = new_key();
+        manifest.validators.push_back({validator.addr, validator.pk, 1});
+    }
+    CHECK(original.set_validator_set(manifest).ok);
+    const Hash32 expected_commitment = original.genesis_commitment();
+    const fs::path file = tmpdir() / "protocol4-genesis.json";
+    std::string error;
+    CHECK(save_chain_json(original, file.string(), &error));
+    CHECK(fs::exists(file));
+    const std::string body = slurp(file);
+    CHECK(body.find("genesis_validator_set") != std::string::npos);
+    CHECK(body.find("genesis_validator_set_hash") != std::string::npos);
+    Chain restored;
+    CHECK(load_chain_json(file.string(), restored, &error));
+    CHECK(restored.protocol4());
+    CHECK(restored.validator_set() != nullptr);
+    CHECK(restored.validator_set() && validator_set_hash(*restored.validator_set()) == validator_set_hash(manifest));
+    CHECK(restored.genesis_commitment() == expected_commitment);
+    CHECK(to_json(restored) == body);
+
+    std::string tampered = body;
+    const std::size_t at = tampered.find("genesis_validator_set_hash");
+    CHECK(at != std::string::npos);
+    if (at != std::string::npos) {
+        const std::size_t key_quote = tampered.find('"', at + std::string("genesis_validator_set_hash").size());
+        CHECK(key_quote != std::string::npos);
+        const std::size_t value_quote = key_quote == std::string::npos ? std::string::npos : tampered.find('"', key_quote + 1);
+        CHECK(value_quote != std::string::npos);
+        if (value_quote != std::string::npos && value_quote + 1 < tampered.size())
+            tampered[value_quote + 1] = tampered[value_quote + 1] == '0' ? '1' : '0';
+    }
+    CHECK(refuses(tampered, &error));
+
+    const Key legacy_a = new_key(), legacy_b = new_key();
+    const Chain legacy = plain_chain(legacy_a, legacy_b);
+    const std::string legacy_json = to_json(legacy);
+    CHECK(legacy_json.find("genesis_validator_set") == std::string::npos);
+    CHECK(legacy_json.find("genesis_validator_set_hash") == std::string::npos);
+    CHECK(loads_as(legacy_json, legacy));
+}
+
 int main(int argc, char** argv) {
     if (argc == 4 && std::string(argv[1]) == "--hold-writer") {
 #ifndef _WIN32
@@ -739,7 +786,7 @@ int main(int argc, char** argv) {
     }
     g_test_executable = argv[0];
     std::srand(4242);
-    t01_save(); t02_load(); t03_strict_json(); t04_replay(); t05_integrity(); t06_incomplete(); t07_atomic_save(); t08_restart(); t09_versions(); t10_random_damage(); t11_repository_demo_files(); t13_non_ascii_path(); t14_require_genesis_pin(); t15_version_consistency(); t16_save_never_throws(); t17_cleanup_on_failure_utf8(); t18_stale_cleanup_unicode(); t19_writer_lock_process_and_crash(); t20_exclusive_create_race();
+    t01_save(); t02_load(); t03_strict_json(); t04_replay(); t05_integrity(); t06_incomplete(); t07_atomic_save(); t08_restart(); t09_versions(); t10_random_damage(); t11_repository_demo_files(); t13_non_ascii_path(); t14_require_genesis_pin(); t15_version_consistency(); t16_save_never_throws(); t17_cleanup_on_failure_utf8(); t18_stale_cleanup_unicode(); t19_writer_lock_process_and_crash(); t20_exclusive_create_race(); t21_protocol4_genesis_persistence();
     std::error_code ec; fs::remove_all(tmpdir(), ec);
     if (failures) { std::cerr << failures << " test(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "Persistence tests passed (11 sections). This is not a security audit.\n"; return EXIT_SUCCESS;

@@ -118,6 +118,18 @@ std::string to_json(const Chain& chain) {
         j += "\n  ],\n";
         if (chain.slot_seconds() != 0) j += "  \"genesis_slot_seconds\": \"" + std::to_string(chain.slot_seconds()) + "\",\n";
     }
+    if (chain.protocol4()) {
+        const ValidatorSetManifest& manifest = *chain.validator_set();
+        j += "  \"genesis_validator_set\": [";
+        for (std::size_t i = 0; i < manifest.validators.size(); ++i) {
+            const auto& v = manifest.validators[i];
+            j += std::string(i ? "," : "") + "\n    {\"address\": " + hex(v.address) +
+                 ", \"public_key\": " + hex(v.public_key) +
+                 ", \"voting_power\": " + num(v.voting_power) + "}";
+        }
+        j += "\n  ],\n";
+        j += "  \"genesis_validator_set_hash\": " + hex(validator_set_hash(manifest)) + ",\n";
+    }
     j += "  \"blocks\": [";
     for (std::size_t i = 0; i < chain.blocks().size(); ++i) {
         // One writer for a block, shared with block-by-block sync: two copies of this would drift, and the

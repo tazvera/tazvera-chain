@@ -138,6 +138,9 @@ ChainResult Chain::set_validator_set(const ValidatorSetManifest& manifest) {
     std::string why;
     if (!validate_validator_set(manifest, &why)) return {false, "invalid validator set: " + why};
     validators_ = manifest;
+    blocks_[0].protocol_version = 4;
+    blocks_[0].validator_set_hash = validator_set_hash(manifest);
+    blocks_[0].previous_hash = genesis_commitment();
     return {true, {}};
 }
 
@@ -334,8 +337,16 @@ bool Chain::init_genesis(const Address& first, Amount first_balance, const Addre
 }
 Hash32 Chain::genesis_commitment() const {
     if (genesis_balances_.size() != 2) return Hash32{};
-    return genesis_commitment_of(genesis_balances_[0].first, genesis_balances_[0].second,
-                                 genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_);
+    const Hash32 base = genesis_commitment_of(genesis_balances_[0].first, genesis_balances_[0].second,
+                                              genesis_balances_[1].first, genesis_balances_[1].second,
+                                              producers_, slot_seconds_);
+    if (!validators_) return base;
+    constexpr std::string_view domain = "TAZVERA-GENESIS-PROTOCOL4";
+    std::vector<std::uint8_t> preimage(domain.begin(), domain.end());
+    preimage.insert(preimage.end(), base.begin(), base.end());
+    const Hash32 manifest_hash = validator_set_hash(*validators_);
+    preimage.insert(preimage.end(), manifest_hash.begin(), manifest_hash.end());
+    return sha256(preimage);
 }
 
 bool Chain::init_genesis(const Address& first, Amount first_balance,
