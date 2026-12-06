@@ -311,6 +311,11 @@ add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.
 target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
 
+add_executable(taz_chain_finality_tests tests/test_chain_finality.cpp)
+target_link_libraries(taz_chain_finality_tests PRIVATE tazcore)
+add_test(NAME taz_chain_finality_tests COMMAND taz_chain_finality_tests)
+set_tests_properties(taz_chain_finality_tests PROPERTIES PASS_REGULAR_EXPRESSION "chain finality tests: all passed")
+
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_validator_set_tests COMMAND taz_consensus_validator_set_tests)

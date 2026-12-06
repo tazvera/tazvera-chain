@@ -120,6 +120,12 @@ ChainResult Chain::validate_block(const Block& block, std::int64_t max_timestamp
     State candidate;
     return verify(block, max_timestamp, candidate);
 }
+// Slice 6 red stubs: nothing is enforced yet.
+ChainResult Chain::set_validator_set(const ValidatorSetManifest&) { return {false, "not implemented"}; }
+std::uint64_t Chain::finalized_height() const noexcept { return 0; }
+ChainResult Chain::finalize_tip(const CommitCertificate&) { return {false, "not implemented"}; }
+ChainResult Chain::append_block_certified(const std::vector<Transaction>&, std::int64_t, std::uint32_t, const std::vector<std::uint8_t>&,
+                                          const PrivKey*, const PubKey*, std::int64_t) { return {false, "not implemented"}; }
 ChainResult Chain::truncate_to(std::uint64_t height) {
     if (blocks_.empty()) return {false, "the chain is empty"};
     if (height > this->height()) return {false, "truncate_to cannot grow a chain"};
