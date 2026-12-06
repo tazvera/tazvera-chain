@@ -9,9 +9,11 @@
 #include "taz/consensus_validator_set.hpp"
 #include "taz/consensus_vote.hpp"
 #include "taz/crypto.hpp"
+#include "taz/persist.hpp"
 
 #include <algorithm>
 #include <cstdlib>
+#include <filesystem>
 #include <iostream>
 #include <string>
 #include <vector>
@@ -308,6 +310,23 @@ int main() {
         CHECK(c.append_block_certified({}, 1003, 2, cert_for_tip(c, v, four)).ok && c.blocks().back().consensus_round == 2);
         // and it is a protocol-4 block with the set's hash
         CHECK(c.blocks().back().protocol_version == 4 && c.blocks().back().validator_set_hash == validator_set_hash(v.manifest));
+    }
+    // 8. the chain file cannot carry a validator set yet, so a protocol-4 chain is NOT saved: a saved file that loses its
+    //    set would reload as a chain that checks no certificates. Failing closed is the only safe answer until the genesis
+    //    commitment and the file format bind the set (see OPEN-DECISIONS.md). A protocol-3 chain saves as before.
+    {
+        namespace fs = std::filesystem;
+        const std::string dir = (fs::temp_directory_path() / "taz-chain-finality-tests").string();
+        std::error_code ec; fs::remove_all(dir, ec); fs::create_directories(dir, ec);
+        Chain c = fresh_v4(v);
+        CHECK(grow(c, v, 2));
+        std::string err;
+        CHECK(!save_chain_json(c, dir + "/v4.json", &err) && err.find("protocol-4") != std::string::npos);
+        CHECK(!fs::exists(dir + "/v4.json"));
+        Chain p3 = fresh_chain();
+        CHECK(p3.append_block({}, 1001).ok);
+        CHECK(save_chain_json(p3, dir + "/v3.json", &err) && fs::exists(dir + "/v3.json"));
+        fs::remove_all(dir, ec);
     }
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "chain finality tests: all passed\n";

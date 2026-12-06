@@ -249,6 +249,24 @@ Changing the validator list to `[B, A, C, D]` changes height 1 / round 0 to B an
 - Verify commit certificates before treating a block as committed/final, including normal receive, peer sync, replay/recovery, and local production paths. A protocol-3 tip/hash tie-break must never override protocol-4 finalized state.
 - **Tests:** only a valid 3-of-4 certificate finalizes; no certificate, 2-of-4, wrong-block certificate, or invalid signer never finalizes; conflicting certified blocks at one height are rejected as a safety violation; sync/restart cannot bypass certificate checks; protocol-3 data is not silently treated as protocol-4 finality.
 
+**Slice 6 implementation notes (this change).**
+
+Where a block gets into a chain, and what now holds there:
+
+| Path | Goes through | Protocol 4 rule |
+|---|---|---|
+| Peer sync (`taznode` receive) | `Chain::accept_block` | certificate for the parent required |
+| Chain-file load / replay | `Chain::accept_block` | same (a file cannot be saved or reloaded without its set yet, see below) |
+| Fork switch | `truncate_to` then `accept_block` | cannot cut below the finalized height; the replacement block carries its certificate |
+| `truncate_to` rebuild | `accept_block` per block | every certificate re-verified on rebuild |
+| Local production | `append_block_certified` → `accept_block` | held to the same rules; `append_block` / `append_block_signed` are refused on a protocol-4 chain |
+| API, JSON-RPC, tx relay | none | they never make blocks, only touch the mempool |
+
+- A chain is a protocol-4 chain when it has a validator set (`Chain::set_validator_set`, once, only at genesis). Without one nothing in this slice applies: protocol-3 verifying, producing, truncating and saving are unchanged.
+- `Chain::finalized_height()`: the tip's parent (its certificate is inside the tip), or the tip itself after `finalize_tip(certificate)`. Genesis is 0. It never goes down.
+- A block is "final" when a valid certificate for exactly that block exists. The tip is therefore one block behind until its child, or its certificate, arrives.
+- **Not in this slice:** the validator set is not yet part of the genesis commitment, the chain file or the genesis loader, so a protocol-4 chain is built in memory only, and `save_chain_json` refuses it (fail closed) rather than write a file that would reload without checking certificates. `PROTOCOL_VERSION` stays 3. Binding the set into the genesis commitment (a new domain), the file format and the loader is a separate step that must come before any protocol-4 node runs for real. `fork.cpp`'s tie-break is not changed: a fork that would drop a final block is refused one level down, in `truncate_to`.
+
 ### Slice 7 — vote/certificate networking and node restart/rejoin
 
 - Add bounded vote and certificate gossip, duplicate suppression, peer authentication binding, and safe restart/rejoin behavior. Networking must not be required to test the pure encoding from Slice 1.
