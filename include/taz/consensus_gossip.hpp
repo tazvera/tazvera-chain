@@ -60,9 +60,10 @@ public:
     bool should_forward_vote(const VoteMessage& vote, const PubKey& target_peer);
     bool should_forward_certificate(const CommitCertificate& certificate, const PubKey& target_peer);
 
-    // Drop only entries older than a durably committed height. Never call this from a network
-    // message handler before the safety store has confirmed the height.
-    void prune_before(std::uint64_t committed_height, std::uint32_t durable_round = 0);
+    // Restore immediately after loading the durable safety record, before reading gossip; call
+    // again only after the store advances. This also restores a committed block hash so a restart
+    // cannot accept a conflicting certificate for an already committed height.
+    bool restore_safety_record(const ConsensusSafetyRecord& record, std::string* why = nullptr);
 
 private:
     using VoteKey = std::tuple<std::uint64_t, std::uint32_t, std::uint8_t, std::uint32_t>;
