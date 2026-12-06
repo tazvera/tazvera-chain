@@ -76,7 +76,22 @@ static CommitCertificate certificate(const Chain& chain, const Validators& v, co
 }
 static std::vector<std::uint8_t> bytes_of(const CommitCertificate& c) {
     std::vector<std::uint8_t> out; std::string why;
-    if (!encode_commit_certificate(c, out, &why)) { std::cerr << "encode: " << why << "\n"; std::exit(2); }
+    if (c.votes.size() >= kCommitCertificateQuorum) {
+        if (!encode_commit_certificate(c, out, &why)) { std::cerr << "encode: " << why << "\n"; std::exit(2); }
+        return out;
+    }
+    // The encoder refuses fewer than three votes, so a 2-of-4 certificate is made the way an attacker would: encode three,
+    // then cut the third vote off and say "two" in the header. The chain must still say no.
+    CommitCertificate padded = c;
+    for (std::uint32_t next = static_cast<std::uint32_t>(c.votes.size()); padded.votes.size() < kCommitCertificateQuorum; ++next) {
+        VoteMessage filler = c.votes.front();   // only its shape matters: these bytes are cut off again below
+        filler.validator_index = next;
+        filler.validator_address[0] = static_cast<std::uint8_t>(filler.validator_address[0] ^ (0x40 + next));
+        padded.votes.push_back(filler);
+    }
+    if (!encode_commit_certificate(padded, out, &why)) { std::cerr << "encode: " << why << "\n"; std::exit(2); }
+    out.resize(kCommitCertificateHeaderSize + c.votes.size() * kVoteEncodedSize);
+    out[5] = static_cast<std::uint8_t>(c.votes.size());
     return out;
 }
 static const std::vector<std::size_t> three{0, 1, 2}, four{0, 1, 2, 3}, two{0, 1};
