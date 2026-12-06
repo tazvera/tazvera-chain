@@ -3,6 +3,7 @@
 #include "taz/crypto.hpp"
 
 #include <utility>
+#include <limits>
 #include <vector>
 
 namespace taz {
@@ -102,8 +103,8 @@ bool ConsensusGossipCache::accept_vote(const VoteMessage& vote,
 
     std::lock_guard guard(mutex_);
     if (vote.height < minimum_height_ ||
-        (vote.height == minimum_height_ && vote.round < minimum_round_))
-        return fail(why, "stale vote is below the durable height/round floor");
+        (vote.height == minimum_height_ && (minimum_height_committed_ || vote.round < minimum_round_)))
+        return fail(why, "vote is stale or its height is already committed");
     auto found = votes_.find(key);
     if (found != votes_.end()) {
         if (found->second.digest != digest)
@@ -196,29 +197,58 @@ bool ConsensusGossipCache::should_forward_certificate(const CommitCertificate& c
     return add_peer(found->second, target_peer);
 }
 
-void ConsensusGossipCache::prune_before(std::uint64_t committed_height, std::uint32_t durable_round) {
+bool ConsensusGossipCache::restore_safety_record(const ConsensusSafetyRecord& record,
+                                                     std::string* why) {
+    if (!valid_ || record.chain_id != chain_id_ || record.genesis_commitment != genesis_commitment_ ||
+        record.height == 0 ||
+        record.height > static_cast<std::uint64_t>(std::numeric_limits<std::int64_t>::max()) ||
+        record.round > static_cast<std::uint32_t>(std::numeric_limits<std::int32_t>::max()) ||
+        record.sequence == 0)
+        return fail(why, "durable safety record does not match this gossip cache or has an invalid position");
+
+    const bool committed_hash_zero =
+        std::all_of(record.committed_block.begin(), record.committed_block.end(),
+                    [](std::uint8_t byte) { return byte == 0; });
+    if ((record.height_committed &&
+         (record.commit_round > record.round || committed_hash_zero)) ||
+        (!record.height_committed && (record.commit_round != 0 || !committed_hash_zero)))
+        return fail(why, "durable committed-block marker is inconsistent");
+
     std::lock_guard guard(mutex_);
-    if (committed_height > minimum_height_) {
-        minimum_height_ = committed_height;
-        minimum_round_ = durable_round;
-    } else if (committed_height == minimum_height_ && durable_round > minimum_round_) {
-        minimum_round_ = durable_round;
-    }
+    if (record.height < minimum_height_ ||
+        (record.height == minimum_height_ && record.round < minimum_round_))
+        return fail(why, "durable safety record would move the gossip cache backward");
+
+    auto committed = certified_blocks_.find(record.height);
+    if (record.height_committed && committed != certified_blocks_.end() &&
+        committed->second != record.committed_block)
+        return fail(why, "durable safety record conflicts with a previously observed certificate");
+    if (!record.height_committed && committed != certified_blocks_.end())
+        return fail(why, "durable safety record lost an already observed commit marker");
+
+    minimum_height_ = record.height;
+    minimum_round_ = record.round;
+    minimum_height_committed_ = record.height_committed;
+
     for (auto it = votes_.begin(); it != votes_.end();) {
         const auto height = std::get<0>(it->first);
         const auto round = std::get<1>(it->first);
-        if (height < minimum_height_ || (height == minimum_height_ && round < minimum_round_))
+        if (height < minimum_height_ ||
+            (height == minimum_height_ && (minimum_height_committed_ || round < minimum_round_)))
             it = votes_.erase(it);
         else ++it;
     }
     for (auto it = certificates_.begin(); it != certificates_.end();) {
-        if (std::get<0>(it->first) < committed_height) it = certificates_.erase(it);
+        if (std::get<0>(it->first) < minimum_height_) it = certificates_.erase(it);
         else ++it;
     }
     for (auto it = certified_blocks_.begin(); it != certified_blocks_.end();) {
-        if (it->first < committed_height) it = certified_blocks_.erase(it);
+        if (it->first < minimum_height_) it = certified_blocks_.erase(it);
         else ++it;
     }
+    if (record.height_committed)
+        certified_blocks_[record.height] = record.committed_block;
+    return true;
 }
 
 bool send_consensus_vote(Transport& transport, const VoteMessage& vote,
