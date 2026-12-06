@@ -490,3 +490,14 @@ What can be said: **"Ed25519 today, with a planned post-quantum upgrade path."**
 Timing: waiting has no real risk on this devnet (no real money, the chain can be restarted). The risk begins with a public chain that has no way to change scheme, so the door, the suite field (inside the signed bytes) and the address derivation are to be fixed in the **protocol 4 format**, before the chain is public.
 
 Not decided here: which post-quantum suite, the address length, key and signature serialization for non-zero suites, wallet key storage for large keys, and any hybrid scheme.
+
+---
+
+## Slice 6: finality enforced on block acceptance (protocol 4)
+
+Status: **done in `Chain` (in memory)**, see `docs/DESIGN-CONSENSUS.md` Slice 6 notes. A chain with a validator set accepts only protocol-4 blocks that carry a valid 3-of-4 certificate for their parent; `truncate_to` cannot cut below the finalized height; `finalize_tip` takes the tip's own certificate; local production goes through the same gate; protocol 3 is unchanged.
+
+NOT done / needs a decision before any protocol-4 node runs for real:
+1. **The validator set is not bound into the genesis commitment** (a new domain, like V4 for slots), the chain file or the loader. Until it is, `save_chain_json` refuses a protocol-4 chain, and a node that gets its set from its operator trusts the operator. Without the binding, a different set could be supplied at restart; this is the one gap that matters for security and it is the next step.
+2. `taznode` does not use any of this yet (no flag sets a validator set); the serve loop, `net.cpp` and `fork.cpp` are untouched.
+3. A mutation that removes the explicit `protocol_version == 4` check in `Chain::verify` survives: the same refusal also happens inside `validate_protocol4_block_metadata`. It is deliberate defence in depth, not an untested rule.

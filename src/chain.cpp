@@ -79,9 +79,11 @@ ChainResult Chain::prepare_block(const std::vector<Transaction>& transactions, s
 void Chain::commit_block(Block block, State next_state) {
     state_ = std::move(next_state);
     blocks_.push_back(std::move(block));
+    tip_certificate_.reset();   // it was for the old tip
 }
 
 ChainResult Chain::append_block(const std::vector<Transaction>& transactions, std::int64_t timestamp, std::int64_t max_timestamp) {
+    if (validators_) return {false, "a protocol-4 block needs a commit certificate for its parent: use append_block_certified"};
     Block block; State next;
     const ChainResult r = prepare_block(transactions, timestamp, max_timestamp, block, next);
     if (!r.ok) return r;
@@ -92,10 +94,18 @@ ChainResult Chain::verify(const Block& block, std::int64_t max_timestamp, State&
     if (blocks_.empty()) return {false,"genesis is not initialized"};
     const Block& tip = blocks_.back();
     if (tip.height == std::numeric_limits<std::uint64_t>::max()) return {false,"chain height exhausted"};
-    if (block.protocol_version != PROTOCOL_VERSION) return {false,"unsupported block protocol version"};
+    if (validators_) {
+        if (block.protocol_version != 4) return {false,"a protocol-4 chain accepts protocol-4 blocks only"};
+    } else if (block.protocol_version != PROTOCOL_VERSION) return {false,"unsupported block protocol version"};
     if (block.chain_id != CHAIN_ID) return {false,"block has wrong chain ID"};
     if (block.height != tip.height + 1) return {false,"unexpected block height"};
     if (block.previous_hash != tip.hash()) return {false,"previous hash does not match chain tip"};
+    if (validators_) {
+        // Finality rule: the block must carry the commit certificate of its parent (from height 2) and the set's hash.
+        std::string why;
+        if (!validate_protocol4_block_metadata(block, CHAIN_ID, genesis_commitment(), *validators_, &why))
+            return {false,"protocol-4 block: " + why};
+    }
     // v9: producer rules. A chain without a producer set must not carry producer fields, so an unsigned v8
     // chain and a chain that silently claims authorship never verify the same way.
     if (producers_.empty()) {
@@ -120,16 +130,77 @@ ChainResult Chain::validate_block(const Block& block, std::int64_t max_timestamp
     State candidate;
     return verify(block, max_timestamp, candidate);
 }
+// ---- Protocol 4: finality by commit certificate -------------------------------------------------------------------------
+ChainResult Chain::set_validator_set(const ValidatorSetManifest& manifest) {
+    if (blocks_.empty()) return {false, "genesis is not initialized"};
+    if (blocks_.size() != 1) return {false, "the validator set can only be set before the first block"};
+    if (validators_) return {false, "the validator set is already set and never changes"};
+    std::string why;
+    if (!validate_validator_set(manifest, &why)) return {false, "invalid validator set: " + why};
+    validators_ = manifest;
+    return {true, {}};
+}
+
+std::uint64_t Chain::finalized_height() const noexcept {
+    if (!validators_ || blocks_.empty()) return 0;
+    const std::uint64_t tip = blocks_.back().height;
+    if (tip_certificate_) return tip;       // the tip's own certificate was given (and checked against this exact tip)
+    return tip >= 2 ? tip - 1 : 0;          // otherwise the parent: the tip carries its certificate
+}
+
+ChainResult Chain::finalize_tip(const CommitCertificate& certificate) {
+    if (!validators_) return {false, "this is a protocol-3 chain: there is no finality to give"};
+    if (blocks_.size() < 2) return {false, "genesis needs no certificate"};
+    const Block& tip = blocks_.back();
+    if (certificate.height != tip.height) return {false, "the certificate is for another height than the tip"};
+    if (certificate.block_hash != tip.hash()) return {false, "the certificate is for another block than the tip"};
+    std::string why;
+    if (!validate_commit_certificate(certificate, CHAIN_ID, genesis_commitment(), *validators_, &why))
+        return {false, "invalid certificate: " + why};
+    tip_certificate_ = certificate;
+    return {true, {}};
+}
+
+ChainResult Chain::append_block_certified(const std::vector<Transaction>& transactions, std::int64_t timestamp,
+                                          std::uint32_t consensus_round, const std::vector<std::uint8_t>& last_commit_certificate,
+                                          const PrivKey* producer_key, const PubKey* producer_pubkey, std::int64_t max_timestamp) {
+    if (!validators_) return {false, "this is a protocol-3 chain: use append_block"};
+    Block block; State next;
+    const ChainResult r = prepare_block(transactions, timestamp, max_timestamp, block, next);
+    if (!r.ok) return r;
+    block.protocol_version = 4;
+    block.consensus_round = consensus_round;
+    block.validator_set_hash = validator_set_hash(*validators_);
+    block.last_commit_certificate = last_commit_certificate;
+    if (!producers_.empty()) {
+        if (producer_key == nullptr || producer_pubkey == nullptr) return {false, "this chain has producers: the block must be signed"};
+        if (address_from_pubkey(*producer_pubkey) != expected_producer(timestamp))
+            return {false, "this key is not the producer expected for the next height and time"};
+        block.producer = address_from_pubkey(*producer_pubkey);
+        block.producer_pubkey = *producer_pubkey;
+        const auto msg = block_signable(block.chain_id, block.height, block.hash());
+        if (!sign(*producer_key, msg, block.producer_signature)) return {false, "the block could not be signed"};
+    }
+    // Held to the same rules as a block from a peer: the one gate.
+    return accept_block(block, max_timestamp);
+}
+
 ChainResult Chain::truncate_to(std::uint64_t height) {
     if (blocks_.empty()) return {false, "the chain is empty"};
     if (height > this->height()) return {false, "truncate_to cannot grow a chain"};
     if (height == this->height()) return {true, {}};
+    if (validators_ && height < finalized_height())
+        return {false, "cannot roll back below block " + std::to_string(finalized_height()) + ": it is final"};
     if (genesis_balances_.size() != 2) return {false, "cannot rebuild: the genesis accounts were not recorded"};
 
     Chain fresh;
     if (!fresh.init_genesis(genesis_balances_[0].first, genesis_balances_[0].second,
                             genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_))
         return {false, "cannot rebuild: the genesis block was refused"};
+    if (validators_) {
+        const ChainResult set = fresh.set_validator_set(*validators_);
+        if (!set.ok) return {false, "cannot rebuild: " + set.error};
+    }
     for (std::uint64_t h = 1; h <= height; ++h) {
         const ChainResult r = fresh.accept_block(blocks_[h], NO_TIMESTAMP_LIMIT);
         if (!r.ok) return {false, "cannot rebuild: " + r.error};
@@ -142,7 +213,9 @@ ChainResult Chain::accept_block(const Block& block, std::int64_t max_timestamp) 
     State candidate;
     auto r = verify(block, max_timestamp, candidate);
     if (!r.ok) return r;
-    state_ = std::move(candidate); blocks_.push_back(block); return {true,{}};
+    state_ = std::move(candidate); blocks_.push_back(block);
+    tip_certificate_.reset();   // it was for the old tip
+    return {true,{}};
 }
 
 ChainResult Chain::set_producers(std::vector<Address> producers) {
@@ -187,6 +260,7 @@ ChainResult Chain::adopt_producer_set(std::vector<Address> producers) {
 ChainResult Chain::append_block_signed(const std::vector<Transaction>& transactions, std::int64_t timestamp,
                                        const PrivKey& producer_key, const PubKey& producer_pubkey,
                                        std::int64_t max_timestamp) {
+    if (validators_) return {false, "a protocol-4 block needs a commit certificate for its parent: use append_block_certified"};
     if (producers_.empty()) return {false, "this chain has no producer set"};
     if (address_from_pubkey(producer_pubkey) != expected_producer(timestamp))
         return {false, "this key is not the producer expected for the next height and time"};

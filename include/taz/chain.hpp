@@ -1,8 +1,10 @@
 #pragma once
 #include "taz/block.hpp"
+#include "taz/consensus_certificate.hpp"
 #include "taz/crypto.hpp"
 #include "taz/state.hpp"
 #include <limits>
+#include <optional>
 #include <utility>
 namespace taz {
 struct ChainResult { bool ok{false}; std::string error; };
@@ -78,6 +80,31 @@ public:
     ChainResult accept_block(const Block& block,
                              std::int64_t max_timestamp = NO_TIMESTAMP_LIMIT);
 
+    // ---- Protocol 4: finality by commit certificate (Slice 6) ---------------------------------------------------------
+    // A chain is a protocol-4 chain once it has a validator set. Without one, NOTHING here applies: a protocol-3
+    // chain keeps verifying, producing and truncating exactly as before and has no finality.
+    // On a protocol-4 chain every block must be protocol 4, carry the validator-set hash, and (from height 2) carry a
+    // valid 3-of-4 commit certificate for its parent. That check is part of validate_block()/accept_block(), the one
+    // gate that peer sync, replay, fork switching and local production all go through.
+    // Only before the first non-genesis block; the set must be a valid four-validator manifest. Once, never changed.
+    ChainResult set_validator_set(const ValidatorSetManifest& manifest);
+    bool protocol4() const noexcept { return validators_.has_value(); }
+    const ValidatorSetManifest* validator_set() const noexcept { return validators_ ? &*validators_ : nullptr; }
+    // The highest block that has a commit certificate: the parent of the tip (its certificate is inside the tip), or
+    // the tip itself once finalize_tip() was given its certificate. Genesis is height 0. Zero on a protocol-3 chain.
+    // Never goes down: truncate_to() refuses to cut below it.
+    std::uint64_t finalized_height() const noexcept;
+    // The tip's own certificate arrives separately (its child is not made yet). Checked against the tip's exact
+    // height and hash, this chain's id and genesis, and the validator set. Not stored in the chain file: after a
+    // restart the tip is final again only when its child, or the certificate, arrives.
+    ChainResult finalize_tip(const CommitCertificate& certificate);
+    // Local production on a protocol-4 chain: the same block, plus the round and the parent's certificate. Signed
+    // as the expected producer when the chain has producers (pass the key), unsigned otherwise. The finished block
+    // goes through accept_block() like a block from a peer, so a block this node makes is held to the same rules.
+    ChainResult append_block_certified(const std::vector<Transaction>& transactions, std::int64_t timestamp,
+                                       std::uint32_t consensus_round, const std::vector<std::uint8_t>& last_commit_certificate,
+                                       const PrivKey* producer_key = nullptr, const PubKey* producer_pubkey = nullptr,
+                                       std::int64_t max_timestamp = NO_TIMESTAMP_LIMIT);
     std::uint64_t height() const noexcept { return blocks_.empty() ? 0 : blocks_.back().height; }
     const State& state() const noexcept { return state_; }
     const std::vector<Block>& blocks() const noexcept { return blocks_; }
@@ -99,6 +126,8 @@ private:
     std::vector<std::pair<Address, Amount>> genesis_balances_;
     std::vector<Address> producers_;
     std::uint32_t slot_seconds_{0};
+    std::optional<ValidatorSetManifest> validators_;   // protocol 4 only
+    std::optional<CommitCertificate> tip_certificate_;  // the tip's own certificate, when it was given
     State state_;
 };
 }

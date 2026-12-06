@@ -629,6 +629,12 @@ bool load_chain_json(const std::string& path, Chain& out, std::string* error, co
 bool save_chain_json(const Chain& chain, const std::string& path, std::string* error, bool refuse_if_exists) {
     auto set_err = [&](const std::string& m) { if (error) *error = m; };
     if (chain.blocks().empty()) { set_err("the chain has no genesis; nothing to save"); return false; }
+    // Protocol 4: the chain file does not carry the validator set yet, so a saved file would reload as a chain that checks
+    // no certificates. Refusing is the only safe answer until the genesis commitment and this format bind the set.
+    if (chain.protocol4()) {
+        set_err("a protocol-4 chain cannot be saved yet: the chain file does not carry the validator set");
+        return false;
+    }
     static std::atomic<unsigned long> counter{0};
     std::string tmp;
     try {
