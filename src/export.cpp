@@ -1,4 +1,5 @@
 #include "taz/export.hpp"
+#include "taz/consensus_validator_set.hpp"
 #include "taz/crypto.hpp"
 #include <algorithm>
 
@@ -117,6 +118,16 @@ std::string to_json(const Chain& chain) {
         }
         j += "\n  ],\n";
         if (chain.slot_seconds() != 0) j += "  \"genesis_slot_seconds\": \"" + std::to_string(chain.slot_seconds()) + "\",\n";
+    }
+    // Slice 6b: a protocol-4 chain's validator set is part of the genesis manifest and of the commitment above.
+    if (chain.validator_set()) {
+        j += "  \"genesis_validators\": [";
+        bool first_v = true;
+        for (const ValidatorSetEntry& e : chain.validator_set()->validators) {
+            j += std::string(first_v ? "" : ",") + "\n    " + hex(e.public_key);
+            first_v = false;
+        }
+        j += "\n  ],\n";
     }
     j += "  \"blocks\": [";
     for (std::size_t i = 0; i < chain.blocks().size(); ++i) {

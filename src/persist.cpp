@@ -1,4 +1,5 @@
 #include "taz/persist.hpp"
+#include "taz/consensus_validator_set.hpp"
 #include "taz/crypto.hpp"
 #include "taz/export.hpp"
 #include "taz/consensus_certificate.hpp"
@@ -455,7 +456,7 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
     const JVal root = parser.parse_document();
     const JVal& r = obj_of(root, "the file");
     exact_keys_with_optional(r, {"format", "chain_id", "protocol_version", "genesis_commitment", "params", "genesis_balances", "blocks"},
-                             {"genesis_producers", "genesis_slot_seconds"}, "the file");
+                             {"genesis_producers", "genesis_slot_seconds", "genesis_validators"}, "the file");
 
     // ---- version / format ----
     const std::string& format = str_of(field(r, "format"), "format");
@@ -542,6 +543,26 @@ void load_document(std::string_view text, Chain& result, const LoadOptions& opt)
     }
     if (!chain.init_genesis(genesis[0].first, genesis[0].second, genesis[1].first, genesis[1].second, declared_producers, declared_slot))
         fail("genesis could not be created");
+    // Slice 6b: the protocol-4 validator set lives in the genesis manifest too. It is rebuilt BEFORE the commitment is
+    // compared and before any block is replayed, so the commitment covers it and every certificate is checked against it.
+    if (const JVal* gv = find(r, "genesis_validators")) {
+        const JVal& arr = arr_of(*gv, "genesis_validators");
+        if (arr.arr.size() != kProtocol4ValidatorCount) fail("genesis_validators must list exactly 4 public keys");
+        ValidatorSetManifest manifest;
+        for (std::size_t i = 0; i < arr.arr.size(); ++i) {
+            const PubKey key = hex_of<PubKey>(arr.arr[i], "genesis_validators[" + std::to_string(i) + "]");
+            manifest.validators.push_back({address_from_pubkey(key), key, 1});
+        }
+        std::string why;
+        if (!validate_validator_set(manifest, &why)) fail("genesis_validators is not a valid validator set: " + why);
+        // The set's hash does not depend on the order the keys are listed in, so the file must: strictly ascending by
+        // address, which gives one set exactly one file spelling.
+        for (std::size_t i = 1; i < manifest.validators.size(); ++i)
+            if (!(manifest.validators[i - 1].address < manifest.validators[i].address))
+                fail("genesis_validators must be listed in ascending address order");
+        const ChainResult set = chain.set_validator_set(manifest);
+        if (!set.ok) fail("genesis_validators: " + set.error);
+    }
     if (chain.genesis_balances() != genesis) fail("genesis balances do not match");
     // Independent commitment: must match balances (and match file if the field is present).
     const Hash32 expect_c = chain.genesis_commitment();
@@ -629,12 +650,6 @@ bool load_chain_json(const std::string& path, Chain& out, std::string* error, co
 bool save_chain_json(const Chain& chain, const std::string& path, std::string* error, bool refuse_if_exists) {
     auto set_err = [&](const std::string& m) { if (error) *error = m; };
     if (chain.blocks().empty()) { set_err("the chain has no genesis; nothing to save"); return false; }
-    // Protocol 4: the chain file does not carry the validator set yet, so a saved file would reload as a chain that checks
-    // no certificates. Refusing is the only safe answer until the genesis commitment and this format bind the set.
-    if (chain.protocol4()) {
-        set_err("a protocol-4 chain cannot be saved yet: the chain file does not carry the validator set");
-        return false;
-    }
     static std::atomic<unsigned long> counter{0};
     std::string tmp;
     try {

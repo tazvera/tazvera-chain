@@ -311,9 +311,10 @@ int main() {
         // and it is a protocol-4 block with the set's hash
         CHECK(c.blocks().back().protocol_version == 4 && c.blocks().back().validator_set_hash == validator_set_hash(v.manifest));
     }
-    // 8. the chain file cannot carry a validator set yet, so a protocol-4 chain is NOT saved: a saved file that loses its
-    //    set would reload as a chain that checks no certificates. Failing closed is the only safe answer until the genesis
-    //    commitment and the file format bind the set (see OPEN-DECISIONS.md). A protocol-3 chain saves as before.
+    // 8. the chain file carries the validator set (genesis_validators, bound by the V5 genesis commitment), so a
+    //    protocol-4 chain saves and reloads as the same chain, still checking certificates. (This section used to assert
+    //    that saving was refused, the fail-closed stop-gap of Slice 6; that stop-gap is replaced by the real thing, and
+    //    the full roundtrip and tamper checks live in test_chain_genesis_validators.cpp.) A protocol-3 chain saves as before.
     {
         namespace fs = std::filesystem;
         const std::string dir = (fs::temp_directory_path() / "taz-chain-finality-tests").string();
@@ -321,8 +322,10 @@ int main() {
         Chain c = fresh_v4(v);
         CHECK(grow(c, v, 2));
         std::string err;
-        CHECK(!save_chain_json(c, dir + "/v4.json", &err) && err.find("protocol-4") != std::string::npos);
-        CHECK(!fs::exists(dir + "/v4.json"));
+        CHECK(save_chain_json(c, dir + "/v4.json", &err) && fs::exists(dir + "/v4.json"));
+        Chain back;
+        CHECK(load_chain_json(dir + "/v4.json", back, &err) && back.protocol4() && back.height() == 2 &&
+              back.blocks().back().hash() == c.blocks().back().hash() && back.finalized_height() == c.finalized_height());
         Chain p3 = fresh_chain();
         CHECK(p3.append_block({}, 1001).ok);
         CHECK(save_chain_json(p3, dir + "/v3.json", &err) && fs::exists(dir + "/v3.json"));

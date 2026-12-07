@@ -138,6 +138,7 @@ ChainResult Chain::set_validator_set(const ValidatorSetManifest& manifest) {
     std::string why;
     if (!validate_validator_set(manifest, &why)) return {false, "invalid validator set: " + why};
     validators_ = manifest;
+    blocks_[0].previous_hash = genesis_commitment();   // block 0 carries the commitment, which now includes the set
     return {true, {}};
 }
 
@@ -235,8 +236,7 @@ ChainResult Chain::set_producers(std::vector<Address> producers) {
     // hold a block 0 that commits no producers while genesis_commitment() claims it does, and every reload
     // would be refused.
     if (blocks_.size() == 1 && genesis_balances_.size() == 2)
-        blocks_[0].previous_hash = genesis_commitment_of(genesis_balances_[0].first, genesis_balances_[0].second,
-                                                         genesis_balances_[1].first, genesis_balances_[1].second, producers_);
+        blocks_[0].previous_hash = genesis_commitment();
     return {true, {}};
 }
 
@@ -288,6 +288,12 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
 
 Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Amount b1,
                              const std::vector<Address>& producers, std::uint32_t slot_seconds) {
+    return genesis_commitment_of(a0, b0, a1, b1, producers, slot_seconds, std::nullopt);
+}
+
+Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Amount b1,
+                             const std::vector<Address>& producers, std::uint32_t slot_seconds,
+                             const std::optional<Hash32>& validator_set_hash) {
     // Canonical: the two accounts are sorted by address, so the order they were given in cannot matter.
     std::pair<Address, Amount> e[2] = {{a0, b0}, {a1, b1}};
     if (e[1].first < e[0].first) std::swap(e[0], e[1]);
@@ -297,7 +303,9 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
     constexpr std::string_view domain_v3 = "TAZVERA-GENESIS-V3";
     // F7: slots get a third domain. A node that does not know it computes the V3 value (or V2) and so refuses the chain.
     constexpr std::string_view domain_v4 = "TAZVERA-GENESIS-V4";
-    const std::string_view domain = (slot_seconds != 0 && !producers.empty()) ? domain_v4 : (producers.empty() ? domain_v2 : domain_v3);
+    // Slice 6b: a validator set gets a fourth domain, so a node that does not know it computes another value and refuses.
+    constexpr std::string_view domain_v5 = "TAZVERA-GENESIS-V5";
+    const std::string_view domain = validator_set_hash ? domain_v5 : (slot_seconds != 0 && !producers.empty()) ? domain_v4 : (producers.empty() ? domain_v2 : domain_v3);
     bytes.insert(bytes.end(), domain.begin(), domain.end());
     const std::string_view cid = CHAIN_ID;
     bytes.insert(bytes.end(), cid.begin(), cid.end()); bytes.push_back(0);
@@ -306,7 +314,14 @@ Hash32 genesis_commitment_of(const Address& a0, Amount b0, const Address& a1, Am
         bytes.insert(bytes.end(), addr.begin(), addr.end());
         for (int i = 7; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((bal >> (8 * i)) & 0xff));
     }
-    if (!producers.empty()) {
+    if (validator_set_hash) {
+        // V5 layout is fixed-shape: producer count (0 allowed), producers, slot length (0 = off), then the set's hash.
+        const std::uint32_t n = static_cast<std::uint32_t>(producers.size());
+        for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((n >> (8 * i)) & 0xff));
+        for (const Address& p : producers) bytes.insert(bytes.end(), p.begin(), p.end());
+        for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((slot_seconds >> (8 * i)) & 0xff));
+        bytes.insert(bytes.end(), validator_set_hash->begin(), validator_set_hash->end());
+    } else if (!producers.empty()) {
         const std::uint32_t n = static_cast<std::uint32_t>(producers.size());
         for (int i = 3; i >= 0; --i) bytes.push_back(static_cast<std::uint8_t>((n >> (8 * i)) & 0xff));
         for (const Address& p : producers) bytes.insert(bytes.end(), p.begin(), p.end());   // order matters
@@ -335,7 +350,8 @@ bool Chain::init_genesis(const Address& first, Amount first_balance, const Addre
 Hash32 Chain::genesis_commitment() const {
     if (genesis_balances_.size() != 2) return Hash32{};
     return genesis_commitment_of(genesis_balances_[0].first, genesis_balances_[0].second,
-                                 genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_);
+                                 genesis_balances_[1].first, genesis_balances_[1].second, producers_, slot_seconds_,
+                                 validators_ ? std::optional<Hash32>(validator_set_hash(*validators_)) : std::nullopt);
 }
 
 bool Chain::init_genesis(const Address& first, Amount first_balance,
