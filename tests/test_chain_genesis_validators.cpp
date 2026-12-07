@@ -146,7 +146,13 @@ int main() {
         CHECK(a.genesis_commitment() != plain.genesis_commitment());
         CHECK(a.genesis_commitment() != b.genesis_commitment());
         CHECK(a.blocks()[0].previous_hash == a.genesis_commitment());          // block 0 carries it
+        CHECK(a.blocks()[0].protocol_version == 4);
+        CHECK(a.blocks()[0].validator_set_hash == validator_set_hash(v.manifest));
+        CHECK(b.blocks()[0].protocol_version == 4);
+        CHECK(b.blocks()[0].validator_set_hash == validator_set_hash(w.manifest));
         CHECK(plain.blocks()[0].previous_hash == plain.genesis_commitment());
+        CHECK(plain.blocks()[0].protocol_version == PROTOCOL_VERSION);
+        CHECK(plain.blocks()[0].validator_set_hash == Hash32{});
         CHECK(fresh_v4(v).genesis_commitment() == a.genesis_commitment());     // deterministic
         // a set can only be added to an empty chain (no block above genesis)
         Chain grown = fresh_chain();
@@ -161,6 +167,8 @@ int main() {
         CHECK(slurp(dir + "/p3.json").find("genesis_validators") == std::string::npos);
         Chain back;
         CHECK(load_chain_json(dir + "/p3.json", back, &err) && !back.protocol4() && back.height() == 1);
+        CHECK(back.blocks()[0].protocol_version == PROTOCOL_VERSION);
+        CHECK(back.blocks()[0].validator_set_hash == Hash32{});
     }
     // 3. a protocol-4 chain saves and loads back identically (same set, commitment, tip, finality)
     {
@@ -172,6 +180,8 @@ int main() {
         Chain back;
         CHECK(load_chain_json(dir + "/v4.json", back, &err));
         CHECK(back.protocol4() && back.validator_set() && validator_set_hash(*back.validator_set()) == validator_set_hash(v.manifest));
+        CHECK(back.blocks()[0].protocol_version == 4);
+        CHECK(back.blocks()[0].validator_set_hash == validator_set_hash(v.manifest));
         CHECK(back.genesis_commitment() == c.genesis_commitment());
         CHECK(back.height() == 4 && back.blocks().back().hash() == c.blocks().back().hash());
         CHECK(back.finalized_height() == c.finalized_height() && back.finalized_height() == 3);
