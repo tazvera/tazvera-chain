@@ -311,18 +311,24 @@ int main() {
         // and it is a protocol-4 block with the set's hash
         CHECK(c.blocks().back().protocol_version == 4 && c.blocks().back().validator_set_hash == validator_set_hash(v.manifest));
     }
-    // 8. the chain file cannot carry a validator set yet, so a protocol-4 chain is NOT saved: a saved file that loses its
-    //    set would reload as a chain that checks no certificates. Failing closed is the only safe answer until the genesis
-    //    commitment and the file format bind the set (see OPEN-DECISIONS.md). A protocol-3 chain saves as before.
+    // 8. protocol-4 persistence keeps the validator set and genesis commitment bound across restart.
+    //    The protocol-3 save path remains covered here unchanged.
     {
         namespace fs = std::filesystem;
         const std::string dir = (fs::temp_directory_path() / "taz-chain-finality-tests").string();
         std::error_code ec; fs::remove_all(dir, ec); fs::create_directories(dir, ec);
         Chain c = fresh_v4(v);
         CHECK(grow(c, v, 2));
+        const Hash32 expected_genesis = c.genesis_commitment();
+        const Hash32 expected_validators = validator_set_hash(v.manifest);
         std::string err;
-        CHECK(!save_chain_json(c, dir + "/v4.json", &err) && err.find("protocol-4") != std::string::npos);
-        CHECK(!fs::exists(dir + "/v4.json"));
+        CHECK(save_chain_json(c, dir + "/v4.json", &err) && fs::exists(dir + "/v4.json"));
+        Chain restored;
+        CHECK(load_chain_json(dir + "/v4.json", restored, &err));
+        CHECK(restored.protocol4() && restored.validator_set() != nullptr);
+        CHECK(restored.validator_set() && validator_set_hash(*restored.validator_set()) == expected_validators);
+        CHECK(restored.genesis_commitment() == expected_genesis);
+        CHECK(restored.height() == c.height() && restored.blocks().back().hash() == c.blocks().back().hash());
         Chain p3 = fresh_chain();
         CHECK(p3.append_block({}, 1001).ok);
         CHECK(save_chain_json(p3, dir + "/v3.json", &err) && fs::exists(dir + "/v3.json"));
