@@ -279,3 +279,5 @@ Where a block gets into a chain, and what now holds there:
 - **Exit condition:** all protocol-4 consensus, persistence, networking, fault-injection, sanitizer, and platform CI checks are green; independent review/audit and key-custody/operational drills are complete before public testnet.
 
 **Global safety rule:** no slice may claim finality, accept an uncommitted protocol-4 block as finalized, or let a local longest-chain/tip-hash rule override a valid commit certificate. If quorum is unavailable, halt finality rather than weaken the threshold.
+
+**Slice 6b (genesis binding).** The validator set is part of the genesis commitment (domain `TAZVERA-GENESIS-V5`) and of the chain file (`genesis_validators`, four keys in ascending address order). `Chain::set_validator_set` updates block 0; the loader rebuilds the set before comparing commitments and replaying blocks; `save_chain_json` writes protocol-4 chains. See OPEN-DECISIONS.md "Slice 6b".
