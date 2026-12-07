@@ -24,6 +24,10 @@ inline constexpr std::uint32_t MAX_SLOT_SECONDS = 86400;
 // about slots computes another commitment and refuses the chain instead of misreading it.
 Hash32 genesis_commitment_of(const Address&, Amount, const Address&, Amount, const std::vector<Address>& producers,
                              std::uint32_t slot_seconds);
+// Slice 6b: a protocol-4 chain commits the hash of its validator set too, under its own domain (V5). Without a set
+// (std::nullopt) the value is exactly the V2/V3/V4 one, byte for byte.
+Hash32 genesis_commitment_of(const Address&, Amount, const Address&, Amount, const std::vector<Address>& producers,
+                             std::uint32_t slot_seconds, const std::optional<Hash32>& validator_set_hash);
 class Chain {
 public:
     bool init_genesis(const Address& first, Amount first_balance,
