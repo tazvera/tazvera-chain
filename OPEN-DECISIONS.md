@@ -498,6 +498,21 @@ Not decided here: which post-quantum suite, the address length, key and signatur
 Status: **done in `Chain` (in memory)**, see `docs/DESIGN-CONSENSUS.md` Slice 6 notes. A chain with a validator set accepts only protocol-4 blocks that carry a valid 3-of-4 certificate for their parent; `truncate_to` cannot cut below the finalized height; `finalize_tip` takes the tip's own certificate; local production goes through the same gate; protocol 3 is unchanged.
 
 NOT done / needs a decision before any protocol-4 node runs for real:
-1. **The validator set is not bound into the genesis commitment** (a new domain, like V4 for slots), the chain file or the loader. Until it is, `save_chain_json` refuses a protocol-4 chain, and a node that gets its set from its operator trusts the operator. Without the binding, a different set could be supplied at restart; this is the one gap that matters for security and it is the next step.
+1. ~~The validator set is not bound into the genesis commitment~~ — **done in Slice 6b, below.**
 2. `taznode` does not use any of this yet (no flag sets a validator set); the serve loop, `net.cpp` and `fork.cpp` are untouched.
 3. A mutation that removes the explicit `protocol_version == 4` check in `Chain::verify` survives: the same refusal also happens inside `validate_protocol4_block_metadata`. It is deliberate defence in depth, not an untested rule.
+
+---
+
+## Slice 6b: the validator set is bound into the genesis commitment and the chain file
+
+Status: **done** (touches `src/persist.cpp` and `src/export.cpp`, as announced).
+
+- **New genesis domain `TAZVERA-GENESIS-V5`.** A chain with a validator set commits, after the two accounts: producer count (0 allowed), the producers, the slot length (0 = off), and the 32-byte validator-set hash. A chain without a set keeps its V2/V3/V4 value byte for byte. A node that does not know V5 computes another value and refuses the chain.
+- **Chain file key `genesis_validators`:** exactly four public keys (hex), strictly ascending by address. The set's hash does not depend on listing order, so the loader insists on one spelling. Addresses are derived from the keys; voting power is 1. The loader builds the set before it compares `genesis_commitment`, the optional pin, and block 0, and before it replays blocks, so every certificate in the file is checked against the right set. An old build rejects the unknown key (fail closed).
+- `Chain::set_validator_set` now recomputes block 0's commitment (only allowed before the first block, as before). `save_chain_json` no longer refuses protocol-4 chains; the exporter writes `genesis_validators`.
+- A protocol-3 file has no such key; adding one to it changes the commitment and is refused.
+- Test change disclosed: `test_chain_finality.cpp` section 8 used to assert that saving a protocol-4 chain is refused (the Slice 6 stop-gap). It now asserts the save/load roundtrip. The tamper and malformed-file checks are in the new `test_chain_genesis_validators.cpp`.
+- Mutation results: V5 domain unused → survives (the layout and set hash already differ from V2–V4, equivalent for the tests); key-count check in the loader → survives (`validate_validator_set` checks the count too, defence in depth); all other mutations (hash not committed, block 0 left stale, order check, commitment compare, exporter drops the set) are killed.
+
+Still open: address length for protocol 4, how a node is given its set at start-up (`taznode` flag), and the key/signature suite fields (see the PQC section).
