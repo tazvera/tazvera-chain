@@ -219,6 +219,11 @@ int main() {
         CHECK(bad(with_list("[\"zz\",\"zz\",\"zz\",\"zz\"]")));
         CHECK(bad(with_list("[1,2,3,4]")));
         CHECK(list.find(key0) != std::string::npos);
+        // the file's own genesis_commitment field must be the V5 value: the one an unbound chain would have is refused
+        CHECK(bad(replace_once(text, to_hex(c.genesis_commitment()), to_hex(fresh_chain().genesis_commitment()))));
+        // three or five keys
+        CHECK(bad(with_list(list.substr(0, list.rfind(',')) + "]")));
+        CHECK(bad(with_list(list.substr(0, list.size() - 1) + ",\"" + other + "\"]")));
         // not in canonical (address) order: swap the first two
         {
             const std::string k1 = to_hex(v.manifest.validators[1].public_key);
