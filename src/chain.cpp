@@ -1,5 +1,6 @@
 #include "taz/chain.hpp"
 #include "taz/crypto.hpp"
+#include "taz/consensus_validator_set.hpp"
 #include <algorithm>
 #include <limits>
 #include <string_view>
@@ -138,6 +139,8 @@ ChainResult Chain::set_validator_set(const ValidatorSetManifest& manifest) {
     std::string why;
     if (!validate_validator_set(manifest, &why)) return {false, "invalid validator set: " + why};
     validators_ = manifest;
+    blocks_[0].protocol_version = 4;
+    blocks_[0].validator_set_hash = validator_set_hash(manifest);
     blocks_[0].previous_hash = genesis_commitment();   // block 0 carries the commitment, which now includes the set
     return {true, {}};
 }
