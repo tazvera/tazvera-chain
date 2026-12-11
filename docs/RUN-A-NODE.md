@@ -164,6 +164,9 @@ The `--peer` address format is IPv4 address plus port. DNS names and IPv6 addres
 
 - **Genesis pin mismatch:** Use the same complete pin on both nodes; genesis inputs must also match.
 - **Port busy / bind failed:** Stop the old node or choose an unused port; use the same port in both commands.
+- **Restart says `could not bind 127.0.0.1:<api port>` right after a stop:** the old node's closed connections stay in TIME_WAIT for about a minute, and the API listener deliberately does not set `SO_REUSEADDR`. Wait a minute or pick another `--api` port. The chain file is not affected: the node loaded the same height before it failed to bind.
+- **`cannot load node2.json: not a readable regular file`:** `--peer` does not create a chain file. The second node first needs its own file made with the same `--init-genesis` accounts (and the same `--producers` and `--slot-seconds`) as the first, so that it prints the same genesis commitment. Then start it with `--expect-genesis <pin> --peer <port>`.
+- **`--peer` stopped after one sync:** without `--every <seconds>` it syncs once and exits; the producer keeps making blocks, so the peer is a few blocks behind by then. Use `--every` to keep following.
 - **Unknown flag:** Rebuild the binary from the correct commit and check `--help`.
 - **Height does not increase:** Check the producer logs; verify the configured producer key, clock warnings, and chain-file write errors.
 - **Chain load/parse error:** Stop the node and preserve the logs; do not edit the chain file manually. Create genesis with a new filename only for disposable test data.
