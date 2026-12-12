@@ -516,3 +516,13 @@ Status: **done** (touches `src/persist.cpp` and `src/export.cpp`, as announced).
 - Mutation results: V5 domain unused → survives (the layout and set hash already differ from V2–V4, equivalent for the tests); key-count check in the loader → survives (`validate_validator_set` checks the count too, defence in depth); all other mutations (hash not committed, block 0 left stale, order check, commitment compare, exporter drops the set) are killed.
 
 Still open: address length for protocol 4, how a node is given its set at start-up (`taznode` flag), and the key/signature suite fields (see the PQC section).
+
+---
+
+## taznode `--validators` (protocol-4 genesis from the command line)
+
+Status: **done**, taznode only (`tools/taznode/main.cpp`); `net.cpp`, `auth.cpp`, `hello.cpp`, TLS, wallet untouched.
+
+- `taznode --chain f.json --init-genesis A:n --init-genesis B:n --validators k1,k2,k3,k4` makes a protocol-4 chain: exactly four distinct 64-hex public keys, in any order (stored sorted by address, the one spelling the file loader accepts). The printed genesis commitment is the V5 one and includes the set (`validators=4` in the output). Without the flag nothing changes.
+- A node that loads a protocol-4 chain prints `validators=4 finalized=<height>` in its `loaded` line. It refuses `--transfer`, `--register-asset`, `--transfer-asset` and `--produce-every` on such a chain (exit 3, chain file untouched): there is no consensus loop in this build to make the certificate every block needs. `--serve` without producing, and reading, still work.
+- Still open: the consensus loop in `taznode` (needs the authenticated validator key from the handshake, so `net`/`auth` permission), the address length for protocol 4, and how a validator's signing key is given to the node.

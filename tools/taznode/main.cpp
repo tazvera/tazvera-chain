@@ -5,6 +5,7 @@
 // loopback HTTP API are explicit opt-in modes.
 #include "taz/startup.hpp"
 #include "taz/crypto.hpp"
+#include "taz/consensus_validator_set.hpp"
 #include "taz/export.hpp"
 #include "taz/persist.hpp"
 #include "taz/net.hpp"
@@ -45,6 +46,9 @@ constexpr const char* kUsage =
     "  --producers <a,b,...>     with --init-genesis: 1..64 producer addresses (40 hex each, in this order) that alone may sign blocks\n"
     "  --slot-seconds <n>        with --producers (4..86400): a producer silent for n seconds loses its turn to the next one (F7);\n"
     "                            use about 4 x the block interval. Part of the genesis: every node of the chain must use the same\n"
+    "  --validators <k1,k2,k3,k4> with --init-genesis: make a protocol-4 chain with this validator set: exactly four different\n"
+    "                            public keys (64 hex each, any order). Part of the genesis and of its commitment. A node cannot make\n"
+    "                            blocks on such a chain yet (no consensus loop in this build)\n"
     "  --key-file <path>         prototype key file: line 1 = 64 hex private seed, line 2 = 64 hex public key\n"
     "  --new-key <path>          make a new key file and print its address, then stop (never overwrites)\n"
     "  --transfer <a>:<n>        produce one block with a transfer from the key's address to <a>\n"
@@ -205,6 +209,7 @@ int main(int argc, char** argv) {
     std::string produce_every_text;   // --produce-every
     std::string producers_text, slot_seconds_text;   // --producers, --slot-seconds (only with --init-genesis)
     bool seen_producers = false, seen_slot_seconds = false;
+    std::string validators_text; bool seen_validators = false;   // --validators (only with --init-genesis)
     bool seen_produce_every = false;
     std::string every_text;
     std::string retries_text;
@@ -238,6 +243,10 @@ int main(int argc, char** argv) {
         if (a == "--producers" && i + 1 < argc) {
             if (seen_producers) return usage_error("--producers was given twice");
             seen_producers = true; producers_text = argv[++i]; continue;
+        }
+        if (a == "--validators" && i + 1 < argc) {
+            if (seen_validators) return usage_error("--validators was given twice");
+            seen_validators = true; validators_text = argv[++i]; continue;
         }
         if (a == "--slot-seconds" && i + 1 < argc) {
             if (seen_slot_seconds) return usage_error("--slot-seconds was given twice");
@@ -379,6 +388,8 @@ int main(int argc, char** argv) {
         return usage_error("choose exactly one of --transfer, --register-asset, --transfer-asset, --sign-transfer or --sign-asset-transfer");
     if ((seen_producers || seen_slot_seconds) && init_specs.empty())
         return usage_error("--producers and --slot-seconds belong to --init-genesis: they are part of a new chain's genesis and cannot be changed later");
+    if (seen_validators && init_specs.empty())
+        return usage_error("--validators belongs to --init-genesis: the validator set is part of a new chain's genesis and cannot be changed later");
     if (seen_slot_seconds && !seen_producers)
         return usage_error("--slot-seconds needs --producers: slots decide which producer's turn it is");
     if (seen_produce_every && serve_port.empty())
@@ -485,8 +496,34 @@ int main(int argc, char** argv) {
                 return usage_error("--slot-seconds must be a whole number between 4 and 86400");
             slot_seconds = static_cast<std::uint32_t>(v);
         }
+        // Protocol 4: exactly four distinct public keys. The order given does not matter; the set is stored sorted by
+        // address, which is the one spelling the chain file and the loader accept.
+        taz::ValidatorSetManifest validator_set;
+        if (seen_validators) {
+            std::size_t from = 0;
+            for (;;) {
+                const std::size_t comma = validators_text.find(',', from);
+                const std::string one = validators_text.substr(from, comma == std::string::npos ? std::string::npos : comma - from);
+                if (!is_hex64(one)) return usage_error("--validators wants 64-hex public keys separated by commas (no spaces, no empty entries)");
+                const std::vector<std::uint8_t> kb = from_hex(one);
+                taz::PubKey key{};
+                for (std::size_t k = 0; k < key.size(); ++k) key[k] = kb[k];
+                validator_set.validators.push_back({taz::address_from_pubkey(key), key, 1});
+                if (validator_set.validators.size() > taz::kProtocol4ValidatorCount) return usage_error("--validators: exactly 4 public keys");
+                if (comma == std::string::npos) break;
+                from = comma + 1;
+            }
+            std::sort(validator_set.validators.begin(), validator_set.validators.end(),
+                      [](const taz::ValidatorSetEntry& x, const taz::ValidatorSetEntry& y) { return x.address < y.address; });
+            std::string why;
+            if (!taz::validate_validator_set(validator_set, &why)) return usage_error("--validators: " + why);
+        }
         taz::Chain fresh;
         if (!fresh.init_genesis(a0, n0, a1, n1, producers, slot_seconds)) return usage_error("genesis could not be created (same address twice?)");
+        if (seen_validators) {
+            const taz::ChainResult set = fresh.set_validator_set(validator_set);
+            if (!set.ok) return usage_error("--validators: " + set.error);
+        }
         std::string save_err;
         if (!taz::save_chain_json(fresh, chain_file, &save_err, true)) {
             std::cerr << "taznode: cannot write " << chain_file << ": " << save_err << "\n";
@@ -497,6 +534,7 @@ int main(int argc, char** argv) {
                   << " genesis=" << taz::to_hex(fresh.genesis_commitment());
         if (!producers.empty()) std::cout << " producers=" << producers.size();
         if (slot_seconds != 0) std::cout << " slot=" << slot_seconds;
+        if (seen_validators) std::cout << " validators=" << validator_set.validators.size();
         std::cout << "\n";
         return 0;
     }
@@ -519,6 +557,13 @@ int main(int argc, char** argv) {
         std::cerr << "taznode: " << (err.empty() ? r.error : err) << "\n";
         return 3;                                   // refused: wrong chain, unreadable file, or no pin
     }
+    // A protocol-4 chain needs a certificate on every block, and this build has no consensus loop to make one: say so
+    // now, instead of failing later inside a block-making call.
+    if (chain.protocol4() && (production_asked || seen_produce_every)) {
+        std::cerr << "taznode: this is a protocol-4 chain (it has a validator set) and this build cannot make protocol-4 blocks yet "
+                     "(no consensus loop): --transfer, --register-asset, --transfer-asset and --produce-every are refused\n";
+        return 3;
+    }
 
     if (!signing_asked) {
     // One block an operator can compare with the release notes without opening a file.
@@ -528,8 +573,10 @@ int main(int argc, char** argv) {
               << " core=" << taz::CORE_VERSION
               << " height=" << chain.height()
               << " genesis=" << taz::to_hex(chain.genesis_commitment())
-              << " state_root=" << taz::to_hex(chain.state().state_root())
-              << "\n";
+              << " state_root=" << taz::to_hex(chain.state().state_root());
+    if (chain.protocol4())
+        std::cout << " validators=" << chain.validator_set()->validators.size() << " finalized=" << chain.finalized_height();
+    std::cout << "\n";
 
     }
 
