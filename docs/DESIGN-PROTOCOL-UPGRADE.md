@@ -29,7 +29,7 @@ A network protocol version describes peer/wire and consensus rules. A local file
 
 Current format inventory to guide the next audit:
 
-- The chain JSON file already stores and checks `chain_id` and `protocol_version`, and its loader rejects unknown keys. Protocol-4 chain files also carry `genesis_validators` and use the V5 genesis commitment. These are existing compatibility checks, not a general schema registry.
+- The chain JSON file already has a `format` tag, exact key-set validation, and `chain_id` / `protocol_version` equality checks. Protocol-4 chain files also carry `genesis_validators` and use the V5 genesis commitment; an older loader rejects the unknown key. These are existing compatibility checks, not a general schema registry.
 - The durable consensus safety store already has a versioned magic/format and checksum. Its durable marker detects the case where a record is missing after prior signing; startup must fail rather than initialize an empty replacement store.
 - The node key file is currently a simple two-line file (seed hex, public-key hex), with no explicit schema/version marker.
 - The allow-peer file also has no explicit schema/version marker.
