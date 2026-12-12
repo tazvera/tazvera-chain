@@ -113,7 +113,7 @@ int main() {
     const std::string seed_key = dir + "/v0.key";
     CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin4 + " --key-file " + q(seed_key) + " --transfer " + addr[1] + ":5 > " + q(dir + "/t.txt") + " 2>&1") == 3);
     CHECK(slurp(dir + "/t.txt").find("protocol-4") != std::string::npos);
-    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin4 + " --key-file " + q(seed_key) + " --serve 0 --produce-every 5 --serve-timeout 1 > " + q(dir + "/s.txt") + " 2>&1") == 3);
+    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin4 + " --key-file " + q(seed_key) + " --serve 39177 --produce-every 5 --serve-timeout 1 > " + q(dir + "/s.txt") + " 2>&1") == 3);
     CHECK(slurp(v4) == before);
 
     fs::remove_all(dir, ec);
