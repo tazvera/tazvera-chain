@@ -5,7 +5,7 @@
 // votes, signed by strangers, wrong validator-set hash, protocol-3 block, wrong parent). After EVERY step:
 //   - a refused block leaves the chain exactly as it was (height, tip, state root, finalized height);
 //   - no value is created or lost: circulating + held + burned == the genesis total;
-//   - the finalized height never goes down and always trails the tip by one;
+//   - the finalized height never goes down and trails the tip by one (or equals it after finalize_tip, until the next block);
 //   - a follower node that only receives the accepted blocks reaches the same tip and state root;
 // and every few steps: save -> load gives the same chain, and no cut below the finalized height is possible.
 // This complements test_chain_finality.cpp (hand-written scenarios) and test_safety.cpp (protocol-3 random run).
@@ -141,7 +141,7 @@ int main() {
     const Validators v = make_validators();
     const Validators strangers = make_validators();
     constexpr Amount kBig = 10'000'000;
-    int good = 0, good_with_txs = 0, refused_txs = 0, round_trips = 0;
+    int good = 0, good_with_txs = 0, refused_txs = 0, round_trips = 0, tip_finalized = 0;
     int per_mutation[8] = {0, 0, 0, 0, 0, 0, 0, 0};
 
     for (int seed = 1; seed <= kSeeds; ++seed) {
@@ -156,6 +156,7 @@ int main() {
         }
         const Amount total = kBig + kBig / 2;
         std::uint64_t last_finalized = 0;
+        bool tip_final = false;   // finalize_tip was given for the current tip (until the next block arrives)
 
         for (int step = 0; step < kSteps; ++step) {
             const Snapshot before(prod);
@@ -207,10 +208,23 @@ int main() {
                 CHECK(!r.ok);
                 CHECK(Snapshot(prod) == before);                          // refused means untouched
             }
+            if (Snapshot(prod).height != before.height) tip_final = false;   // a new block: the tip's own certificate is gone
+            // sometimes a certificate for the TIP itself arrives (the finality of the tip, not of its parent)
+            if (prod.height() >= 1 && rnd(4) == 0) {
+                const Block& t = prod.blocks().back();
+                Hash32 other = t.hash(); other[1] ^= 0x04;
+                const Snapshot pre(prod);
+                CHECK(!prod.finalize_tip(certificate(prod, v, quorum, t.height, t.consensus_round, other)).ok);   // wrong block
+                CHECK(!prod.finalize_tip(certificate(prod, v, quorum, t.height + 1, t.consensus_round, t.hash())).ok);   // wrong height
+                CHECK(Snapshot(prod) == pre);
+                const CommitCertificate right = certificate(prod, v, quorum, t.height, t.consensus_round, t.hash());
+                CHECK(prod.finalize_tip(right).ok && foll.finalize_tip(right).ok);
+                tip_final = true; ++tip_finalized;
+            }
             // invariants after every step
             CHECK(prod.state().circulating() + prod.state().held_total() + prod.state().burned_total() == total);
             CHECK(prod.finalized_height() >= last_finalized);
-            CHECK(prod.finalized_height() == (prod.height() >= 2 ? prod.height() - 1 : 0));
+            CHECK(prod.finalized_height() == (tip_final ? prod.height() : (prod.height() >= 2 ? prod.height() - 1 : 0)));
             last_finalized = prod.finalized_height();
             CHECK(Snapshot(foll) == Snapshot(prod));                      // same tip and state root on a node that only got blocks
 
@@ -221,7 +235,13 @@ int main() {
                 CHECK(save_chain_json(prod, file, &err));
                 Chain back;
                 CHECK(load_chain_json(file, back, &err));
-                CHECK(back.protocol4() && Snapshot(back) == Snapshot(prod));
+                CHECK(back.protocol4() && back.height() == prod.height() && back.blocks().back().hash() == prod.blocks().back().hash() &&
+                      back.state().state_root() == prod.state().state_root());
+                // KNOWN GAP (OPEN-DECISIONS.md, "finality of the tip across a restart"): a tip made final by finalize_tip() is
+                // final only in memory; the chain file does not carry the tip's own certificate, so a reloaded chain is final
+                // up to the tip's PARENT again. Never stronger than before, but one block weaker. This pins today's behaviour.
+                CHECK(back.finalized_height() == (back.height() >= 2 ? back.height() - 1 : 0));
+                CHECK(back.finalized_height() <= prod.finalized_height());
                 ++round_trips;
                 // nothing can cut below the finalized height; the finalized height itself is a legal cut
                 if (prod.finalized_height() >= 1) {
@@ -238,6 +258,7 @@ int main() {
     CHECK(good > kSeeds * kSteps / 3);
     CHECK(good_with_txs > kSeeds * 8);
     CHECK(round_trips >= kSeeds * (kSteps / 20));
+    CHECK(tip_finalized > kSeeds * 10);
     for (int m = 0; m < 8; ++m) CHECK(per_mutation[m] >= kSeeds);
     std::cout << "p4 simulation: " << good << " accepted blocks (" << good_with_txs << " with transfers, " << refused_txs
               << " honest attempts refused whole), adversarial blocks per kind:";

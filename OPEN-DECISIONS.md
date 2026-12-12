@@ -526,3 +526,14 @@ Status: **done**, taznode only (`tools/taznode/main.cpp`); `net.cpp`, `auth.cpp`
 - `taznode --chain f.json --init-genesis A:n --init-genesis B:n --validators k1,k2,k3,k4` makes a protocol-4 chain: exactly four distinct 64-hex public keys, in any order (stored sorted by address, the one spelling the file loader accepts). The printed genesis commitment is the V5 one and includes the set (`validators=4` in the output). Without the flag nothing changes.
 - A node that loads a protocol-4 chain prints `validators=4 finalized=<height>` in its `loaded` line. It refuses `--transfer`, `--register-asset`, `--transfer-asset` and `--produce-every` on such a chain (exit 3, chain file untouched): there is no consensus loop in this build to make the certificate every block needs. `--serve` without producing, and reading, still work.
 - Still open: the consensus loop in `taznode` (needs the authenticated validator key from the handshake, so `net`/`auth` permission), the address length for protocol 4, and how a validator's signing key is given to the node.
+
+---
+
+## Finality of the tip across a restart (found by the protocol-4 simulation)
+
+Status: **open, not fixed here.** `tests/test_chain_p4_simulation.cpp` (seeded random runs of a protocol-4 chain) showed it.
+
+- A block is final in two ways: it is the PARENT of the tip (the tip carries its certificate), or `Chain::finalize_tip(cert)` was given the tip's own certificate. The second is held only in memory (`tip_certificate_`); the chain file does not store it.
+- So after save and load, a tip that had been made final falls back to "final up to its parent". The finalized height goes one block DOWN across a restart, and `truncate_to` could then cut that one block (a fork-switch or a rollback request would be accepted where it was refused before the restart).
+- Not a way to forge finality (the reloaded chain is never stronger, and every block's certificate is still re-verified on load). It is a weaker guarantee exactly where a validator has just committed. The durable safety store (`consensus_safety`) does record the committed block hash, so the node-level runtime can close this when it exists.
+- Options: (a) store the tip certificate in the chain file (new optional key, loader checks it against the tip), (b) make the consensus runtime re-apply `finalize_tip` from the durable record at start-up, (c) accept it as is and say so. Recommended: (b) together with the consensus loop, because (a) changes the file format for one block of difference. The simulation pins today's behaviour and must be updated together with whichever option is chosen.
