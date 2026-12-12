@@ -41,6 +41,13 @@ inline constexpr std::uint8_t kMsgAccept = 7;  // the accepter confirming it wil
 inline constexpr std::uint8_t kMsgChunk = 8;   // transport chunk carrying an original message type
 inline constexpr std::uint8_t kMsgTxRelay = 9; // bounded batch of signed transactions for peer relay
 inline constexpr std::uint32_t kMaxTxRelayMessageBytes = 64u * 1024u;
+inline constexpr std::uint8_t kMsgConsensusVote = 10; // protocol-4 only: exactly one canonical vote
+inline constexpr std::uint8_t kMsgConsensusCertificate = 11; // protocol-4 only: one 3-or-4-vote certificate
+inline constexpr std::uint32_t kMaxConsensusVoteMessageBytes = 234;
+inline constexpr std::uint32_t kMinConsensusCertificateMessageBytes = 752; // 50-byte header + 3 votes
+inline constexpr std::uint32_t kMaxConsensusCertificateMessageBytes = 986; // 50-byte header + 4 votes
+inline constexpr std::uint32_t kMaxConsensusVotesPerMessage = 1;
+inline constexpr std::uint32_t kMaxConsensusCertificatesPerMessage = 1;
 inline constexpr int kTimeoutMs = 3000;
 
 // WSAStartup on Windows, nothing elsewhere. Call once before any socket work.

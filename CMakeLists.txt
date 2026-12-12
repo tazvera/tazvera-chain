@@ -40,6 +40,7 @@ add_library(tazcore
     src/consensus_validator_set.cpp
     src/consensus_certificate.cpp
     src/consensus_safety.cpp
+    src/consensus_gossip.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -111,6 +112,7 @@ add_test(NAME taz_mempool_tests COMMAND taz_mempool_tests)
 
 add_executable(taz_persist_tests tests/test_persist.cpp)
 find_package(Threads REQUIRED)
+target_link_libraries(tazcore PUBLIC Threads::Threads)
 target_link_libraries(taz_persist_tests PRIVATE tazcore Threads::Threads)
 target_compile_definitions(taz_persist_tests PRIVATE TAZ_SOURCE_DIR="${CMAKE_SOURCE_DIR}")
 add_test(NAME taz_persist_tests COMMAND taz_persist_tests)
@@ -310,6 +312,12 @@ add_test(NAME taz_consensus_safety_tests COMMAND taz_consensus_safety_tests)
 add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.cpp)
 target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
+
+# Consensus Slice 7: bounded authenticated vote/certificate gossip and restart/rejoin tests.
+add_executable(taz_consensus_gossip_tests tests/test_consensus_gossip.cpp)
+target_link_libraries(taz_consensus_gossip_tests PRIVATE tazcore Threads::Threads)
+add_test(NAME taz_consensus_gossip_tests COMMAND taz_consensus_gossip_tests)
+set_tests_properties(taz_consensus_gossip_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus gossip tests: all passed \\(9 cases\\)")
 
 add_executable(taz_chain_finality_tests tests/test_chain_finality.cpp)
 target_link_libraries(taz_chain_finality_tests PRIVATE tazcore)
