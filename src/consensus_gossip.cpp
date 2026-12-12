@@ -88,12 +88,13 @@ bool ConsensusGossipCache::accept_vote(const VoteMessage& vote,
     if (!valid_)
         return fail(why, "consensus gossip cache is invalid");
 
+    // Slice 7b: the SENDER must be a validator proven by the handshake key the caller passes in, but the vote's SIGNER
+    // need not be the sender: a vote carries its own signature, checked below against the set, so a validator may relay
+    // another validator's vote (needed for any network that is not a full mesh).
     std::uint32_t peer_index = 0;
     if (!authenticated_validator_index(authenticated_peer, peer_index))
         return fail(why, "authenticated peer is not in the protocol-4 validator set");
-    if (vote.validator_index != peer_index ||
-        vote.validator_address != validator_set_.validators[peer_index].address)
-        return fail(why, "vote signer does not match the authenticated peer identity");
+    (void)peer_index;
 
     const auto keys = validator_keys(validator_set_);
     if (!validate_vote(vote, chain_id_, genesis_commitment_, keys, why)) return false;

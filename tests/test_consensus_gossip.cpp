@@ -122,13 +122,20 @@ void g02_vote_must_match_authenticated_validator_identity() {
     const VoteMessage vote = make_vote(set, 0, VoteStep::Prevote);
     GossipDisposition disposition = GossipDisposition::Rejected;
     std::string why;
-    CHECK(!cache.accept_vote(vote, set.keys[1].pub, disposition, &why));
+    // Slice 7b: a vote is authenticated by its own signature, so a validator may RELAY another validator's vote.
+    // (This line used to assert that a vote whose signer is not the sending peer is refused; that was the full-mesh-only rule.)
+    // What must still fail: a vote whose own checks fail, whatever peer carries it.
     VoteMessage wrong_genesis = vote;
     wrong_genesis.genesis_commitment[0] ^= 0x01;
     CHECK(sign_vote(wrong_genesis, set.keys[0].seed));
     CHECK(!cache.accept_vote(wrong_genesis, set.keys[0].pub, disposition, &why));
     CHECK(cache.accept_vote(vote, set.keys[0].pub, disposition, &why));
     CHECK(disposition == GossipDisposition::New);
+    VoteMessage forged_index = vote;   // claims to be validator 1 but carries validator 0's signature
+    forged_index.validator_index = 1;
+    forged_index.validator_address = set.keys[1].address;
+    CHECK(!cache.accept_vote(forged_index, set.keys[1].pub, disposition, &why));
+    CHECK(!cache.accept_vote(forged_index, set.keys[0].pub, disposition, &why));
 }
 
 void g03_duplicate_and_looped_gossip_is_harmless() {
@@ -347,6 +354,74 @@ void g07_restart_reloads_safety_position_and_rejoins_without_old_round() {
     fs::remove_all(directory, ignored);
 }
 
+// Slice 7b: half mesh A - B - C (validators 0, 1, 2; A and C are not connected). B relays A's vote to C.
+void g10_half_mesh_relays_a_vote_through_a_middle_validator() {
+    auto set = make_set();
+    ConsensusGossipCache cache_b(std::string(CHAIN_ID), genesis(), set.manifest);
+    ConsensusGossipCache cache_c(std::string(CHAIN_ID), genesis(), set.manifest);
+    const VoteMessage vote_a = make_vote(set, 0, VoteStep::Prevote);
+    GossipDisposition disposition = GossipDisposition::Rejected;
+    std::string why;
+    // B hears A's vote from A, and must pass it on to C but never back to A
+    CHECK(cache_b.accept_vote(vote_a, set.keys[0].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+    CHECK(!cache_b.should_forward_vote(vote_a, set.keys[0].pub));
+    CHECK(cache_b.should_forward_vote(vote_a, set.keys[2].pub));
+    CHECK(!cache_b.should_forward_vote(vote_a, set.keys[2].pub));   // once per target
+
+    // over a real loopback connection B -> C; C knows the sender is validator B (index 1), the vote is A's
+    Listener listener; Socket server, client;
+    CHECK(connected_pair(listener, server, client, why));
+    if (!server.valid() || !client.valid()) return;
+    PlainTransport sender(client), receiver(server);
+    CHECK(send_consensus_vote(sender, vote_a, &why));
+    ConsensusGossipMessage received;
+    CHECK(receive_consensus_gossip(receiver, set.keys[1].pub, cache_c, received, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+    CHECK(received.kind == ConsensusGossipKind::Vote);
+    CHECK(received.vote.validator_index == 0 && received.vote.validator_address == set.keys[0].address);
+
+    // it was recorded in A's slot, not B's: the same vote arriving again, from B or later from A, is a duplicate...
+    CHECK(cache_c.accept_vote(vote_a, set.keys[1].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::Duplicate);
+    CHECK(cache_c.accept_vote(vote_a, set.keys[0].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::Duplicate);
+    // ...B's own vote for the same height/round/step is a different slot, so it is new and not a conflict
+    CHECK(cache_c.accept_vote(make_vote(set, 1, VoteStep::Prevote), set.keys[1].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+    // a different vote by A in A's slot is still equivocation, however it reaches C
+    CHECK(!cache_c.accept_vote(make_vote(set, 0, VoteStep::Prevote, 7, 2, 0x77), set.keys[1].pub, disposition, &why));
+    // C does not send A's vote back to B, its source
+    CHECK(!cache_c.should_forward_vote(vote_a, set.keys[1].pub));
+}
+
+// Slice 7b: the sender must still be a validator, proven by the handshake key the caller passes in.
+void g11_sender_that_is_not_a_validator_is_refused() {
+    auto set = make_set();
+    Key stranger;
+    if (!generate_keypair(stranger.seed, stranger.pub)) std::exit(2);
+    ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
+    const VoteMessage vote = make_vote(set, 0, VoteStep::Prevote);   // a perfectly valid vote of validator 0
+    GossipDisposition disposition = GossipDisposition::Rejected;
+    std::string why;
+    CHECK(!cache.accept_vote(vote, stranger.pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::Rejected);
+    CHECK(!cache.accept_certificate(make_certificate(set), stranger.pub, disposition, &why));
+    CHECK(!cache.should_forward_vote(vote, stranger.pub));
+    CHECK(!cache.should_forward_certificate(make_certificate(set), stranger.pub));
+
+    Listener listener; Socket server, client;
+    CHECK(connected_pair(listener, server, client, why));
+    if (!server.valid() || !client.valid()) return;
+    PlainTransport sender(client), receiver(server);
+    CHECK(send_consensus_vote(sender, vote, &why));
+    ConsensusGossipMessage received;
+    CHECK(!receive_consensus_gossip(receiver, stranger.pub, cache, received, disposition, &why));
+    // nothing was recorded: the same vote from a real validator is still new
+    CHECK(cache.accept_vote(vote, set.keys[1].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+}
+
 } // namespace
 
 int main() {
@@ -361,8 +436,10 @@ int main() {
     g07_restart_reloads_safety_position_and_rejoins_without_old_round();
     g08_duplicate_wire_message_is_skipped_before_next_new_vote();
     g09_committed_block_survives_gossip_cache_restart();
+    g10_half_mesh_relays_a_vote_through_a_middle_validator();
+    g11_sender_that_is_not_a_validator_is_refused();
     net_cleanup();
-    if (failures == 0) { std::cout << "consensus gossip tests: all passed (9 cases)\n"; return 0; }
+    if (failures == 0) { std::cout << "consensus gossip tests: all passed (11 cases)\n"; return 0; }
     std::cerr << "consensus gossip tests: " << failures << " failure(s)\n";
     return 1;
 }
