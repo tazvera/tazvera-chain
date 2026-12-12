@@ -1,69 +1,82 @@
 # Protocol and On-Disk Schema Compatibility Policy
 
-Status: design clarification only. This document records the owner's existing network-upgrade decision and defines a narrow direction for future local storage compatibility checks. It does not implement an upgrade framework or migration.
+Status: design clarification only. This document records the owner's network-upgrade decision and identifies the actual local-file compatibility gaps. It does not implement a protocol upgrade, storage migration, or general upgrade framework.
 
-## 1. Protocol changes require a new genesis
+## 1. Network identity and protocol policy
 
-A change to consensus rules or the network protocol must start a new network with a newly generated, independently reviewed genesis commitment.
+A public Tazvera network consensus/protocol change must start as a new network with a newly generated and independently reviewed genesis commitment. There is no activation-height transition, no protocol-3-to-protocol-4 migration, and no automatic history or balance conversion.
 
-- There is no protocol activation height for changing an existing network's consensus rules.
-- There is no in-place protocol-3-to-protocol-4 migration, and no automatic history or balance conversion.
-- Nodes must not negotiate into a different protocol while retaining the old network's history.
-- A new protocol network must have its own chain identity, genesis commitment, validator configuration, and published compatibility requirements.
-- Protocol 3 remains unchanged. Protocol 4 starts from its own genesis as already decided.
+Important current-code distinctions:
 
-This is the controlling policy. Generic upgrade-framework patterns that use a height-activated protocol transition do not apply to Tazvera protocol changes.
+- `CHAIN_ID` is currently one shared constant (`tazvera-local-prototype-v1`), not a unique identifier generated for each network. Do not claim that protocol 3 and protocol 4 have different `CHAIN_ID` values.
+- Both protocol-3 and protocol-4 hello messages currently advertise `proto=3`, because `PROTOCOL_VERSION` remains 3. Hello compatibility also checks the chain ID and genesis commitment. The protocol-4 network is distinguished by its V5 genesis commitment and its blocks' own `protocol_version=4`; do not describe the hello field as already distinguishing protocol 3 from 4.
+- The V5 genesis commitment binds the validator-set hash. A node that does not understand that commitment computes a different value and rejects the chain. The chain file's `genesis_validators` field is also rejected by older loaders that do not recognize it.
+- Protocol-4 block validation checks the block's own version (4) on a validator-set chain. The general `PROTOCOL_VERSION` constant has not yet been raised to 4; the coordinated version/hello change remains open and must be completed before public testnet.
+- Keep checking both the configured/shared chain ID and the trusted genesis commitment on every relevant load, peer, and future storage-change path. The genesis commitment—not a fictional per-network `CHAIN_ID`—is the current network-specific trust anchor.
 
-## 2. Keep protocol version separate from local storage schema
+No node may negotiate into different network rules while retaining the old network's history. Protocol 3 remains unchanged. Protocol 4 starts from its own genesis; it is not a conversion of protocol-3 history.
 
-A protocol version identifies network rules and wire compatibility. An on-disk schema version identifies how a particular binary encodes and reads local persisted files. They are different compatibility dimensions and must not be conflated.
+**Private-devnet exception:** while the network remains a coordinated private development network, narrowly scoped changes such as transaction kinds 6 and 7 have been introduced by upgrading all participating nodes together. This is not a public-network upgrade mechanism or permission for mixed-version operation. This coordinated-devnet exception ends before any public testnet or public network launch. From that point, consensus/protocol changes follow the new-network/new-genesis policy.
 
-The next version-gating work, if approved, should be limited to:
-- an explicit on-disk schema identifier for each persisted format that needs one;
-- a minimum binary version where older binaries cannot safely read or write that schema;
-- fail-closed checks before opening a file for mutation;
-- clear diagnostics identifying the incompatible schema/binary requirement;
-- tests proving that unknown, truncated, unsupported, or newer schemas are rejected without modifying the file.
+## 2. Keep network protocol separate from local file schema
 
-Do not use a local schema gate as a mechanism to activate a new network protocol. Do not bump the network protocol version merely because a local file layout or application binary changed.
+A network protocol version describes peer/wire and consensus rules. A local file schema version describes how a particular file is encoded and interpreted. Do not conflate them:
 
-## 3. Existing protocol compatibility gates
+- Do not negotiate a different network protocol without changing the network protocol and its compatibility rules.
+- Do not bump the network protocol version merely because a local file layout changes.
+- Do not treat the current chain-file or safety-store format markers as proof that every persisted file has a schema version.
+- There is currently no implemented general `minimum binary version` metadata or gate. Do not document it as an existing feature.
 
-The current code already has protocol-level rejection boundaries:
-- peer hello rejects an incompatible protocol version;
-- block acceptance checks the block protocol version;
-- persistence rejects an incompatible stored chain/protocol format.
+Current format inventory to guide the next audit:
 
-These checks protect network and chain compatibility. They are not a general on-disk schema registry and should not be described as one. Any future change must inspect and preserve these existing gates rather than duplicate or weaken them.
+- The chain JSON file already stores and checks `chain_id` and `protocol_version`, and its loader rejects unknown keys. Protocol-4 chain files also carry `genesis_validators` and use the V5 genesis commitment. These are existing compatibility checks, not a general schema registry.
+- The durable consensus safety store already has a versioned magic/format and checksum. Its durable marker detects the case where a record is missing after prior signing; startup must fail rather than initialize an empty replacement store.
+- The node key file is currently a simple two-line file (seed hex, public-key hex), with no explicit schema/version marker.
+- The allow-peer file also has no explicit schema/version marker.
+- A minimum supported binary version is not currently recorded or enforced anywhere as a general persisted-file compatibility rule.
 
-## 4. Requirements for any future on-disk schema change
+Therefore, the next storage audit should start with the versionless key file and allow-peer file, and then document the actual readers/writers for each persisted format. Do not invent a schema deficiency in the chain file or safety store where version/format checks already exist.
+
+## 3. Requirements for any future file-format change
 
 Before changing a persisted format:
-1. Identify the exact file(s), current schema, target schema, and every reader/writer.
-2. Define whether the new binary can read the old schema and whether the old binary must reject the new schema.
-3. Reject unsupported or newer schemas before mutation; never silently reinterpret bytes.
-4. If conversion is ever required, specify it as a separate, explicitly approved local data migration—not a protocol transition—and provide deterministic conversion, pre/post validation, crash recovery, and preservation of the original data.
-5. Add tests for malformed headers, unknown schema values, newer schema values, truncated files, interrupted writes, and old-binary/new-file incompatibility.
-6. Run Linux and Windows persistence tests because filesystem durability and replacement semantics differ.
 
-No migration should be implemented merely because this document describes these requirements.
+1. Identify the exact file, current encoding, all readers/writers, and whether a schema marker already exists.
+2. Keep the chain-ID and trusted-genesis checks intact wherever they apply; reject a wrong chain or genesis before mutation.
+3. Validate lengths, counts, and numeric bounds before allocating memory or mutating state.
+4. Reject unknown, malformed, truncated, or unsupported metadata fail-closed. Never silently reinterpret bytes.
+5. Do not rewrite a file merely to make it readable by an older binary. An older binary must not cause newer-format data to be downgraded or rewritten.
+6. If a local conversion is ever required, specify it separately and obtain explicit approval. Define deterministic conversion, pre/post validation, crash recovery, and preservation of the original data.
+7. A completed conversion must be idempotent: restarting or re-running it must not apply the conversion a second time.
+8. If metadata is corrupt or truncated, stop startup and preserve the file unchanged for diagnosis.
+9. Test interrupted writes and crash points. Write and verify new data before publishing it; preserve the only known-good copy until validation succeeds.
+10. Run persistence tests on both Linux and Windows because filesystem replacement and durability behavior differ.
 
-## 5. Protocol 3 and protocol 4 safety constraints
+No conversion or migration should be implemented merely because this document describes these requirements.
 
-- Protocol 3 behavior and persisted chain commitments must remain unchanged by protocol-4 work.
-- Protocol 4 uses its own genesis commitment and four genesis validators; it is not an upgrade of protocol-3 history.
-- Local storage changes must never reset protocol-4 validator identities, validator-set commitment, durable anti-double-sign records, locks, finalized height, or certificate-verification state.
-- A binary that cannot safely interpret a stored consensus-safety record must refuse to operate on that data. It must not initialize an empty replacement safety store and continue.
-- A consensus-rule change requires a new protocol specification and new genesis, plus adversarial tests and independent review.
+## 4. State and consensus safety invariants
 
-## 6. Out of scope
+Any future storage change must preserve, not reset or silently alter:
 
-- No height-activated protocol transition.
-- No protocol-3-to-protocol-4 migration or balance/history conversion.
-- No generic named upgrade-handler framework.
-- No live schema migration implementation in this document.
-- No changes to protocol messages, validator keys, certificate encoding, tokenomics, or consensus behavior.
+- balances and total-supply/accounting invariants;
+- account nonces;
+- asset ownership;
+- validator identities and validator-set commitments;
+- durable consensus safety records, votes, locks, and anti-double-sign state;
+- finalized height, finalized history, and certificate-verification state.
 
-## 7. Acceptance gate
+A binary that cannot safely interpret a stored consensus-safety record must refuse to operate on it. It must never initialize an empty replacement safety store and continue. The existing safety-store durable marker behavior must remain intact.
 
-The immediate future implementation candidate is a narrowly scoped on-disk schema/minimum-binary compatibility gate, only after the exact persisted formats and current readers/writers have been audited. It must be test-first, fail closed, preserve existing protocol-3 behavior, and be independently reviewed. Network protocol changes continue to require a new genesis.
+For any future migration or format conversion, validate all relevant input lengths and counts before allocation. Verify the resulting state and invariants before publishing it. Do not change balances, ownership, validator commitments, safety records, or finalized history as a side effect of a storage-format change.
+
+## 5. Scope and acceptance gate
+
+- Protocol 3 behavior and persisted chain commitments remain unchanged by protocol-4 work.
+- Protocol 4 uses its own V5 genesis commitment and four genesis validators; it is not an upgrade of protocol-3 history.
+- No activation-height protocol transition, no protocol-3-to-protocol-4 migration, and no automatic genesis replacement.
+- No generic named upgrade-handler framework and no live schema migration in this document.
+- No changes here to protocol messages, validator keys, certificate encoding, tokenomics, or consensus behavior.
+- Any first implementation must address a specific, demonstrated defect found by the file-format audit—not speculative framework work. Add a failing test first, then the smallest fix, and retain the test proving the failure is prevented.
+- Any public-network consensus/protocol change requires a new protocol specification, a new genesis commitment, adversarial tests, and independent review. The coordinated private-devnet exception above does not carry into public operation.
+
+The immediate next step is an audit of the versionless key and allow-peer files and of every persisted format's actual readers/writers. A general schema/minimum-binary gate is only a future proposal; neither a universal schema registry nor a minimum-binary-version mechanism exists today.
