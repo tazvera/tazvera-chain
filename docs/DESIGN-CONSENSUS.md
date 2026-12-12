@@ -1,6 +1,10 @@
 # Consensus and Finality Design
 
-**Status:** Slices 1–3 (vote messages, fixed validator manifest, and protocol-4 block metadata/commit-certificate structure) are merged. Slice 4 defines deterministic proposer rotation and bounded timeout calculation only. No consensus state machine or finality enforcement exists; a structurally valid certificate is not itself an activation or finality claim.
+**Status (reviewed against main at 54eaa1e):** Protocol-4 certificate validation and chain-level finality enforcement are implemented in `Chain::accept_block` / `Chain::finalize_tip` (Slice 6), with regression coverage in `tests/test_chain_finality.cpp`. The durable safety store and an isolated `ConsensusStateMachine` are implemented and tested in `src/consensus_safety.cpp` / `tests/test_consensus_safety.cpp`. These are important building blocks, but they do **not** mean a live validator network is operational.
+
+**Runtime boundary:** `tools/taznode/main.cpp` does not currently instantiate or drive `ConsensusStateMachine` / `DurableSafetyStore`, nor does it run the complete proposal → prevote → precommit → commit loop. The node's ordinary production/sync path is therefore not yet a live, vote-driven multi-validator consensus runtime. Do not describe the current prototype as a running decentralized BFT network or public mainnet.
+
+**Safety distinction:** A protocol-4 chain rejects blocks that lack the required valid parent commit certificate and prevents rollback below finalized height. That is chain-acceptance/finality enforcement. It is distinct from the missing runtime orchestration that must collect authenticated votes, apply proposer/round timeouts, persist local safety state before broadcasting, recover after restart, and only then submit certified blocks. A structurally valid certificate is not proof that this runtime is active.
 
 **Baseline reviewed:** docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.
 
