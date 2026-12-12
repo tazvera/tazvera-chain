@@ -91,12 +91,12 @@ int main() {
     CHECK(out4.find("taznode: loaded") != std::string::npos && out4.find("validators=4") != std::string::npos);
     const std::string out3 = cap(exe + " --chain " + q(plain) + " --expect-genesis " + pin3, dir + "/l3.txt");
     CHECK(out3.find("taznode: loaded") != std::string::npos && out3.find("validators=") == std::string::npos);
-    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin3 + " > /dev/null 2>&1") == 3);   // the wrong pin still refuses
+    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin3 + " > " + q(dir + "/sink.txt") + " 2>&1") == 3);   // the wrong pin still refuses
 
     // 3. bad input writes nothing and exits 2
     auto refuses = [&](const std::string& extra, const std::string& name) {
         const std::string f = dir + "/" + name + ".json";
-        const int rc = run(exe + " --chain " + q(f) + accounts + extra + " > /dev/null 2>&1");
+        const int rc = run(exe + " --chain " + q(f) + accounts + extra + " > " + q(dir + "/sink.txt") + " 2>&1");
         return rc == 2 && !fs::exists(f);
     };
     CHECK(refuses(" --validators " + list({0, 1, 2}), "three"));
@@ -106,7 +106,7 @@ int main() {
     CHECK(refuses(" --validators " + pub[0] + "," + pub[1] + "," + pub[2] + "," + std::string(64, '0'), "zerokey"));
     CHECK(refuses(" --validators " + list({0, 1, 2, 3}) + " --validators " + list({0, 1, 2, 3}), "twice"));
     // --validators belongs to --init-genesis only
-    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin4 + " --validators " + list({0, 1, 2, 3}) + " > /dev/null 2>&1") == 2);
+    CHECK(run(exe + " --chain " + q(v4) + " --expect-genesis " + pin4 + " --validators " + list({0, 1, 2, 3}) + " > " + q(dir + "/sink.txt") + " 2>&1") == 2);
 
     // 4. a node does not make its own blocks on a protocol-4 chain yet: clear refusal, chain file untouched
     const std::string before = slurp(v4);
