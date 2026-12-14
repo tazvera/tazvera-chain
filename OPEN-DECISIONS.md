@@ -547,3 +547,18 @@ Status: **done** in `tools/taznode/main.cpp`; `net.cpp`, `auth.cpp`, `hello.cpp`
 - `taznode --new-key` wrote the private seed with the default file mode (0644 under a usual umask), so other users of the machine could read it, and it only checked for an existing file by trying to open it, so a dangling symlink at the path was followed and the seed written through it. Now (POSIX): created with `O_EXCL | O_NOFOLLOW`, mode 0600 from the first byte, fsync; an existing file or any link at the path is refused. Windows keeps the old behaviour with an explicit existence check (a Windows file has an ACL, not a mode).
 - Reading a key file: a file larger than 4096 bytes is refused before reading; a key file readable by group or others is still used but a warning names the file and says `chmod 600`. It is a warning and not a refusal so that devnet keys made by earlier versions keep working. **Decision for the owner:** make the warning a refusal before the chain is public? (Recommended: yes, with an explicit override flag.)
 - Existing key files made by earlier versions are still world-readable; the warning tells the operator. Nothing rewrites them.
+
+
+---
+
+## Coin identity — decided
+
+Status: **decided for the Tazvera Chain.** This identifies the native coin of this independent chain; it is not the old Shardeum token.
+
+1. **Name and symbol:** Tazvera (TZV).
+2. **Decimal places:** 6. One TZV is 1,000,000 utzv; the smallest representable amount is 0.000001 TZV (1 utzv).
+3. **Reason for 6 decimals:** chain amounts are counted as an unsigned 64-bit integer (`Amount = uint64_t`). With 18 decimal places, the maximum `uint64_t` amount would represent only about 18.446744073709551615 whole coins, so the total supply could not exceed about 18.4 coins. With 6 decimal places, the integer range allows approximately 18.4 trillion whole TZV.
+4. **Total supply:** not decided. The maximum representable amount is a technical limit, not a chosen total supply. The economic total supply remains an open question.
+5. **Earlier Shardeum tokens:** the TZV and TZT tokens previously discussed for Shardeum were never published, are held by nobody, and had no money invested in them. They are therefore abandoned; the name TZV is now used for the native coin of this independent Tazvera Chain.
+6. **Explicit distinction:** this Tazvera Chain TZV is **not** the old Shardeum TZV token. It is a separate native coin of this independent chain.
+
