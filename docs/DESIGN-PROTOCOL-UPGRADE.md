@@ -80,3 +80,17 @@ For any future migration or format conversion, validate all relevant input lengt
 - Any public-network consensus/protocol change requires a new protocol specification, a new genesis commitment, adversarial tests, and independent review. The coordinated private-devnet exception above does not carry into public operation.
 
 The immediate next step is an audit of the versionless key and allow-peer files and of every persisted format's actual readers/writers. A general schema/minimum-binary gate is only a future proposal; neither a universal schema registry nor a minimum-binary-version mechanism exists today.
+
+## 8. Audit of the persisted files (2026-12-14)
+
+The audit that section 7 asks for, before any schema-gate work. Result: **the files that carry consensus state already have a format identifier and fail closed; the gap is smaller than assumed and sits in operator-written files.**
+
+| File | Identifier / guard today | Gap |
+| --- | --- | --- |
+| Chain file (`--chain`, `*.json`) | `format` tag (v1, v2, v4, v5), exact key sets (an unknown key is refused, so an old build refuses `genesis_validators`), `chain_id` and `protocol_version` must equal the build's, genesis commitment recomputed and optionally pinned, every block replayed, size limit, atomic replace (temporary file, flush, rename), writer lock sidecar | none for the format; no minimum-binary field, which the exact-key rule makes unnecessary today |
+| Consensus safety record (`DurableSafetyStore`) | magic, `kVersion`, SHA-256 checksum, chain ID, size limit, atomic replace, a lock marker that makes a missing record after signing an error | none |
+| Key file (`--key-file`, `--new-key`) | two lines of 64 hex; seed and public key must match when a signature is made | no version marker (not needed for two fixed lines); **was created world-readable and without protection against a symlink at the path, and had no size limit: fixed by the PR that adds this section** |
+| Peer allowlist (`--allow-peer-file`) | one 40-hex address per line, every line validated, error names file and line | operator-written configuration, not state the node writes; no schema needed |
+| Temporary and lock files | stale-temp sweep; permanent lock sidecar | none |
+
+So the first candidate for a "schema or minimum-binary gate" is **not** a new field in the chain file. If one is wanted later it should be motivated by a concrete change to one of the formats above, as section 7 already requires.
