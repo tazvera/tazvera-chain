@@ -18,6 +18,11 @@
 #include "taz/tls.hpp"
 #include "taz/tls_transport.hpp"
 #include <algorithm>
+#ifndef _WIN32
+#include <fcntl.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 #include <atomic>
 #include <chrono>
 #include <limits>
@@ -137,7 +142,51 @@ std::int64_t now_seconds() {
                std::chrono::system_clock::now().time_since_epoch()).count();
 }
 
+// A key file is two lines of 64 hex (about 130 bytes). Anything much larger is not a key file; refusing it before
+// reading keeps a wrong path (a chain file, a log, a device) from being slurped into memory.
+constexpr std::uintmax_t kMaxKeyFileBytes = 4096;
+
+// Create a NEW key file that only its owner can read. POSIX: O_EXCL (never overwrites, and a symlink at the path, even a
+// dangling one, makes it fail instead of writing the seed through the link) with mode 0600 from the first byte, then
+// fsync. Windows has no mode bits; the file gets the folder's ACL, and a pre-existing file is refused.
+bool write_new_key_file(const std::string& path, const std::string& text, std::string& why) {
+#ifndef _WIN32
+    const int fd = ::open(path.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC, 0600);
+    if (fd < 0) { why = (errno == EEXIST) ? "the key file already exists; refusing to overwrite it" : "cannot create the key file"; return false; }
+    bool ok = true;
+    std::size_t done = 0;
+    while (ok && done < text.size()) {
+        const ssize_t n = ::write(fd, text.data() + done, text.size() - done);
+        if (n <= 0) ok = false; else done += static_cast<std::size_t>(n);
+    }
+    ok = ok && ::fsync(fd) == 0;
+    ok = (::close(fd) == 0) && ok;
+    if (!ok) { ::unlink(path.c_str()); why = "cannot write the key file"; return false; }
+    return true;
+#else
+    if (std::ifstream(path)) { why = "the key file already exists; refusing to overwrite it"; return false; }
+    std::ofstream out(path, std::ios::binary);
+    if (!out) { why = "cannot create the key file"; return false; }
+    out << text;
+    out.flush();
+    if (!out) { why = "cannot write the key file"; return false; }
+    return true;
+#endif
+}
+
 bool read_key_file(const std::string& path, taz::PrivKey& sk, taz::PubKey& pk, std::string& why) {
+    {
+        std::error_code size_ec;
+        const std::uintmax_t size = std::filesystem::file_size(path, size_ec);
+        if (!size_ec && size > kMaxKeyFileBytes) { why = "the key file is too large to be a key file"; return false; }
+    }
+#ifndef _WIN32
+    {   // Still used if loose (existing devnet keys must keep working), but say so: the seed can be read by others.
+        struct stat st{};
+        if (::stat(path.c_str(), &st) == 0 && (st.st_mode & (S_IRWXG | S_IRWXO)) != 0)
+            std::cerr << "taznode: warning: the key file " << path << " is readable by other users; run: chmod 600 " << path << "\n";
+    }
+#endif
     std::ifstream in(path);
     if (!in) { why = "cannot open the key file"; return false; }
     std::string seed_hex, pub_hex;
@@ -433,7 +482,8 @@ int main(int argc, char** argv) {
         if (seen_chain || !init_specs.empty() || one_shot_asked || seen_listen_on || !peer_port.empty() || !listen_port.empty() ||
             !serve_port.empty() || !api_port_text.empty() || !api_allow_origins.empty() || seen_key || !identity_file.empty() || tls_enabled)
             return usage_error("--new-key makes a key and stops; it cannot be combined with other actions");
-        if (std::ifstream(new_key_file)) return usage_error("the key file already exists; refusing to overwrite it");
+        if (std::filesystem::exists(std::filesystem::symlink_status(new_key_file)))   // also a dangling symlink
+            return usage_error("the key file already exists; refusing to overwrite it");
         taz::PrivKey sk{};
         taz::PubKey pk{};
         if (!taz::generate_keypair(sk, pk)) {
@@ -441,12 +491,11 @@ int main(int argc, char** argv) {
             return 3;
         }
         {
-            std::ofstream out(new_key_file);
-            if (!out) {
-                std::cerr << "taznode: cannot write the key file\n";
+            std::string why;
+            if (!write_new_key_file(new_key_file, taz::to_hex(sk) + "\n" + taz::to_hex(pk) + "\n", why)) {
+                std::cerr << "taznode: " << why << "\n";
                 return 3;
             }
-            out << taz::to_hex(sk) << "\n" << taz::to_hex(pk) << "\n";
         }
         // The address is what an operator shares. The seed is NOT printed: it is already in the file, and a seed
         // on a terminal ends up in scrollback, shell history and screenshots.

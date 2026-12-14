@@ -537,3 +537,13 @@ Status: **open, not fixed here.** `tests/test_chain_p4_simulation.cpp` (seeded r
 - So after save and load, a tip that had been made final falls back to "final up to its parent". The finalized height goes one block DOWN across a restart, and `truncate_to` could then cut that one block (a fork-switch or a rollback request would be accepted where it was refused before the restart).
 - Not a way to forge finality (the reloaded chain is never stronger, and every block's certificate is still re-verified on load). It is a weaker guarantee exactly where a validator has just committed. The durable safety store (`consensus_safety`) does record the committed block hash, so the node-level runtime can close this when it exists.
 - Options: (a) store the tip certificate in the chain file (new optional key, loader checks it against the tip), (b) make the consensus runtime re-apply `finalize_tip` from the durable record at start-up, (c) accept it as is and say so. Recommended: (b) together with the consensus loop, because (a) changes the file format for one block of difference. The simulation pins today's behaviour and must be updated together with whichever option is chosen.
+
+---
+
+## Key file hardening (found while auditing the persisted files)
+
+Status: **done** in `tools/taznode/main.cpp`; `net.cpp`, `auth.cpp`, `hello.cpp`, TLS, wallet, `persist.cpp`, `export.cpp` untouched.
+
+- `taznode --new-key` wrote the private seed with the default file mode (0644 under a usual umask), so other users of the machine could read it, and it only checked for an existing file by trying to open it, so a dangling symlink at the path was followed and the seed written through it. Now (POSIX): created with `O_EXCL | O_NOFOLLOW`, mode 0600 from the first byte, fsync; an existing file or any link at the path is refused. Windows keeps the old behaviour with an explicit existence check (a Windows file has an ACL, not a mode).
+- Reading a key file: a file larger than 4096 bytes is refused before reading; a key file readable by group or others is still used but a warning names the file and says `chmod 600`. It is a warning and not a refusal so that devnet keys made by earlier versions keep working. **Decision for the owner:** make the warning a refusal before the chain is public? (Recommended: yes, with an explicit override flag.)
+- Existing key files made by earlier versions are still world-readable; the warning tells the operator. Nothing rewrites them.
