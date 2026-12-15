@@ -6,6 +6,7 @@
 #include "taz/startup.hpp"
 #include "taz/crypto.hpp"
 #include "taz/consensus_validator_set.hpp"
+#include "taz/consensus_safety.hpp"
 #include "taz/export.hpp"
 #include "taz/persist.hpp"
 #include "taz/net.hpp"
@@ -18,6 +19,7 @@
 #include "taz/tls.hpp"
 #include "taz/tls_transport.hpp"
 #include <algorithm>
+#include <memory>
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -627,6 +629,44 @@ int main(int argc, char** argv) {
         std::cout << " validators=" << chain.validator_set()->validators.size() << " finalized=" << chain.finalized_height();
     std::cout << "\n";
 
+    }
+
+    // Slice 7, step 1: a protocol-4 node opens its durable safety record before it serves anyone.
+    // That record is what stops this node from signing two different votes after a restart, so a node
+    // that cannot open it refuses to serve instead of guessing.
+    std::unique_ptr<taz::DurableSafetyStore> safety_store;
+    if (chain.protocol4() && !serve_port.empty()) {
+        if (identity_file.empty())
+            return usage_error("a protocol-4 chain needs --identity <keyfile> to serve: the safety record belongs to one validator");
+        taz::PrivKey id_sk{};
+        taz::PubKey id_pk{};
+        std::string why;
+        if (!read_key_file(identity_file, id_sk, id_pk, why)) {
+            std::cerr << "taznode: " << why << "\n";
+            return 3;
+        }
+        const taz::Address me = taz::address_from_pubkey(id_pk);
+        const taz::ValidatorSetManifest* set = chain.validator_set();
+        std::uint32_t index = 0;
+        bool found = false;
+        for (std::size_t i = 0; i < set->validators.size(); ++i) {
+            if (set->validators[i].address == me) { index = static_cast<std::uint32_t>(i); found = true; break; }
+        }
+        if (!found) {
+            std::cerr << "taznode: this node's identity is not one of the chain's validators\n";
+            return 3;
+        }
+        const std::string record_path = chain_file + ".safety";
+        safety_store = std::make_unique<taz::DurableSafetyStore>(
+            record_path, taz::CHAIN_ID, chain.genesis_commitment(), me, index, *set);
+        if (!safety_store->load(&why)) {
+            std::cerr << "taznode: cannot open the durable safety record: " << why << "\n";
+            return 3;
+        }
+        const taz::ConsensusSafetyRecord& record = safety_store->record();
+        std::cout << "taznode: safety record " << record_path << " loaded"
+                  << " (height " << record.height << " round " << record.round
+                  << " validator index " << index << ")\n";
     }
 
     // The HTTP API is a separate, explicitly enabled read-only mode. It never shares the chain with
