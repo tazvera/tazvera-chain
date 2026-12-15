@@ -658,7 +658,7 @@ int main(int argc, char** argv) {
         }
         const std::string record_path = chain_file + ".safety";
         safety_store = std::make_unique<taz::DurableSafetyStore>(
-            record_path, taz::CHAIN_ID, chain.genesis_commitment(), me, index, *set);
+            record_path, std::string(taz::CHAIN_ID), chain.genesis_commitment(), me, index, *set);
         if (!safety_store->load(&why)) {
             std::cerr << "taznode: cannot open the durable safety record: " << why << "\n";
             return 3;
