@@ -43,6 +43,9 @@ inline constexpr std::uint8_t kMsgTxRelay = 9; // bounded batch of signed transa
 inline constexpr std::uint32_t kMaxTxRelayMessageBytes = 64u * 1024u;
 inline constexpr std::uint8_t kMsgConsensusVote = 10; // protocol-4 only: exactly one canonical vote
 inline constexpr std::uint8_t kMsgConsensusCertificate = 11; // protocol-4 only: one 3-or-4-vote certificate
+inline constexpr std::uint8_t kMsgConsensusProposal = 12; // protocol-4 only: one block (export JSON) offered for the current height
+inline constexpr std::uint8_t kMsgConsensusEnd = 13; // protocol-4 only: empty; ends one side's consensus batch on a connection
+inline constexpr std::uint32_t kMaxConsensusProposalBytes = 1024u * 1024u;
 inline constexpr std::uint32_t kMaxConsensusVoteMessageBytes = 234;
 inline constexpr std::uint32_t kMinConsensusCertificateMessageBytes = 752; // 50-byte header + 3 votes
 inline constexpr std::uint32_t kMaxConsensusCertificateMessageBytes = 986; // 50-byte header + 4 votes
@@ -82,7 +85,10 @@ bool listen_loopback(std::uint16_t port, Listener& out, std::string* error = nul
 // A dotted-quad IPv4 address, strictly: four decimal parts, each 0..255, no leading zeros, nothing else.
 bool is_ipv4_address(std::string_view text);
 // Like listen_loopback, but on the given IPv4 address; "0.0.0.0" means every interface of this machine.
-bool listen_on(std::string_view address, std::uint16_t port, Listener& out, std::string* error = nullptr, int backlog = 4);
+// reuse_address (default false, and ignored on Windows, where it would let another process take the port): lets a
+// restarted node bind the port its killed predecessor just left in TIME_WAIT. Only a consensus node asks for it.
+bool listen_on(std::string_view address, std::uint16_t port, Listener& out, std::string* error = nullptr, int backlog = 4,
+               bool reuse_address = false);
 bool connect_loopback(std::uint16_t port, Socket& out, std::string* error = nullptr);
 // Connect to the given IPv4 address (checked with is_ipv4_address; anything else is refused before a socket is made).
 // A connection that is neither made nor refused within `timeout` fails with a message that says so: a peer on another

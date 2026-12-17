@@ -146,7 +146,7 @@ bool is_ipv4_address(std::string_view text) {
     }
 }
 
-bool listen_on(std::string_view address, std::uint16_t port, Listener& out, std::string* error, int backlog) {
+bool listen_on(std::string_view address, std::uint16_t port, Listener& out, std::string* error, int backlog, bool reuse_address) {
     if (!is_ipv4_address(address)) {
         if (error) *error = "\"" + std::string(address) + "\" is not a valid IPv4 address";
         return false;
@@ -167,7 +167,17 @@ bool listen_on(std::string_view address, std::uint16_t port, Listener& out, std:
         return false;
     }
     Socket socket(handle);
-    // No SO_REUSEADDR: on Windows it lets another process take the port, and this code never needs it.
+    // No SO_REUSEADDR by default: on Windows it lets another process take the port. On other systems it only lets a
+    // restarted process bind a port in TIME_WAIT (a port still being listened on is still refused), and a validator
+    // that must come back within seconds asks for it.
+#ifndef _WIN32
+    if (reuse_address) {
+        const int on = 1;
+        (void)::setsockopt(handle, SOL_SOCKET, SO_REUSEADDR, &on, sizeof(on));
+    }
+#else
+    (void)reuse_address;
+#endif
     sockaddr_in bind_address{};
     bind_address.sin_family = AF_INET;
     bind_address.sin_port = htons(port);
