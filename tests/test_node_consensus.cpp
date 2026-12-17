@@ -160,7 +160,7 @@ static void test_four_processes() {
     std::vector<std::thread> nodes;
     std::vector<int> rc(4, -1);
     for (int i = 0; i < 4; ++i)
-        nodes.emplace_back([&, i] { rc[i] = run(cl.cmd(i, 25) + " > " + q(cl.log[i]) + " 2>&1"); });
+        nodes.emplace_back([&, i] { rc[i] = run(cl.cmd(i, 35) + " > " + q(cl.log[i]) + " 2>&1"); });
     for (auto& t : nodes) t.join();
     for (int i = 0; i < 4; ++i) {
         const std::string log = slurp(cl.log[i]);

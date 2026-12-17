@@ -525,7 +525,7 @@ Status: **done**, taznode only (`tools/taznode/main.cpp`); `net.cpp`, `auth.cpp`
 
 - `taznode --chain f.json --init-genesis A:n --init-genesis B:n --validators k1,k2,k3,k4` makes a protocol-4 chain: exactly four distinct 64-hex public keys, in any order (stored sorted by address, the one spelling the file loader accepts). The printed genesis commitment is the V5 one and includes the set (`validators=4` in the output). Without the flag nothing changes.
 - A node that loads a protocol-4 chain prints `validators=4 finalized=<height>` in its `loaded` line. It refuses `--transfer`, `--register-asset`, `--transfer-asset` and `--produce-every` on such a chain (exit 3, chain file untouched): there is no consensus loop in this build to make the certificate every block needs. `--serve` without producing, and reading, still work.
-- Still open: the consensus loop in `taznode` (needs the authenticated validator key from the handshake, so `net`/`auth` permission), the address length for protocol 4, and how a validator's signing key is given to the node.
+- The consensus loop in `taznode`, the address length for protocol 4 and how a validator's key reaches the node are decided below (section "Consensus loop in taznode").
 
 ---
 
@@ -547,3 +547,29 @@ Status: **done** in `tools/taznode/main.cpp`; `net.cpp`, `auth.cpp`, `hello.cpp`
 - `taznode --new-key` wrote the private seed with the default file mode (0644 under a usual umask), so other users of the machine could read it, and it only checked for an existing file by trying to open it, so a dangling symlink at the path was followed and the seed written through it. Now (POSIX): created with `O_EXCL | O_NOFOLLOW`, mode 0600 from the first byte, fsync; an existing file or any link at the path is refused. Windows keeps the old behaviour with an explicit existence check (a Windows file has an ACL, not a mode).
 - Reading a key file: a file larger than 4096 bytes is refused before reading; a key file readable by group or others is still used but a warning names the file and says `chmod 600`. It is a warning and not a refusal so that devnet keys made by earlier versions keep working. **Decision for the owner:** make the warning a refusal before the chain is public? (Recommended: yes, with an explicit override flag.)
 - Existing key files made by earlier versions are still world-readable; the warning tells the operator. Nothing rewrites them.
+
+
+---
+
+## Consensus loop in taznode (`--serve` on a protocol-4 chain)
+
+Status: **added**; `src/consensus_runtime.cpp` (no sockets), `tools/taznode/main.cpp`, `net.hpp` (message types 12 and 13, `kMaxConsensusProposalBytes`), `net.cpp` (`listen_on` gets an optional `reuse_address`, default off). `hello.cpp`, `auth.cpp`, TLS, wallet, `persist.cpp` and `export.cpp` are NOT touched. Protocol-3 behaviour is unchanged: every consensus option is refused on a chain without a validator set, and a plain `--serve` prints nothing about consensus.
+
+Decisions taken (from the owner, 2026-12-14):
+- **Key file readable by others:** stays a warning for now; a refusal with an override flag before the chain is public (still to do, tracked in the key-file section above).
+- **Protocol-4 addresses stay 20 bytes.** Long post-quantum-signature addresses come later, with their own type.
+- **A validator's signing key reaches the node only through `--identity` (or `--key-file`), never through the chain file.** The chain file holds only the public set. In this build the seat is found by `--identity`; `--key-file` is not used for consensus.
+
+How it works, and what was chosen where nothing was specified:
+- A `--serve` node whose `--identity` key is one of the four validators runs the loop. The set comes from the chain file, the seat from the key, the anti-double-sign record is `<chain file>.consensus` (`--consensus-state` to move it). Never delete that file while the chain lives.
+- Peers are dialled with `--consensus-peer ADDR:PORT` (repeatable). One connection carries both directions (after sync and relay: connector sends, then accepter sends, each ending with an empty type-13 message), so **list each pair on one side only**: two nodes dialling each other at the same moment wait on each other for up to the 3-second dial deadline.
+- Peer identity is the key proven by the handshake on that connection; only a proven validator takes part. A vote may be relayed by another validator (as in #177). **A proposal counts as the proposal only when the proposer itself sent it** (proposals are not signed yet, so a relayed block is stored as data but never treated as the proposal). Consequence: a validator not connected to the round's proposer waits for the timeout and prevotes nil. Signed proposals are the fix and are open.
+- **Proposer rule: validator index `(height - 1 + round) mod 4`** over the address-sorted set: a simple rotation, not the F7 slot rule and not CometBFT's weighted rule. Open: replace it when the design settles.
+- **No transactions in these blocks yet:** the proposer makes empty blocks (`taznode`'s pool is not connected to consensus). `--transfer`, `--produce-every` etc. are still refused on a protocol-4 chain.
+- **Re-proposal of a locked block** is supported (the proposer re-sends the body it holds), but the proposal message does not carry a `valid_round`; the receiver derives it from its own state. Safety rests on the locks and the safety record, not on that field.
+- **Round skipping is not implemented:** a validator that lags a round catches up by its own timeouts (3 s x 2^round per phase, `--consensus-timeout-ms`), not by seeing higher-round votes. Liveness under repeated bad luck is slower than CometBFT's; safety is unaffected.
+- **Order of durability:** a vote is written to the safety record before it is sent; the commit is marked in the record BEFORE the block is added to the chain and the chain file is written. A crash between the two can only lose work; the node comes back at the recorded height, takes the block by sync and the tip's certificate from a peer.
+- **The tip-finality gap above (finalized height one lower after a restart)** is closed at run time, not in the file: a restarted validator gets the certificate of its tip re-sent by its peers (they always include their newest certificate) and calls `finalize_tip`. Until then it does not propose. Option (a) (store it in the file) stays open.
+- **Rate limits:** a consensus node is dialled several times a second, so it uses its own bounded budgets (600 connection attempts per minute per source address and per proven key) instead of the 12 and 4 per minute of anonymous peers. The consequence is a weaker flood limit on a consensus node's port before the handshake.
+- `--consensus-*` cannot be combined with TLS yet (TLS files are not touched here).
+- `listen_on` can set `SO_REUSEADDR` (POSIX only, never on Windows); only a consensus node asks for it, so a killed validator can restart on its port at once. It was a real obstacle: without it the restart test could not bind its old port for about a minute.
