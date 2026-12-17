@@ -171,6 +171,13 @@ bool agree(const Net& net) {
     return true;
 }
 
+// The runtimes hold the safety files open (Windows will not delete an open file): close them first, and never throw.
+void cleanup(Net& net) {
+    for (auto& n : net.nodes) n->rt.reset();
+    std::error_code ec;
+    fs::remove_all(net.dir, ec);
+}
+
 std::vector<std::uint8_t> vote_bytes(const VoteMessage& v) { std::vector<std::uint8_t> out; encode_vote(v, out); return out; }
 
 // --- 1 ---------------------------------------------------------------------------------------------------------------
@@ -187,7 +194,7 @@ void test_four_validators_commit() {
         CHECK(n->chain.finalized_height() >= 2);                  // the tip's parent is final through the certificate in the tip
         CHECK(n->rt->safety_record().height >= 3);
     }
-    fs::remove_all(net->dir);
+    cleanup(*net);
 }
 
 // --- 2 ---------------------------------------------------------------------------------------------------------------
@@ -202,7 +209,7 @@ void test_three_of_four_with_round_change() {
     // Height 1 round 0 belongs to validator 0, which is silent, so height 1 was decided in a later round.
     const Block& b1 = net->nodes[1]->chain.blocks()[1];
     CHECK(b1.consensus_round >= 1);
-    fs::remove_all(net->dir);
+    cleanup(*net);
 }
 
 // --- 3 ---------------------------------------------------------------------------------------------------------------
@@ -259,7 +266,7 @@ void restart_run(std::size_t victim, int cut, int down_steps) {
     CHECK(all_up_reached(*net, 4));
     CHECK(agree(*net));
     CHECK(net->bad_messages == 0);
-    fs::remove_all(net->dir);
+    cleanup(*net);
 }
 
 void test_restart_sweep() {
@@ -299,7 +306,7 @@ void test_proposal_only_from_the_proposer() {
             const ConsensusSafetyRecord late = net->nodes[3]->rt->safety_record();
             CHECK(late.round == 0 && late.has_prevote && late.prevote.is_nil);   // and then a NIL prevote, not a vote for the relayed block
         }
-        fs::remove_all(net->dir);
+        cleanup(*net);
     }
 }
 
@@ -339,7 +346,7 @@ void test_refusals() {
     std::vector<std::uint8_t> bytes = vote_bytes(foreign);
     if (!bytes.empty())
         CHECK(!rt.on_message(kMsgConsensusVote, std::string(bytes.begin(), bytes.end()), net->keys[1].pub, net->clock(), &why));
-    fs::remove_all(net->dir);
+    cleanup(*net);
 }
 
 }  // namespace
