@@ -6,6 +6,7 @@
 #include "taz/startup.hpp"
 #include "taz/crypto.hpp"
 #include "taz/consensus_validator_set.hpp"
+#include "taz/consensus_runtime.hpp"
 #include "taz/export.hpp"
 #include "taz/persist.hpp"
 #include "taz/net.hpp"
@@ -26,6 +27,7 @@
 #include <atomic>
 #include <chrono>
 #include <limits>
+#include <memory>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -86,6 +88,13 @@ constexpr const char* kUsage =
     "                            does not answer after 10 seconds); a bare <port> means 127.0.0.1:<port>\n"
     "  --every <seconds>         with --peer: minimum reconnect interval; failures back off to 300s (or base if higher)\n"
     "  --retries <n>             with --every: how many failures to survive before giving up (default 3, 0 = forever)\n"
+    "  --consensus-peer <a>:<p>  with --serve on a protocol-4 chain: dial this validator (repeatable). A node whose --identity key is one\n"
+    "                            of the chain's four validators runs the consensus loop; its seat comes only from that key.\n"
+    "                            One connection carries both directions, so list each pair on ONE side only (for example every\n"
+    "                            node lists the validators after it): two nodes dialling each other at the same moment wait on each other\n"
+    "  --consensus-timeout-ms <n> with --serve on a protocol-4 chain: base phase timeout, 100..60000 (default 3000; doubles each round)\n"
+    "  --consensus-state <path>  with --serve on a protocol-4 chain: the durable anti-double-sign record (default <chain file>.consensus).\n"
+    "                            Never delete it while the chain lives: it is what stops this validator from voting twice\n"
     "  --identity <keyfile>      sign the handshake with this key, so a peer knows which key is speaking\n"
     "  --require-identity        refuse any peer that does not prove an identity (needs --identity)\n"
     "  --allow-peer <address>    allow this 40-hex peer address (repeatable; needs --require-identity)\n"
@@ -263,6 +272,8 @@ int main(int argc, char** argv) {
     std::string every_text;
     std::string retries_text;
     std::string identity_file;
+    std::vector<std::string> consensus_peers;
+    std::string consensus_timeout_text, consensus_state_path;
     std::vector<std::string> allow_peer_texts;
     std::vector<std::string> allow_peer_files;
     std::set<std::string> allowed_peers;
@@ -344,6 +355,15 @@ int main(int argc, char** argv) {
         if (a == "--every" && i + 1 < argc) { every_text = argv[++i]; continue; }
         if (a == "--retries" && i + 1 < argc) { retries_text = argv[++i]; continue; }
         if (a == "--identity" && i + 1 < argc) { identity_file = argv[++i]; continue; }
+        if (a == "--consensus-peer" && i + 1 < argc) { consensus_peers.emplace_back(argv[++i]); continue; }
+        if (a == "--consensus-timeout-ms" && i + 1 < argc) {
+            if (!consensus_timeout_text.empty()) return usage_error("--consensus-timeout-ms was given twice");
+            consensus_timeout_text = argv[++i]; continue;
+        }
+        if (a == "--consensus-state" && i + 1 < argc) {
+            if (!consensus_state_path.empty()) return usage_error("--consensus-state was given twice");
+            consensus_state_path = argv[++i]; continue;
+        }
         if (a == "--allow-peer" && i + 1 < argc) { allowlist_enabled = true; allow_peer_texts.emplace_back(argv[++i]); continue; }
         if (a == "--allow-peer-file" && i + 1 < argc) { allowlist_enabled = true; allow_peer_files.emplace_back(argv[++i]); continue; }
         if (a == "--require-identity") { require_identity = true; continue; }
@@ -737,6 +757,29 @@ int main(int argc, char** argv) {
             if (api_port == port)
                 return usage_error("--api port must differ from the peer port");
         }
+        // Consensus flags: only on --serve with a protocol-4 chain. Refused, never ignored, anywhere else.
+        const bool consensus_flags = !consensus_peers.empty() || !consensus_timeout_text.empty() || !consensus_state_path.empty();
+        std::vector<std::pair<std::string, std::uint16_t>> consensus_dial;
+        std::int64_t consensus_timeout_ms = 3000;
+        if (consensus_flags) {
+            if (serve_port.empty()) return usage_error("--consensus-peer, --consensus-timeout-ms and --consensus-state only mean something with --serve");
+            if (!chain.protocol4()) return usage_error("the consensus options need a protocol-4 chain (one made with --validators); this chain has no validator set");
+            if (tls_enabled) return usage_error("the consensus options cannot be combined with TLS yet");
+            if (produce_every != 0) return usage_error("--produce-every and the consensus options are different ways to make blocks; pick one");
+            for (const std::string& spec : consensus_peers) {
+                const std::size_t colon = spec.rfind(':');
+                std::uint16_t peer_p = 0;
+                if (colon == std::string::npos || !taz::is_ipv4_address(spec.substr(0, colon)) || !parse_port(spec.substr(colon + 1), peer_p))
+                    return usage_error("--consensus-peer wants <IPv4 address>:<port>, not \"" + spec + "\"");
+                consensus_dial.emplace_back(spec.substr(0, colon), peer_p);
+            }
+            if (!consensus_timeout_text.empty()) {
+                taz::Amount value = 0;
+                if (!parse_amount(consensus_timeout_text, value) || value < 100 || value > 60000)
+                    return usage_error("--consensus-timeout-ms must be between 100 and 60000");
+                consensus_timeout_ms = static_cast<std::int64_t>(value);
+            }
+        }
         // The chain and the pool are shared with the API threads. The serve loop is the only writer of the chain: it
         // takes chain_lock exclusively for each change; the API takes it shared. Order everywhere: chain, then pool.
         std::shared_mutex chain_lock;
@@ -771,6 +814,7 @@ int main(int argc, char** argv) {
         }
 
         taz::PrivKey identity_sk{};
+        taz::PubKey identity_public{};
         bool have_identity = false;
         if (!identity_file.empty()) {
             std::string why;
@@ -780,8 +824,47 @@ int main(int argc, char** argv) {
             taz::PubKey derived_identity_pk{};
             if (!taz::public_from_private(identity_sk, derived_identity_pk) || derived_identity_pk != identity_pk)
                 return usage_error("identity key file is inconsistent: the public key does not belong to the private seed");
+            identity_public = derived_identity_pk;
             have_identity = true;
         }
+
+        // The consensus loop: only a --serve node on a protocol-4 chain whose --identity key is one of the four validators.
+        // The seat is found by that key; nothing about it is read from the chain file but the public set.
+        std::unique_ptr<taz::ConsensusRuntime> consensus;
+        auto consensus_clock = [&]() {
+            return taz::ConsensusClock{
+                std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count(),
+                now_seconds()};
+        };
+        if (!serve_port.empty() && chain.protocol4()) {
+            bool is_member = false;
+            if (have_identity)
+                for (const auto& v : chain.validator_set()->validators) if (v.public_key == identity_public) is_member = true;
+            if (!is_member) {
+                if (consensus_flags) return usage_error("the consensus options need --identity with the key of one of the chain's validators");
+                std::cerr << "taznode: note: this is a protocol-4 chain and this node has no validator key (--identity); it syncs but takes no part in consensus\n";
+            } else {
+                taz::ConsensusRuntimeConfig ccfg;
+                ccfg.safety_path = consensus_state_path.empty() ? chain_file + ".consensus" : consensus_state_path;
+                ccfg.key = identity_sk;
+                ccfg.public_key = identity_public;
+                ccfg.timeout_base_ms = consensus_timeout_ms;
+                ccfg.persist_chain = [&](std::string* e) { return taz::save_chain_json(chain, chain_file, e); };
+                ccfg.log = [](const std::string& line) { std::cout << "taznode: " << line << std::endl; };
+                consensus = std::make_unique<taz::ConsensusRuntime>(chain, ccfg);
+                std::string cwhy;
+                if (!consensus->start(consensus_clock(), &cwhy)) {
+                    std::cerr << "taznode: cannot start consensus: " << cwhy << "\n";
+                    return 3;
+                }
+            }
+        }
+        // A consensus node is dialled by its validator peers several times a second, far above the anonymous-peer budgets;
+        // it uses its own, still bounded, budgets (600 attempts per minute per source address, and per proven key).
+        taz::PeerRateLimiter::Config cons_ip_cfg; cons_ip_cfg.max_attempts_per_window = 600; cons_ip_cfg.failures_before_cooldown = 50;
+        taz::PeerRateLimiter consensus_ip_limits(cons_ip_cfg);
+        taz::AuthenticatedPeerSyncLimiter::Config cons_id_cfg; cons_id_cfg.max_attempts_per_window = 600;
+        taz::AuthenticatedPeerSyncLimiter consensus_id_limits(cons_id_cfg);
 
         std::string net_err;
         if (!taz::net_startup(&net_err)) return usage_error("network start failed: " + net_err);
@@ -937,6 +1020,8 @@ int main(int argc, char** argv) {
             taz::Hello ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
             taz::Hello theirs;
             std::string authenticated_peer_id;
+            taz::PubKey peer_key{};          // the key the peer proved on THIS connection, when it proved one
+            bool peer_key_proven = false;
             if (require_identity) {
                 // Strict mode uses the shared, tested API: it refreshes our nonce, signs the hello, checks the
                 // peer's hello, and verifies the connection-bound identity proof. The CLI still performs the
@@ -947,6 +1032,8 @@ int main(int argc, char** argv) {
                     return false;
                 }
                 authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs.pubkey));
+                peer_key = theirs.pubkey;
+                peer_key_proven = true;
                 std::cout << "taznode: peer identity="
                           << authenticated_peer_id
                           << " (proof verified on this connection)\n";
@@ -1036,6 +1123,8 @@ int main(int argc, char** argv) {
                         return false;
                     }
                     authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey));
+                    peer_key = theirs_auth.pubkey;
+                    peer_key_proven = true;
                     std::cout << "taznode: peer identity=" << authenticated_peer_id
                               << " (proof verified on this connection)\n";
                 }
@@ -1062,8 +1151,9 @@ int main(int argc, char** argv) {
 
             // Charge authenticated peers only after the connection-bound proof and allowlist check. Anonymous
             // peers remain covered by the pre-authentication source-IP limiter.
+            const bool consensus_peer = consensus && peer_key_proven && consensus->is_validator(peer_key);
             if (!we_speak_first && !authenticated_peer_id.empty() &&
-                !authenticated_sync_limits.allow(authenticated_peer_id)) {
+                !(consensus_peer ? consensus_id_limits.allow(authenticated_peer_id) : authenticated_sync_limits.allow(authenticated_peer_id))) {
                 const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
                 std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\n";
                 (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
@@ -1096,7 +1186,7 @@ int main(int argc, char** argv) {
                       << " protocol=" << theirs.protocol_version
                       << " height=" << theirs.best_height
                       << " genesis=" << taz::to_hex(theirs.genesis_commitment) << "\n";
-            auto relay_transactions = [&]() -> bool {
+            auto relay_transactions_only = [&]() -> bool {
                 const std::string relay_peer_id = authenticated_peer_id.empty() ? peer_id : authenticated_peer_id;
                 if (we_speak_first) {
                     std::vector<taz::Transaction> pending;
@@ -1117,6 +1207,48 @@ int main(int argc, char** argv) {
                                   << " duplicate=" << stats.duplicates << " rejected=" << stats.rejected << "\n";
                 }
                 return true;
+            };
+            // The consensus exchange, after sync and relay: each side sends what it has for the current height (blocks, votes,
+            // certificate) and then an end marker, the connector first. Only between two validators that proved their keys.
+            auto consensus_exchange = [&]() -> bool {
+                if (!consensus_peer) return true;
+                const taz::Deadline phase_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                auto send_all = [&]() -> bool {
+                    for (const taz::ConsensusWireMessage& m : consensus->outbox())
+                        if (!taz::send_message(sock, m.type, m.payload, &net_err, phase_deadline)) {
+                            std::cerr << "taznode: consensus send failed: " << net_err << "\n";
+                            return false;
+                        }
+                    if (!taz::send_message(sock, taz::kMsgConsensusEnd, {}, &net_err, phase_deadline)) {
+                        std::cerr << "taznode: consensus send failed: " << net_err << "\n";
+                        return false;
+                    }
+                    return true;
+                };
+                auto receive_all = [&]() -> bool {
+                    for (int n = 0; n < 256; ++n) {
+                        std::uint8_t type = 0;
+                        std::string payload;
+                        if (!taz::recv_message(sock, type, payload, &net_err, phase_deadline)) {
+                            std::cerr << "taznode: consensus receive failed: " << net_err << "\n";
+                            return false;
+                        }
+                        if (type == taz::kMsgConsensusEnd) return true;
+                        std::string why;
+                        std::unique_lock<std::shared_mutex> writing(chain_lock);
+                        if (!consensus->on_message(type, payload, peer_key, consensus_clock(), &why)) {
+                            std::cerr << "taznode: consensus message refused: " << why << "\n";
+                            return false;
+                        }
+                    }
+                    std::cerr << "taznode: consensus peer sent too many messages\n";
+                    return false;
+                };
+                return we_speak_first ? (send_all() && receive_all()) : (receive_all() && send_all());
+            };
+            auto relay_transactions = [&]() -> bool {
+                if (!relay_transactions_only()) return false;
+                return consensus_exchange();
             };
             // Both sides can see the same two hellos, so this decision is symmetric: when the height and the
             // state root agree there is nothing to send in either direction, and re-sending the whole chain
@@ -1345,14 +1477,14 @@ int main(int argc, char** argv) {
             if (serve_api) api.stop();
         } else {
             taz::Listener listener;
-            if (!taz::listen_on(listen_on_address, port, listener, &net_err)) {
+            if (!taz::listen_on(listen_on_address, port, listener, &net_err, consensus ? 16 : 4, consensus != nullptr)) {
                 std::cerr << "taznode: " << net_err << "\n";
                 taz::net_cleanup();
                 return 3;
             }
             // A node that makes blocks is a node, not a one-shot server: unless --max-peers says otherwise it keeps
             // serving, and --serve-timeout (or a signal) is what stops it.
-            const bool unlimited = produce_every != 0 && max_peers_text.empty();
+            const bool unlimited = (produce_every != 0 || consensus) && max_peers_text.empty();
             const std::uint64_t wanted = unlimited ? std::numeric_limits<std::uint64_t>::max() : (listen_port.empty() ? max_peers : 1);
             // Anything other than 127.x is reachable from other machines; say so, and say what is missing.
             if (!tls_enabled && listen_on_address.compare(0, 4, "127.") != 0)
@@ -1384,10 +1516,36 @@ int main(int argc, char** argv) {
             // One thread: waiting for a peer is bounded by the next block time, so the node alternates between the two.
             // A peer exchange that runs long delays the next block; blocks are not made in a burst afterwards.
             auto next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
+            // Consensus: a short tick for the timers, and every configured validator is dialled about five times a second.
+            auto next_consensus_tick = std::chrono::steady_clock::now();
+            std::vector<std::chrono::steady_clock::time_point> next_dial(consensus_dial.size(), std::chrono::steady_clock::now());
+            auto consensus_tick = [&]() {
+                {
+                    std::unique_lock<std::shared_mutex> writing(chain_lock);
+                    consensus->tick(consensus_clock());
+                }
+                for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
+                    if (std::chrono::steady_clock::now() < next_dial[d]) continue;
+                    taz::Socket socket;
+                    std::string dial_err;
+                    bool dial_ok = false;
+                    if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
+                        taz::PlainTransport transport(socket);
+                        dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + std::chrono::seconds(3), consensus_dial[d].first);
+                    }
+                    next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
+                    {
+                        std::unique_lock<std::shared_mutex> writing(chain_lock);
+                        consensus->tick(consensus_clock());
+                    }
+                }
+                next_consensus_tick = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+            };
             while (served < wanted) {
                 taz::Socket peer;
                 std::string peer_ipv4;
-                const taz::Deadline wait_until = produce_every == 0 ? serve_deadline : std::min(serve_deadline, next_block);
+                taz::Deadline wait_until = produce_every == 0 ? serve_deadline : std::min(serve_deadline, next_block);
+                if (consensus) wait_until = std::min(wait_until, next_consensus_tick);
                 if (!taz::accept_one(listener.socket, peer, &net_err, wait_until, &peer_ipv4)) {
                     // select() may return a few milliseconds before the time it was given (the wait is cut to whole
                     // milliseconds, and the Windows timer is coarser still). Compare with that slack, or a node
@@ -1395,6 +1553,10 @@ int main(int argc, char** argv) {
                     const auto slack = std::chrono::milliseconds(100);
                     const auto t = std::chrono::steady_clock::now();
                     const bool out_of_time = serve_timeout != 0 && t + slack >= serve_deadline;
+                    if (consensus && !out_of_time && t + slack >= next_consensus_tick) {
+                        consensus_tick();
+                        continue;
+                    }
                     if (produce_every != 0 && !out_of_time && t + slack >= next_block) {
                         std::this_thread::sleep_until(next_block);
                         // The tip is read again every time: a peer may have brought blocks since the last tick, and the
@@ -1449,7 +1611,8 @@ int main(int argc, char** argv) {
                               << quota() << " peer(s) served" << std::endl;
                     break;
                 }
-                if (!peer_limits.allow(peer_ipv4)) {
+                taz::PeerRateLimiter& ip_limits = consensus ? consensus_ip_limits : peer_limits;   // a validator that only listens cannot know who will dial it
+                if (!ip_limits.allow(peer_ipv4)) {
                     std::cerr << "taznode: rate-limited inbound connection from " << peer_ipv4
                               << " (attempt budget or failure cooldown)\n";
                     peer.close();
@@ -1475,7 +1638,7 @@ int main(int argc, char** argv) {
                     taz::PlainTransport transport(peer);
                     peer_ok = handle_peer(transport, false, auth_deadline, peer_ipv4);
                 }
-                peer_limits.record_result(peer_ipv4, peer_ok);
+                ip_limits.record_result(peer_ipv4, peer_ok);
                 if (peer_ok) {
                     ++served;
                     std::cout << "taznode: served " << served << quota()

@@ -160,6 +160,23 @@ Replace the address with Machine A's private IPv4 address. For a remote TLS conn
 
 The `--peer` address format is IPv4 address plus port. DNS names and IPv6 addresses are not supported by this CLI. Keep the firewall enabled and do not forward the peer port from your router to the public internet.
 
+## 7b. Run four validators of a protocol-4 chain (devnet)
+
+Make a chain with `--validators k1,k2,k3,k4` (see the genesis section), copy the file to each of the four machines or directories, and start each validator with its own key as `--identity`:
+
+```
+taznode --chain c0.json --expect-genesis <pin> --serve 7001 --identity v0.key --consensus-timeout-ms 1000 \
+        --consensus-peer 127.0.0.1:7002 --consensus-peer 127.0.0.1:7003 --consensus-peer 127.0.0.1:7004
+taznode --chain c1.json --expect-genesis <pin> --serve 7002 --identity v1.key --consensus-peer 127.0.0.1:7003 --consensus-peer 127.0.0.1:7004
+taznode --chain c2.json ... --serve 7003 --identity v2.key --consensus-peer 127.0.0.1:7004
+taznode --chain c3.json ... --serve 7004 --identity v3.key
+```
+
+- List each pair of validators on **one** side only (above: each node lists the ones after it). One connection carries both directions; two nodes dialling each other at the same instant wait for each other.
+- At least three of the four must run for blocks to be made. Blocks are empty for now.
+- The file `<chain>.consensus` is the node's memory of what it has voted. **Never delete it or copy it to another machine while the chain lives**: a validator without it can vote twice for one height.
+- Killing a validator (even with `kill -9`) and starting it again with the same command is safe: it resumes at the height and round it had, and fetches the certificate of its tip from its peers.
+
 ## 8. Common mistakes
 
 - **Genesis pin mismatch:** Use the same complete pin on both nodes; genesis inputs must also match.

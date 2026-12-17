@@ -41,6 +41,7 @@ add_library(tazcore
     src/consensus_certificate.cpp
     src/consensus_safety.cpp
     src/consensus_gossip.cpp
+    src/consensus_runtime.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -263,6 +264,12 @@ target_compile_definitions(taz_node_produce_every_tests PRIVATE TAZ_NODE_BINARY=
 add_dependencies(taz_node_produce_every_tests taznode)
 add_test(NAME taz_node_produce_every_tests COMMAND taz_node_produce_every_tests)
 set_tests_properties(taz_node_produce_every_tests PROPERTIES PASS_REGULAR_EXPRESSION "node produce-every tests: all passed")
+add_executable(taz_node_consensus_tests tests/test_node_consensus.cpp)
+target_link_libraries(taz_node_consensus_tests PRIVATE tazcore Threads::Threads)
+target_compile_definitions(taz_node_consensus_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
+add_dependencies(taz_node_consensus_tests taznode)
+add_test(NAME taz_node_consensus_tests COMMAND taz_node_consensus_tests)
+set_tests_properties(taz_node_consensus_tests PROPERTIES PASS_REGULAR_EXPRESSION "node consensus tests: all passed" TIMEOUT 240)
 add_executable(taz_connect_to_tests tests/test_connect_to.cpp)
 target_link_libraries(taz_connect_to_tests PRIVATE tazcore)
 add_test(NAME taz_connect_to_tests COMMAND taz_connect_to_tests)
@@ -343,6 +350,11 @@ add_executable(taz_chain_p4_simulation_tests tests/test_chain_p4_simulation.cpp)
 target_link_libraries(taz_chain_p4_simulation_tests PRIVATE tazcore)
 add_test(NAME taz_chain_p4_simulation_tests COMMAND taz_chain_p4_simulation_tests)
 set_tests_properties(taz_chain_p4_simulation_tests PROPERTIES PASS_REGULAR_EXPRESSION "chain p4 simulation tests: all passed")
+
+add_executable(taz_consensus_runtime_tests tests/test_consensus_runtime.cpp)
+target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
+set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(5 cases\\)")
 
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
