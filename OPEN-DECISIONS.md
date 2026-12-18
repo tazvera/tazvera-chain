@@ -573,3 +573,17 @@ How it works, and what was chosen where nothing was specified:
 - **Rate limits:** a consensus node is dialled several times a second, so it uses its own bounded budgets (600 connection attempts per minute per source address and per proven key) instead of the 12 and 4 per minute of anonymous peers. The consequence is a weaker flood limit on a consensus node's port before the handshake.
 - `--consensus-*` cannot be combined with TLS yet (TLS files are not touched here).
 - `listen_on` can set `SO_REUSEADDR` (POSIX only, never on Windows); only a consensus node asks for it, so a killed validator can restart on its port at once. It was a real obstacle: without it the restart test could not bind its old port for about a minute.
+
+---
+
+## Coin identity — decided
+
+Status: **decided for the Tazvera Chain.** This identifies the native coin of this independent chain; it is not the old Shardeum token.
+
+1. **Name and symbol:** Tazvera (TZV).
+2. **Decimal places:** 6. One TZV is 1,000,000 utzv; the smallest representable amount is 0.000001 TZV (1 utzv).
+3. **Reason for 6 decimals:** chain amounts are counted as an unsigned 64-bit integer (`Amount = uint64_t`). With 18 decimal places, the maximum `uint64_t` amount would represent only about 18.446744073709551615 whole coins, so the total supply could not exceed about 18.4 coins. With 6 decimal places, the integer range allows approximately 18.4 trillion whole TZV.
+4. **Total supply:** not decided. The maximum representable amount is a technical limit, not a chosen total supply. The economic total supply remains an open question.
+5. **Earlier Shardeum tokens:** the TZV and TZT tokens previously discussed for Shardeum were never published, are held by nobody, and had no money invested in them. They are therefore abandoned; the name TZV is now used for the native coin of this independent Tazvera Chain.
+6. **Explicit distinction:** this Tazvera Chain TZV is **not** the old Shardeum TZV token. It is a separate native coin of this independent chain.
+
