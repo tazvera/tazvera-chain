@@ -494,6 +494,26 @@ function safetyText(limit, thr, hold) {
   return parts.join(" · ");
 }
 
+// RWA: the registry as it stands at the end of the verified chain. The owner shown here is the CURRENT owner
+// (a transfer or an agreed recovery may have changed it); a transaction card shows the owner of that one transaction.
+const ASSET_KIND_TEXT = { 1: "ज़मीन", 2: "वाहन", 3: "इनवॉइस", 4: "अन्य" };
+function assetRows(S) {
+  return [...S.assets.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
+    .map(([id, a]) => ({ id, owner: a.owner, kind: a.assetKind, kindText: ASSET_KIND_TEXT[a.assetKind] || "अमान्य", docHash: a.docHash, createdAt: a.createdAt }));
+}
+function renderAssets(box, r) {
+  const rows = assetRows(r.S);
+  if (!rows.length) return;
+  box.append(el("h2", "", "Assets (" + rows.length + ") — मौजूदा मालिक"));
+  if (r.stateBroken) box.append(el("p", "note", "चेन में गड़बड़ी है, इसलिए यह सूची भरोसे लायक नहीं है।"));
+  for (const x of rows) {
+    const d = el("div", "entry");
+    d.append(el("span", "num", x.kindText + " (" + x.kind + ") · ब्लॉक #" + x.createdAt + " पर दर्ज"));
+    d.append(el("span", "mono muted", "asset_id: " + x.id)); d.append(el("span", "mono muted", "मालिक (अभी): " + x.owner)); d.append(el("span", "mono muted", "doc_hash: " + x.docHash));
+    box.append(d);
+  }
+  box.append(el("p", "note", "सिर्फ़ दस्तावेज़ का hash चेन पर है; यह कानूनी स्वामित्व का सबूत नहीं, चेन पर एक रिकॉर्ड है।"));
+}
 function renderAccounts(c, r) {
   $("accounts-panel").hidden = false; const box = $("accounts"); box.replaceChildren();
   if (r.stateBroken) box.append(el("p", "note", "चेन में गड़बड़ी है, इसलिए नीचे के बैलेंस भरोसे लायक नहीं हैं।"));
@@ -519,6 +539,7 @@ function renderAccounts(c, r) {
       d.append(el("span", "mono muted", "से: " + x.from)); d.append(el("span", "mono muted", "को: " + x.to)); d.append(el("span", "mono muted", "txid: " + id)); box.append(d);
     }
   }
+  renderAssets(box, r);
   box.append(el("p", "note", "जले हुए (burn) कुल: " + fmt(r.S.burned) + " utzv"));
 }
 
