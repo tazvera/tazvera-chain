@@ -39,7 +39,7 @@ global.window = { addEventListener() {}, matchMedia: () => ({ matches: false, ad
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const src = fs.readFileSync(path.join(__dirname, "script.src.js"), "utf8");
-const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, fetchLiveChain };")(
+const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, fetchLiveChain, assetRows };")(
   global.document, global.window, global.localStorage, global.navigator);
 
 // v8.10: any directories given on the command line are checked too — CI passes the chains that
@@ -144,6 +144,21 @@ const report = (ok, label, detail) => {
     const passed = Object.values(r.cats).reduce((n, c) => n + c.ok, 0);
     report(r.fails.length === 0 && !r.stateBroken, path.basename(name),
       r.fails.length === 0 ? passed + "/" + checks + " checks" : r.fails[0]);
+    // RWA registry view: the chain the C++ core wrote (register, transfer, recovery) must show the CURRENT owners.
+    if (path.basename(name) === "asset_recovery.json" && r.S) {
+      const rows = api.assetRows(r.S);
+      const chain = JSON.parse(text);
+      const txs = chain.blocks.flatMap((b) => b.transactions);
+      const owners = new Set(rows.map((x) => x.owner));
+      const transfer = txs.find((t) => t.kind === "7" || t.kind === 7);
+      assert(rows.length === 2, "asset_recovery.json: registry shows both assets", rows.length + " rows");
+      assert(transfer && rows.some((x) => x.id === transfer.ref && x.owner === transfer.to),
+        "asset_recovery.json: the transferred asset shows its NEW owner, not the owner in the registering transaction");
+      assert(owners.size === 2 && rows.every((x) => x.owner !== txs.find((t) => t.kind === "6" || t.kind === 6).owner),
+        "asset_recovery.json: nobody is shown as owner of the old (recovered) address");
+      assert(rows.map((x) => x.kind).sort().join() === "1,3" && rows.every((x) => /^[0-9a-f]{64}$/.test(x.docHash) && /^[0-9a-f]{64}$/.test(x.id)),
+        "asset_recovery.json: kinds 1 and 3, 64-hex id and doc_hash");
+    }
   }
 
   // A tampered copy must be refused — otherwise the page would bless anything.

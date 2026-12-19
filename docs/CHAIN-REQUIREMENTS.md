@@ -6,6 +6,8 @@ Status: ✅ implemented, with proof (a file and a test that ran) · ⚠️ parti
 
 **Rule used:** a ✅ is written only where a named test exercises the behaviour. A code path with no test is ⚠️ (row B2).
 
+*(Row 15 text updated 2026-12-19; no count changed.)*
+
 **Totals: ✅ 14 · ⚠️ 13 · ❌ 1 (28 rows).** The old table said 15 ✅. One row (B2) went down because no test could be found; no row went up, because every remaining ⚠️ still lacks a cross-machine test, a wallet, or finished F4/F7 work (see each row).
 
 "Implemented" means a code path exists and a test ran it on one machine. It does not prove cross-machine behaviour, production security, economic safety, or legal validity. The status lines of `README.md` ("Consensus/finality and producer failover are not implemented") and of `docs/DESIGN-CONSENSUS.md` are older than #188 and are not corrected here.
@@ -28,7 +30,7 @@ Status: ✅ implemented, with proof (a file and a test that ran) · ⚠️ parti
 | 12 | A slow/hostile peer cannot stall the network (F4). | ⚠️ | Done and tested in `tests/test_peer_limits.cpp`: per-source attempt throttle and failure cooldown, outbound exponential retry backoff, per-identity sync budget, process-wide sync budget (`--sync-budget-blocks`). Still open: the redundant-tip cooldown (`docs/DESIGN-F4-connection-cost.md`), and a fork comparison is refused when the local chain is longer than the 800-unit budget (`docs/F4-GLOBAL-SYNC-BUDGET.md`). |
 | 13 | Encrypt peer traffic with TLS. | ⚠️ | TLS 1.3 with certificate/key and CA or fingerprint trust works between two real processes (`tests/test_tls.cpp`, `tests/test_tls_transport.cpp`, `tests/test_node_tls.cpp`). No cross-machine TLS run. TLS is opt-in, and `--consensus-*` cannot be combined with TLS (exit 2). |
 | 14 | Guardian recovery. | ✅ | `tests/test_recovery.cpp`, `tests/test_recovery_assets.cpp` (thief scenario, veto key, many random blocks keep the supply exact). |
-| 15 | RWA asset record. | ⚠️ | Registry, registration and transfer are tested (`tests/test_asset_registry.cpp`, `tests/test_asset_transfer.cpp`, `tests/test_node_rwa.cpp`). It is a record on the chain, not legal title or a complete RWA platform. |
+| 15 | RWA asset record. | ⚠️ | Registry, registration, transfer, recovery carrying the assets, CLI (`--register-asset`, `--transfer-asset`, `--sign-asset-transfer`) and `GET /assets` are tested (`tests/test_asset_registry.cpp`, `tests/test_asset_transfer.cpp`, `tests/test_recovery_assets.cpp`, `tests/test_node_rwa.cpp`, `tests/test_api_post_tx.cpp`). Since 2026-12-19 the explorer also shows the registry with the CURRENT owner of each asset, cross-checked on a chain the C++ core wrote (`asset_recovery.json` from `tests/gen_veto_demo.cpp`, `explorer/check_demos.js`). Still only a record on the chain: it is not legal title, only a document hash is stored, there is no sale/escrow/approval, and a new transaction kind needs protocol 4 before the chain is public. |
 | 16 | Chunk large messages. | ✅ | `tests/test_net.cpp` (`n23_chunk_order_rejected` and the other chunking cases: order, bounds, reassembly). |
 | 17 | One writer per chain file. | ✅ | `tests/test_persist.cpp` (F10 process-level: a second writer fails at once; readers stay lock-free). |
 | 18 | A far-behind node can sync. | ⚠️ | Missing-block sync works in bounded batches of at most 200 blocks per exchange (`tests/test_peer_limits.cpp` budgets; `tests/test_hardening91.cpp` runs a real node with `--sync-budget-blocks 2000`). Speed and scale for a large lag are unmeasured. |
