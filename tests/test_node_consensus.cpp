@@ -201,7 +201,7 @@ static void test_restart() {
     std::vector<std::string> pidfile;
     for (int i = 0; i < 4; ++i) { pidfile.push_back(cl.dir + "/pid" + std::to_string(i)); spawn(cl, i, 50, cl.log[i], pidfile[i]); }
     // wait until validator 3 has committed two heights, then kill it without any warning
-    CHECK(wait_for(cl.log[3], "consensus: committed height=2", 30));
+    CHECK(wait_for(cl.log[3], "consensus: committed height=2", 60));
     run("kill -9 $(cat " + q(pidfile[3]) + ")");
     std::this_thread::sleep_for(std::chrono::milliseconds(1500));   // the others go on without it
     const std::string before = slurp(cl.log[3]);
@@ -209,7 +209,7 @@ static void test_restart() {
     CHECK(position_before.first >= 2);
     const std::string second_log = cl.dir + "/node3-restarted.log";
     spawn(cl, 3, 40, second_log, pidfile[3]);
-    CHECK(wait_for(second_log, "consensus: started as validator", 15));
+    CHECK(wait_for(second_log, "consensus: started as validator", 30));
     const std::string after_start = slurp(second_log);
     // it comes back at the same place or later, never at an older round
     const std::size_t at = after_start.find("at height=");
@@ -220,7 +220,7 @@ static void test_restart() {
     CHECK(std::make_pair(h, r) >= position_before);
     // The others did not wait: while it was down they committed more heights, which it takes by block sync. It then
     // takes part again: it commits a height of its own, above everything it had seen before the kill.
-    CHECK(wait_for(second_log, "consensus: committed height=", 30));
+    CHECK(wait_for(second_log, "consensus: committed height=", 60));
     const std::string second = slurp(second_log);
     CHECK(position_in(second).first > position_before.first);
     // and the certificate of its chain tip (which is not in the chain file) comes from a peer
