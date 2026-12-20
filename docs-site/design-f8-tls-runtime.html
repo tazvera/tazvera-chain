@@ -1,18 +1,24 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TLS Runtime Integration Design (F8) · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
 :root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
---mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
 @media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
 a{color:inherit}p{margin:0 0 1em}
 header{border-bottom:1px solid var(--line);background:var(--bg)}
 .bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 16px/1 var(--brand);letter-spacing:.04em}
 .logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
 .bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
 .lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
-aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
 aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
 aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
 article{padding:36px 0 80px;min-width:0}

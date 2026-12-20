@@ -22,8 +22,30 @@ for h in hrefs:
     if h.startswith("/") and h != "/": bad.append("local page that does not exist: " + h)
 # 4. each site links to the others (and back): all four sites appear in the footer/menu/cards
 for k, s in M["sites"].items():
-    if k != "chain" and s["url"] not in hrefs: bad.append("no link to " + k)
-if "<script" in page.lower(): bad.append("script tag")
+    if k != "chain" and s.get("live", True) and s["url"] not in hrefs: bad.append("no link to " + k)
+    if not s.get("live", True) and s["url"] in hrefs: bad.append("site not live but linked: " + k)
+# 4b. one inline script only (the language switch); no script from outside
+scripts = re.findall(r"<script\b([^>]*)>", page, re.I)
+if len(scripts) != 1 or "src" in scripts[0].lower(): bad.append("expected exactly one inline script, found %r" % scripts)
+# 4c. every English text has a Hindi twin, and the Hindi is real Devanagari unless it is a name
+en = re.findall(r'<span lang="en">(.*?)</span><span lang="hi">(.*?)</span>', page)
+if len(en) != page.count('<span lang="en">') or len(en) != page.count('<span lang="hi">'): bad.append("English/Hindi spans are not paired")
+for a, h in en:
+    if not h.strip(): bad.append("empty Hindi for: " + a)
+    elif not re.search(r"[\u0900-\u097F]", h) and h != a and not re.fullmatch(r"[\w\-/ .]+", h): bad.append("Hindi without Devanagari: " + h)
+if 'localStorage.setItem' not in page or 'try{localStorage.setItem' not in page: bad.append("language choice is not remembered inside try/catch")
+if "EN</button>" not in page or "हिं</button>" not in page: bad.append("language switch missing")
+# 4d. fonts: all from our own folder, each with its licence, the agreed families only
+urls = re.findall(r"url\(([^)]+)\)", page)
+for u in urls:
+    if not u.startswith("fonts/") or not (here / u).exists(): bad.append("font not in site/fonts: " + u)
+if re.search(r"https?://[^\"' )]*(fonts\.g|gstatic|typekit)", page): bad.append("font from an outside server")
+for fam in re.findall(r'font-family:"([^"]+)"', page):
+    if fam not in ("Space Grotesk", "Unbounded", "IBM Plex Mono", "Mukta"): bad.append("font family not agreed: " + fam)
+if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
+for lic in ("unbounded", "spacegrotesk", "ibmplexmono", "mukta"):
+    if not (here / "fonts" / ("OFL-%s.txt" % lic)).exists(): bad.append("licence file missing: " + lic)
+if not re.search(r"\.brand span\{font:700 17px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
 # 5. contrast
 def lum(c):
     r = [int(c[i:i+2], 16) / 255 for i in (1, 3, 5)]

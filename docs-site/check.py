@@ -9,6 +9,8 @@ bad = []
 if before != after: bad.append("docs-site is not up to date: run docs-site/build.py")
 for name, page in after.items():
     if "<script" in page.lower(): bad.append(name + ": script")
+    for u in re.findall(r"url\(([^)]+)\)", page):
+        if not (here / u).exists(): bad.append(name + ": font missing " + u)
     if "https://tazvera.com/" not in page: bad.append(name + ": no link back to tazvera.com")
     for h in re.findall(r'href="([^"]+)"', page):
         if re.match(r"(https?:|mailto:)", h): continue

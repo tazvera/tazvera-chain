@@ -1,39 +1,190 @@
 {
-  "_note": "Single source for the menu and footer. An entry is drawn only when live is true: a button that leads nowhere is not drawn. Flip live when the page exists.",
-  "sites": {
-    "chain":    {"name": "Chain",    "url": "https://tazvera.com/"},
-    "wallet":   {"name": "Wallet",   "url": "https://app.tazvera.com/"},
-    "explorer": {"name": "Explorer", "url": "https://explorer.tazvera.com/"},
-    "docs":     {"name": "Docs",     "url": "https://docs.tazvera.com/"}
+ "_note": "Single source for the menu and footer. An entry is drawn only when live is true: a button that leads nowhere is not drawn. Flip live when the page exists. A site-level live:false (docs) hides its cards too. Flip docs to true when docs.tazvera.com answers.",
+ "sites": {
+  "chain": {
+   "name": "Chain",
+   "url": "https://tazvera.com/",
+   "name_hi": "चेन"
   },
-  "groups": [
-    {"label": "Chain", "items": [
-      {"title": "Overview", "note": "What the chain is", "url": "#chain", "live": true},
-      {"title": "Consensus", "note": "Validators and commit certificates", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md", "live": true},
-      {"title": "Assets", "note": "Register and transfer by hash", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md", "live": true},
-      {"title": "Tokenomics", "note": "Coin identity", "url": "/tokenomics", "live": false}
-    ]},
-    {"label": "Wallet", "items": [
-      {"title": "Web wallet", "note": "Open in the browser", "url": "https://app.tazvera.com/", "live": true},
-      {"title": "Wallet source", "note": "tazvera-wallet", "url": "https://github.com/tazvera/tazvera-wallet", "live": true},
-      {"title": "Android app", "note": "APK download", "url": "/wallet", "live": false}
-    ]},
-    {"label": "Network", "items": [
-      {"title": "Explorer", "note": "Look up a chain file", "url": "https://explorer.tazvera.com/", "live": true},
-      {"title": "Run a node", "note": "Devnet node guide", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md", "live": true},
-      {"title": "Testnet", "note": "Checklist and results", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md", "live": true},
-      {"title": "Validators", "note": "Join the validator set", "url": "/validators", "live": false}
-    ]},
-    {"label": "Build", "items": [
-      {"title": "Docs", "note": "All documentation", "url": "https://docs.tazvera.com/", "live": true},
-      {"title": "Node API", "note": "HTTP endpoints", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md", "live": true},
-      {"title": "Source code", "note": "tazvera-chain", "url": "https://github.com/tazvera/tazvera-chain", "live": true},
-      {"title": "Security", "note": "Reporting and notes", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md", "live": true}
-    ]}
-  ],
-  "top_links": [
-    {"title": "Docs", "url": "https://docs.tazvera.com/", "live": true},
-    {"title": "Blog", "url": "/blog", "live": false}
-  ],
-  "cta": {"primary": "wallet", "secondary": "explorer"}
+  "wallet": {
+   "name": "Wallet",
+   "url": "https://app.tazvera.com/",
+   "name_hi": "वॉलेट"
+  },
+  "explorer": {
+   "name": "Explorer",
+   "url": "https://explorer.tazvera.com/",
+   "name_hi": "एक्सप्लोरर"
+  },
+  "docs": {
+   "name": "Docs",
+   "url": "https://docs.tazvera.com/",
+   "name_hi": "डॉक्स",
+   "live": false
+  }
+ },
+ "groups": [
+  {
+   "label": "Chain",
+   "items": [
+    {
+     "title": "Overview",
+     "note": "What the chain is",
+     "url": "#chain",
+     "live": true,
+     "title_hi": "ओवरव्यू",
+     "note_hi": "चेन क्या है"
+    },
+    {
+     "title": "Consensus",
+     "note": "Validators and commit certificates",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md",
+     "live": true,
+     "title_hi": "कंसेंसस",
+     "note_hi": "वैलिडेटर और कमिट सर्टिफ़िकेट"
+    },
+    {
+     "title": "Assets",
+     "note": "Register and transfer by hash",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md",
+     "live": true,
+     "title_hi": "एसेट्स",
+     "note_hi": "हैश से रजिस्टर और ट्रांसफ़र"
+    },
+    {
+     "title": "Tokenomics",
+     "note": "Coin identity",
+     "url": "/tokenomics",
+     "live": false,
+     "title_hi": "टोकनॉमिक्स",
+     "note_hi": "कॉइन की पहचान"
+    }
+   ],
+   "label_hi": "चेन"
+  },
+  {
+   "label": "Wallet",
+   "items": [
+    {
+     "title": "Web wallet",
+     "note": "Open in the browser",
+     "url": "https://app.tazvera.com/",
+     "live": true,
+     "title_hi": "वेब वॉलेट",
+     "note_hi": "ब्राउज़र में खोलें"
+    },
+    {
+     "title": "Wallet source",
+     "note": "tazvera-wallet",
+     "url": "https://github.com/tazvera/tazvera-wallet",
+     "live": true,
+     "title_hi": "वॉलेट सोर्स",
+     "note_hi": "tazvera-wallet"
+    },
+    {
+     "title": "Android app",
+     "note": "APK download",
+     "url": "/wallet",
+     "live": false,
+     "title_hi": "एंड्रॉइड ऐप",
+     "note_hi": "APK डाउनलोड"
+    }
+   ],
+   "label_hi": "वॉलेट"
+  },
+  {
+   "label": "Network",
+   "items": [
+    {
+     "title": "Explorer",
+     "note": "Look up a chain file",
+     "url": "https://explorer.tazvera.com/",
+     "live": true,
+     "title_hi": "एक्सप्लोरर",
+     "note_hi": "चेन फ़ाइल जाँचें"
+    },
+    {
+     "title": "Run a node",
+     "note": "Devnet node guide",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md",
+     "live": true,
+     "title_hi": "नोड चलाएँ",
+     "note_hi": "डेवनेट नोड गाइड"
+    },
+    {
+     "title": "Testnet",
+     "note": "Checklist and results",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md",
+     "live": true,
+     "title_hi": "टेस्टनेट",
+     "note_hi": "चेकलिस्ट और नतीजे"
+    },
+    {
+     "title": "Validators",
+     "note": "Join the validator set",
+     "url": "/validators",
+     "live": false,
+     "title_hi": "वैलिडेटर",
+     "note_hi": "वैलिडेटर सेट में शामिल हों"
+    }
+   ],
+   "label_hi": "नेटवर्क"
+  },
+  {
+   "label": "Build",
+   "items": [
+    {
+     "title": "Docs",
+     "note": "All documentation",
+     "url": "https://docs.tazvera.com/",
+     "live": false,
+     "title_hi": "डॉक्स",
+     "note_hi": "सारे दस्तावेज़"
+    },
+    {
+     "title": "Node API",
+     "note": "HTTP endpoints",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md",
+     "live": true,
+     "title_hi": "नोड API",
+     "note_hi": "HTTP एंडपॉइंट"
+    },
+    {
+     "title": "Source code",
+     "note": "tazvera-chain",
+     "url": "https://github.com/tazvera/tazvera-chain",
+     "live": true,
+     "title_hi": "सोर्स कोड",
+     "note_hi": "tazvera-chain"
+    },
+    {
+     "title": "Security",
+     "note": "Reporting and notes",
+     "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md",
+     "live": true,
+     "title_hi": "सुरक्षा",
+     "note_hi": "रिपोर्टिंग और नोट्स"
+    }
+   ],
+   "label_hi": "डेवलपर"
+  }
+ ],
+ "top_links": [
+  {
+   "title": "Docs",
+   "url": "https://docs.tazvera.com/",
+   "live": false,
+   "title_hi": "डॉक्स"
+  },
+  {
+   "title": "Blog",
+   "url": "/blog",
+   "live": false,
+   "title_hi": "ब्लॉग"
+  }
+ ],
+ "cta": {
+  "primary": "wallet",
+  "secondary": "explorer"
+ }
 }
