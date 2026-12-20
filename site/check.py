@@ -45,7 +45,7 @@ for fam in re.findall(r'font-family:"([^"]+)"', page):
 if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
 for lic in ("unbounded", "spacegrotesk", "ibmplexmono", "mukta"):
     if not (here / "fonts" / ("OFL-%s.txt" % lic)).exists(): bad.append("licence file missing: " + lic)
-if not re.search(r"\.brand span\{font:700 17px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
+if not re.search(r"\.brand span\{font:700 19px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
 # 5. contrast
 def lum(c):
     r = [int(c[i:i+2], 16) / 255 for i in (1, 3, 5)]
@@ -54,12 +54,10 @@ def lum(c):
 def ratio(a, b):
     x, y = sorted((lum(a), lum(b)), reverse=True); return (x + .05) / (y + .05)
 css = re.search(r"<style>(.*)</style>", page, re.S).group(1)
-dark = dict(re.findall(r"--(\w[\w-]*):(#[0-9A-Fa-f]{6})", css.split("@media")[0]))
-light = dict(dark); light.update(dict(re.findall(r"--(\w[\w-]*):(#[0-9A-Fa-f]{6})", re.search(r"prefers-color-scheme:light\)\{:root\{(.*?)\}\}", css).group(1))))
-for name, t in (("dark", dark), ("light", light)):
-    for fg, bg in (("ink", "bg"), ("mute", "bg"), ("mute", "bg2"), ("accent", "bg"), ("accent", "bg2"), ("on-accent", "accent")):
-        r = ratio(t[fg], t[bg])
-        if r < 4.5: bad.append(f"{name}: {fg} on {bg} = {r:.2f}")
-        print(f"{name:5} {fg:9} on {bg:6} {r:5.2f}")
+tok = dict(re.findall(r"--([\w-]+):(#[0-9A-Fa-f]{6})", css.split("}")[ [k for k, x in enumerate(css.split("}")) if "--bg:" in x][0] ]))
+for fg, bg in (("white", "bg"), ("white", "surface"), ("muted", "bg"), ("muted", "surface"), ("orange", "bg"), ("orange", "surface"), ("glow", "bg"), ("glow", "surface")):
+    r = ratio(tok[fg], tok[bg])
+    if r < 4.5: bad.append(f"{fg} on {bg} = {r:.2f}")
+    print(f"{fg:7} on {bg:8} {r:5.2f}")
 print("\n".join(bad) or "site checks passed")
 sys.exit(1 if bad else 0)

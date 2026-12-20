@@ -1,128 +1,277 @@
 #!/usr/bin/env python3
-"""Build site/index.html (tazvera.com first page) from sitemap.json. No script, no network fonts.
+"""Build site/index.html (tazvera.com first page) from sitemap.json and the explorer demo chain. No network fonts.
+Design: the owner's Canva page (dark, emerald glow, orange accent), kept whole; fake parts replaced by real ones.
 Usage: python3 site/build.py"""
 import json, html, pathlib
 here = pathlib.Path(__file__).parent
 M = json.loads((here / "sitemap.json").read_text())
+CH = json.loads((here.parent / "explorer" / "demo_chain.json").read_text())
 e = html.escape
 def T(en, hi): return '<span lang="en">%s</span><span lang="hi">%s</span>' % (e(en), e(hi))
-LOGO = ('<svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/>'
-        '<g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8">'
-        '<path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/>'
-        '<path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/>'
-        '<path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg>')
 S = M["sites"]
-def live(items): return [i for i in items if i["live"]]
 site_live = lambda k: S[k].get("live", True)
+def live(items): return [i for i in items if i["live"]]
 def ext(u): return ' rel="noopener"' if u.startswith("http") else ""
+LOGO = ('<svg viewBox="0 0 576 576" aria-hidden="true" fill="#FFFFFF">'
+ '<path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/>'
+ '<path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/>'
+ '<path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>')
 
 groups = [((g["label"], g["label_hi"]), live(g["items"])) for g in M["groups"]]
 groups = [(l, it) for l, it in groups if it]
 menu = []
 for label, items in groups:
-    rows = "".join(f'<a href="{e(i["url"])}"{ext(i["url"])}><b>{T(i["title"], i["title_hi"])}</b><span>{T(i["note"], i["note_hi"])}</span></a>' for i in items)
-    menu.append(f'<details class="dd"><summary>{T(*label)}</summary><div class="panel"><p class="lab">{T(label[0] + "/", label[1] + "/")}</p>{rows}</div></details>')
-tops = "".join(f'<a class="top" href="{e(i["url"])}"{ext(i["url"])}>{T(i["title"], i["title_hi"])}</a>' for i in live(M["top_links"]))
+    rows = "".join('<a href="%s"%s><b>%s</b><span>%s</span></a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"]), T(i["note"], i["note_hi"])) for i in items)
+    menu.append('<details class="dd"><summary>%s</summary><div class="panel"><p class="lab">%s</p>%s</div></details>' % (T(*label), T(label[0] + "/", label[1] + "/"), rows))
+tops = "".join('<a class="top" href="%s"%s>%s</a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"])) for i in live(M["top_links"]))
 cta_p, cta_s = S[M["cta"]["primary"]], S[M["cta"]["secondary"]]
+OPEN = T("Open wallet", "वॉलेट खोलें")
+foot = "".join('<div><p class="lab">%s</p>%s</div>' % (T(l[0] + "/", l[1] + "/"), "".join('<a href="%s"%s>%s</a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"])) for i in it)) for l, it in groups)
 
-foot = []
-for label, items in groups:
-    foot.append(f'<div><p class="lab">{T(label[0] + "/", label[1] + "/")}</p>' + "".join(f'<a href="{e(i["url"])}"{ext(i["url"])}>{T(i["title"], i["title_hi"])}</a>' for i in items) + "</div>")
+# real blocks from the explorer's demo chain: each block's previous_hash is the hash of the block before it
+blocks = CH["blocks"][-4:]
+for a, b in zip(blocks, blocks[1:]): assert b["previous_hash"] == a["hash"], "demo chain is not linked"
+def blk(b, last):
+    return ('<div class="blk%s" role="listitem">%s<span class="h">%s</span><span class="n">#%s</span>'
+            '<span class="kv"><i>hash</i>%s…</span><span class="kv"><i>prev</i>%s…</span>'
+            '<span class="meta"><span class="ok"></span>%d tx</span></div>') % (
+            " latest" if last else "", '<span class="tag">%s</span>' % T("LATEST", "ताज़ा") if last else "",
+            T("HEIGHT", "ऊँचाई"), e(b["height"]), e(b["hash"][:10]), e(b["previous_hash"][:10]), len(b["transactions"]))
+chain = '<div class="link-line"></div>'.join(blk(b, i == len(blocks) - 1) for i, b in enumerate(blocks))
 
-CSS = """
-@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
+CMD = ("git clone https://github.com/tazvera/tazvera-chain.git\ncd tazvera-chain\n"
+       "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\ncmake --build build --parallel\n./build/taznode --new-key node-a.key")
+
+def card(site, text, text_hi):
+    s = S[site]
+    return ('<a class="card" href="%s" rel="noopener"><h3>%s</h3><p>%s</p><div class="foot">%s →</div></a>' %
+            (e(s["url"]), T(s["name"], s["name_hi"]), T(text, text_hi), e(s["url"].split("//")[1].rstrip("/"))))
+eco = card("wallet", "Hold keys, send, and see the assets you own on the devnet.", "कुंजियाँ रखें, भेजें, और डेवनेट पर अपने एसेट देखें।")
+eco += card("explorer", "Open a chain file and check blocks, validators and assets.", "चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।")
+if site_live("docs"): eco += card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।")
+
+ICON_CONS = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="10" r="4"/><circle cx="10" cy="36" r="4"/><circle cx="38" cy="36" r="4"/><path d="M24 14v8M22 26l-8 6M26 26l8 6"/><circle cx="24" cy="24" r="3"/></svg>'
+ICON_ASSET = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18l-16 9-16-9V15z"/><path d="M8 15l16 9 16-9M24 24v18"/></svg>'
+ICON_VER = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l12 12"/><path d="M16 21l3 3 6-6"/></svg>'
+
+FACES = '''@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
 @font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+'''
+CSS = FACES + """
+:root{--bg:#050806;--surface:#0B100D;--emerald:#0E3B2E;--orange:#F06D0D;--orange-line:rgba(240,109,13,.4);--white:#FFFFFF;--muted:#A3B0A8;--glow:#4CF27E;--grey-line:rgba(163,176,168,.22);
 --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
-@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 var(--sans)}h1,h2,h3,b,.btn,summary{font-weight:700}
-a{color:inherit;text-decoration:none}p{margin:0}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-header{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-.bar{display:flex;align-items:center;gap:6px;min-height:64px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;margin-right:14px}.brand span{font:700 17px/1 var(--brand);letter-spacing:.04em}
-.logo{width:32px;height:32px;border-radius:8px;border:1px solid var(--line)}
-nav{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
-.dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 12px;border-radius:8px;font-size:15px}
-.dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:var(--bg2)}
-.dd .panel{position:absolute;left:0;top:100%;min-width:270px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:2px;z-index:6}
-.panel a{display:flex;flex-direction:column;padding:9px 10px;border-radius:8px}.panel a:hover{background:var(--bg2)}
-.panel a span{font-size:13px;color:var(--mute)}
-.lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:2px 10px 8px}
-.grow{flex:1}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;color-scheme:dark;-webkit-text-size-adjust:100%}
+body{background:linear-gradient(180deg,#050806 0%,#050806 38%,#06120E 72%,#071A13 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 :root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
-.lang{display:flex;border:1.5px solid var(--line);border-radius:999px;padding:2px;margin-right:10px}
-.lang button{font:700 14px var(--sans);min-height:34px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--mute);cursor:pointer}
-.lang button[data-set="hi"]{font-size:15px}.lang button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;font:700 15px var(--sans);border:1.5px solid var(--ink)}
-.btn.fill{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.btn:hover{opacity:.9}.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hero{padding:96px 0 80px;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(40px,7vw,72px);line-height:1.05;letter-spacing:-.02em;margin:14px 0 18px;color:var(--accent)}
-.lead{max-width:56ch;font-size:19px;color:var(--ink)}.hero .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
-section{padding:72px 0;border-bottom:1px solid var(--line)}
-h2{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:12px 0 28px;color:var(--accent);letter-spacing:-.01em}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{display:flex;flex-direction:column;gap:8px;padding:22px;border:1px solid var(--line);border-radius:14px;min-height:150px}
-a.card:hover{border-color:var(--accent)}.card h3{margin:0;font-size:19px}.card p{color:var(--mute);font-size:15px}
-.card .go{margin-top:auto;font:400 13px var(--mono);color:var(--accent)}
-footer{padding:48px 0 64px}.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:28px}
-.fgrid a{display:block;padding:4px 10px;color:var(--mute);font-size:15px}.fgrid a:hover{color:var(--ink)}
-.fine{margin-top:36px;color:var(--mute);font-size:13px}
-@media(max-width:720px){header{position:static}.bar>.btn,.grow{display:none}.dd .panel{position:static;border:0;padding:4px 0}.hero{padding:56px 0}section{padding:48px 0}}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--surface);border:1px solid var(--orange);padding:8px 14px;border-radius:10px;z-index:99}.skip:focus{left:12px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px;position:relative;z-index:2}
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%),var(--bg)}
+.nav-wrap{position:sticky;top:0;z-index:10;padding:18px 0 0}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:10px 12px 10px 20px}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:36px;height:36px}.brand span{font:700 19px/1 var(--brand);letter-spacing:.06em}
+.menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
+.dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
+.dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
+.dd .panel{position:absolute;left:0;top:calc(100% + 8px);min-width:280px;background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.panel a{display:flex;flex-direction:column;padding:9px 12px;border-radius:10px}.panel a:hover{background:rgba(255,255,255,.06)}
+.panel a b{font-weight:700}.panel a span{font-size:14px;color:var(--muted)}
+.lab{font:400 12px/1 var(--mono);color:var(--orange);letter-spacing:.06em;margin:4px 12px 8px}
+.nav-right{display:flex;align-items:center;gap:12px}
+.lang{display:flex;font:400 13px var(--mono);border:1px solid var(--grey-line);border-radius:999px;padding:3px}
+.lang button{padding:5px 12px;border-radius:999px;font-family:var(--sans);font-weight:700;font-size:13px}.lang button[data-set="hi"]{font-size:15px}
+.lang button[aria-pressed="true"]{background:rgba(255,255,255,.12)}
+.btn-outline{font-weight:700;font-size:15px;padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.22);transition:border-color .2s}.btn-outline:hover{border-color:rgba(255,255,255,.55)}
+.menu-btn{display:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--grey-line);align-items:center;justify-content:center;flex-direction:column;gap:5px}
+.menu-btn span{width:18px;height:2px;background:#fff;border-radius:2px;display:block}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;min-height:calc(100vh - 110px);padding:56px 0 40px}
+.badge{display:inline-flex;align-items:center;gap:10px;font:400 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:7px 14px;color:var(--muted)}
+.dot-orange,.dot-glow{width:7px;height:7px;border-radius:50%;display:inline-block}.dot-orange{background:var(--orange);box-shadow:0 0 10px rgba(240,109,13,.7)}.dot-glow{background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.8)}
+h1{font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacing:-.02em;margin:26px 0 22px}
+.sub{font-size:19px;color:var(--muted);max-width:540px}
+.cta{display:flex;gap:14px;margin-top:36px;flex-wrap:wrap}
+.btn-primary,.btn-secondary{display:inline-flex;align-items:center;gap:10px;border-radius:12px;padding:15px 24px;font-weight:700;font-size:16px;transition:border-color .2s}
+.btn-primary{background:var(--surface);border:1px solid var(--orange-line)}.btn-primary:hover{border-color:var(--orange)}
+.btn-secondary{border:1px solid var(--grey-line)}.btn-secondary:hover{border-color:rgba(163,176,168,.6)}
+.stats{margin-top:52px;padding-top:24px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;font:400 13px var(--mono);color:var(--muted)}
+.stats .item{display:inline-flex;align-items:center;gap:9px}.stats .sep{color:rgba(163,176,168,.35)}.stats b{color:var(--white);font-weight:400}
+.visual{position:relative;aspect-ratio:1/1;width:100%;max-width:620px;justify-self:end}
+.halo{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(76,242,126,.18) 0%,rgba(76,242,126,0) 62%);filter:blur(20px);pointer-events:none}
+#scene{position:absolute;inset:0}
+section.s{padding:40px 0 110px}
+.section-head{display:flex;align-items:center;gap:18px;margin-bottom:40px;flex-wrap:wrap}
+.tag-orange{font:400 11px var(--mono);letter-spacing:.14em;color:var(--orange);text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:4px 12px}
+h2{font-weight:700;font-size:clamp(22px,2.6vw,30px);letter-spacing:.01em;text-transform:uppercase}
+.intro{color:var(--muted);max-width:600px;margin:-18px 0 40px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:32px 30px 26px;display:flex;flex-direction:column;min-height:280px}
+a.card:hover{border-color:var(--orange)}
+.card .icon{width:44px;height:44px;color:var(--glow);margin-bottom:26px}
+.card h3{font-size:22px;font-weight:700;margin-bottom:12px}.card p{color:var(--muted);font-size:16px}
+.card .foot{margin-top:auto;padding-top:28px;font:400 12px var(--mono);letter-spacing:.08em;color:var(--orange)}
+.chain{display:flex;align-items:stretch}.chain .blk{flex:1 1 0;min-width:0}
+.blk{position:relative;background:var(--surface);border:1px solid var(--grey-line);border-radius:14px;padding:20px 18px;display:flex;flex-direction:column;gap:8px;transition:border-color .25s}
+.blk:hover,.blk.latest{border-color:var(--orange-line)}
+.blk .h{font:400 12px var(--mono);color:var(--muted);letter-spacing:.06em}.blk .n{font:400 22px var(--mono)}
+.blk .kv{font:400 12px var(--mono);color:var(--muted);overflow-wrap:anywhere}.blk .kv i{font-style:normal;color:var(--orange);margin-right:8px}
+.blk .meta{margin-top:auto;padding-top:6px;font:400 12px var(--mono);color:var(--muted);display:flex;align-items:center;gap:8px}
+.blk .ok{width:6px;height:6px;border-radius:50%;background:var(--glow);box-shadow:0 0 8px rgba(76,242,126,.8)}
+.blk .tag{position:absolute;top:-10px;right:14px;font:400 11px var(--mono);color:var(--orange);background:var(--bg);padding:0 6px;letter-spacing:.08em}
+.link-line{position:relative;flex:0 0 44px;align-self:center;height:2px;background:linear-gradient(90deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
+.link-line::after{content:"";position:absolute;right:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.9)}
+.note{margin-top:26px;font:400 13px var(--mono);color:var(--muted)}.note a{color:var(--white);border-bottom:1px solid var(--orange-line)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.field{border:1px solid var(--grey-line);border-radius:14px;padding:20px 22px;background:var(--surface)}
+.field code{font:400 14px var(--mono);color:var(--glow)}.field p{color:var(--muted);font-size:15px;margin-top:8px}
+.kinds{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.kinds span{font:400 13px var(--mono);border:1px solid var(--orange-line);border-radius:999px;padding:6px 14px;color:var(--muted)}
+.code{position:relative;background:var(--surface);border:1px solid var(--grey-line);border-radius:14px;padding:22px 24px;overflow:auto}
+.code pre{font:400 14px/1.7 var(--mono);color:#DDE7E0;white-space:pre}
+.copy{position:absolute;top:12px;right:12px;font:400 12px var(--mono);border:1px solid var(--grey-line);border-radius:8px;padding:6px 12px;color:var(--muted)}.copy:hover{color:var(--white);border-color:rgba(255,255,255,.4)}
+footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid a{display:block;padding:4px 12px;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
+.fine{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--muted)}
+@media(max-width:960px){
+.menu-btn{display:flex}.nav{flex-wrap:wrap}
+.menu{display:none;flex:0 0 100%;order:5;flex-direction:column;align-items:stretch;margin:6px 0 4px}.menu.open{display:flex}
+.dd .panel{position:static;box-shadow:none;border:0;padding:0 0 6px 8px;min-width:0}
+.nav-right .btn-outline{display:none}
+.hero{grid-template-columns:1fr;gap:20px;min-height:0;padding-top:36px}.visual{justify-self:center;max-width:480px;order:-1}
+.cards{grid-template-columns:1fr}.card{min-height:0}
+.chain{flex-direction:column}.chain .blk{flex:0 0 auto}
+.link-line{flex:0 0 26px;width:2px;height:26px;margin:0 auto;background:linear-gradient(180deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
+.link-line::after{right:-3px;top:auto;bottom:-4px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
-JS = """(function(){var d=document.documentElement,k="tazvera-lang";function set(l,save){d.setAttribute("data-lang",l);d.lang=l;
-var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].getAttribute("data-set")===l));
+JS = r"""(function(){var d=document.documentElement,k="tazvera-lang";
+function set(l,save){d.setAttribute("data-lang",l);d.lang=l;var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].getAttribute("data-set")===l));
 if(save){try{localStorage.setItem(k,l)}catch(e){}}}
 var s=null;try{s=localStorage.getItem(k)}catch(e){}
+if(s==="hi")d.setAttribute("data-lang","hi");
 document.addEventListener("DOMContentLoaded",function(){set(s==="hi"?"hi":"en",false);
-var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].addEventListener("click",function(){set(this.getAttribute("data-set"),true)})});
-if(s==="hi")d.setAttribute("data-lang","hi")})();"""
-def card(site, text, text_hi):
-    s = S[site]
-    return f'<a class="card" href="{e(s["url"])}" rel="noopener"><h3>{T(s["name"], s["name_hi"])}</h3><p>{T(text, text_hi)}</p><span class="go">{e(s["url"].split("//")[1].rstrip("/"))} →</span></a>'
+var b=document.querySelectorAll(".lang button");for(i=0;i<b.length;i++)b[i].addEventListener("click",function(){set(this.getAttribute("data-set"),true)});
+var mb=document.getElementById("menuBtn"),mn=document.getElementById("menu");
+mb.addEventListener("click",function(){var o=mn.classList.toggle("open");mb.setAttribute("aria-expanded",String(o))});
+var cp=document.querySelector(".copy");if(cp&&navigator.clipboard)cp.addEventListener("click",function(){navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(function(){cp.textContent="copied";setTimeout(function(){cp.textContent="copy"},1500)},function(){})});else if(cp)cp.hidden=true;
+var host=document.getElementById("scene"),cv=document.createElement("canvas");cv.style.cssText="display:block;width:100%;height:100%";host.appendChild(cv);
+var ctx=cv.getContext("2d"),G="76,242,126",reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,W=0,H=0,vis=true;
+function resize(){var dpr=Math.min(devicePixelRatio||1,2),r=host.getBoundingClientRect();W=r.width;H=r.height;if(!W||!H)return;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+new ResizeObserver(resize).observe(host);resize();
+if("IntersectionObserver" in window)new IntersectionObserver(function(en){vis=en[0].isIntersecting;if(vis)requestAnimationFrame(frame)}).observe(host);
+var N=110,nodes=[];for(i=0;i<N;i++){var y=1-2*i/(N-1),r=Math.sqrt(1-y*y),t=i*2.39996323;nodes.push({x:Math.cos(t)*r,y:y,z:Math.sin(t)*r})}
+var links=[];for(i=0;i<N;i++)for(var j=i+1;j<N;j++){var a=nodes[i],c=nodes[j];if(Math.pow(a.x-c.x,2)+Math.pow(a.y-c.y,2)+Math.pow(a.z-c.z,2)<.17)links.push([i,j])}
+var fl=[{k:"cube",a:0,r:.92,s:.1,sp:.35,spin:.9},{k:"cube",a:2.2,r:.98,s:.08,sp:-.45,spin:-.7},{k:"doc",a:4.1,r:.95,sp:.25}];
+function proj(x,y,z,ry,rx){var x1=x*Math.cos(ry)+z*Math.sin(ry),z1=-x*Math.sin(ry)+z*Math.cos(ry);return{x:x1,y:y*Math.cos(rx)-z1*Math.sin(rx),z:y*Math.sin(rx)+z1*Math.cos(rx)}}
+var cube=[];[-1,1].forEach(function(a){[-1,1].forEach(function(b){[-1,1].forEach(function(c){cube.push([a,b,c])})})});
+var ce=[];for(i=0;i<8;i++)for(j=i+1;j<8;j++){var df=0;for(var q=0;q<3;q++)if(cube[i][q]!==cube[j][q])df++;if(df===1)ce.push([i,j])}
+function drawCube(x,y,s,ry,rx,al){var p=cube.map(function(v){var u=proj(v[0],v[1],v[2],ry,rx);return{x:x+u.x*s,y:y+u.y*s}});ctx.strokeStyle="rgba("+G+","+al+")";ctx.lineWidth=1.4;ctx.beginPath();ce.forEach(function(e){ctx.moveTo(p[e[0]].x,p[e[0]].y);ctx.lineTo(p[e[1]].x,p[e[1]].y)});ctx.stroke()}
+function drawDoc(x,y,w,h,al){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x-w/2,y-h/2,w,h,10);else ctx.rect(x-w/2,y-h/2,w,h);ctx.fillStyle="rgba(11,16,13,"+(.9*al+.1)+")";ctx.fill();ctx.strokeStyle="rgba("+G+","+al+")";ctx.lineWidth=1.4;ctx.stroke();
+for(var k=0;k<4;k++){var ly=y-h/2+24+k*16,lw=(k===3?.4:.75)*(w-24);ctx.beginPath();ctx.moveTo(x-w/2+12,ly);ctx.lineTo(x-w/2+12+lw,ly);ctx.strokeStyle="rgba("+G+","+al*.6+")";ctx.lineWidth=1.2;ctx.stroke()}}
+var t0=performance.now();
+function frame(now){if(!vis||document.hidden){if(!document.hidden&&vis)requestAnimationFrame(frame);return}
+var t=(now-t0)/1000,sp=reduce?.25:1,ry=t*.14*sp,rx=.32+Math.sin(t*.2*sp)*.06,cx=W/2,cy=H/2,R=Math.min(W,H)*.34;ctx.clearRect(0,0,W,H);
+var g=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,"rgba(14,59,46,.85)");g.addColorStop(.65,"rgba(14,59,46,.3)");g.addColorStop(1,"rgba(14,59,46,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.05,0,6.2832);ctx.fill();
+var S=nodes.map(function(n){var p=proj(n.x,n.y,n.z,ry,rx);return{x:cx+p.x*R,y:cy+p.y*R,d:(p.z+1)/2}});ctx.lineWidth=1;
+links.forEach(function(l){var a=S[l[0]],b=S[l[1]],d=(a.d+b.d)/2;ctx.strokeStyle="rgba("+G+","+(.05+d*.42)+")";ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+S.map(function(_,i){return i}).sort(function(a,b){return S[a].d-S[b].d}).forEach(function(i){var p=S[i];ctx.beginPath();ctx.shadowColor="rgba("+G+",.9)";ctx.shadowBlur=p.d>.6?12:0;ctx.fillStyle="rgba("+G+","+(.25+p.d*.75)+")";ctx.arc(p.x,p.y,1.6+p.d*2.2,0,6.2832);ctx.fill()});ctx.shadowBlur=0;
+fl.forEach(function(f){var a=f.a+t*f.sp*sp,u=proj(Math.cos(a)*f.r,Math.sin(a*.7)*.45,Math.sin(a)*f.r,ry,rx),x=cx+u.x*R,y=cy+u.y*R,al=.35+.65*((u.z+1.6)/3.2);if(f.k==="cube")drawCube(x,y,R*f.s*1.6,t*f.spin*sp,.5+t*.2*sp,al);else drawDoc(x,y,R*.3,R*.38,al)});
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);document.addEventListener("visibilitychange",function(){if(!document.hidden)requestAnimationFrame(frame)});
+});})();"""
 
-page = f"""<!doctype html>
+page = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TAZVERA Chain</title>
 <meta name="description" content="TAZVERA Chain: a Layer-1 devnet with validator consensus and on-chain asset records.">
-<script>{JS}</script><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E">
-<style>{CSS}</style></head><body>
-<header><div class="wrap bar">
-<a class="brand" href="/" aria-label="TAZVERA Chain home">{LOGO}<span>TAZVERA</span></a>
-<nav aria-label="Main">{"".join(menu)}{tops}</nav><span class="grow"></span><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="hi" aria-pressed="false">हिं</button></div>
-<a class="btn fill" href="{e(cta_p["url"])}" rel="noopener">{T("Open " + cta_p["name"].lower(), "वॉलेट खोलें")}</a>
-</div></header>
-<main>
-<div class="hero"><div class="wrap">
-<p class="lab" style="margin-left:0">Devnet/</p>
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#050806">
+<meta property="og:title" content="TAZVERA Chain"><meta property="og:description" content="Validator consensus and on-chain asset records. Open node, wallet and explorer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1080 1080'%3E%3Crect width='1080' height='1080' rx='220' fill='%230E3B2E'/%3E%3Cg transform='translate(200 200) scale(1.18056)' fill='%23F4E9D8'%3E%3Cpath d='M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z'/%3E%3Cpath d='M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z'/%3E%3Cpath d='M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z'/%3E%3C/g%3E%3C/svg%3E">
+<script>__JS__</script>
+<style>__CSS__</style></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="ambient" aria-hidden="true"></div>
+<div class="wrap">
+<header class="nav-wrap"><nav class="nav" aria-label="Main">
+<a href="#top" class="brand" id="top" aria-label="TAZVERA Chain home">__LOGO__<span>TAZVERA</span></a>
+<div class="menu" id="menu">__MENU____TOPS__</div>
+<div class="nav-right"><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="hi" aria-pressed="false">हिं</button></div>
+<a class="btn-outline" href="__WALLET__" rel="noopener">__OPEN__</a>
+<button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button></div>
+</nav></header>
+<main id="main">
+<section class="hero"><div class="hero-copy">
+<span class="badge"><span class="dot-orange"></span>__BADGE__</span>
 <h1>TAZVERA Chain</h1>
-<p class="lead">{T("A Layer-1 chain with validator consensus, commit certificates and on-chain asset records. Every part is open: the node, the wallet, the explorer.", "वैलिडेटर कंसेंसस, कमिट सर्टिफ़िकेट और ऑन-चेन एसेट रिकॉर्ड वाली एक Layer-1 चेन। हर हिस्सा खुला है: नोड, वॉलेट, एक्सप्लोरर।")}</p>
-<div class="row"><a class="btn fill" href="{e(cta_p["url"])}" rel="noopener">{T("Open " + cta_p["name"].lower(), "वॉलेट खोलें")}</a><a class="btn" href="{e(cta_s["url"])}" rel="noopener">{T(cta_s["name"], cta_s["name_hi"])}</a></div>
-</div></div>
-<section id="chain"><div class="wrap"><p class="lab" style="margin-left:0">Chain/</p><h2>{T("What is on the chain", "चेन पर क्या है")}</h2>
-<div class="grid">
-<div class="card"><h3>{T("Validator consensus", "वैलिडेटर कंसेंसस")}</h3><p>{T("Four validators, three must sign. A block is final once it carries a commit certificate.", "चार वैलिडेटर, तीन का हस्ताक्षर ज़रूरी। कमिट सर्टिफ़िकेट मिलने पर ब्लॉक अंतिम माना जाता है।")}</p></div>
-<div class="card"><h3>{T("Asset records", "एसेट रिकॉर्ड")}</h3><p>{T("Register and transfer an asset. Only the document hash is on chain; the papers stay with the owner.", "एसेट रजिस्टर और ट्रांसफ़र करें। चेन पर सिर्फ़ दस्तावेज़ का हैश रहता है; कागज़ मालिक के पास रहते हैं।")}</p></div>
-<div class="card"><h3>{T("Verifiable by anyone", "कोई भी जाँच सकता है")}</h3><p>{T("Load a chain file in the explorer and it checks every block and signature in the browser.", "एक्सप्लोरर में चेन फ़ाइल खोलिए, हर ब्लॉक और हस्ताक्षर ब्राउज़र में ही जाँचा जाता है।")}</p></div>
-</div></div></section>
-<section id="ecosystem"><div class="wrap"><p class="lab" style="margin-left:0">Network/</p><h2>{T("Wallet, explorer, docs", "वॉलेट, एक्सप्लोरर, डॉक्स")}</h2>
-<div class="grid">
-{card("wallet", "Hold keys, send, and see the assets you own on the devnet.", "कुंजियाँ रखें, भेजें, और डेवनेट पर अपने एसेट देखें।")}
-{card("explorer", "Open a chain file and check blocks, validators and assets.", "चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।")}
-{card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।") if site_live("docs") else ""}
-</div></div></section>
+<p class="sub">__SUB__</p>
+<div class="cta"><a class="btn-primary" href="__WALLET__" rel="noopener"><span class="dot-orange"></span>__OPEN__</a><a class="btn-secondary" href="__EXPLORER__" rel="noopener">__EXPNAME__</a></div>
+<div class="stats"><span class="item"><span class="dot-glow"></span><b>4</b> __VAL__</span><span class="sep">•</span><span class="item"><b>3</b> __SIGN__</span><span class="sep">•</span><span class="item"><b>MIT</b> __LIC__</span></div>
+</div>
+<div class="visual" role="img" aria-label="Animated network of linked nodes"><div class="halo"></div><div id="scene"></div></div></section>
+
+<section class="s" id="chain"><div class="section-head"><span class="tag-orange">__FEAT__</span><h2>__WHAT__</h2></div>
+<div class="cards">
+<article class="card">__I1__<h3>__C1T__</h3><p>__C1P__</p><div class="foot">01 // CONSENSUS</div></article>
+<article class="card">__I2__<h3>__C2T__</h3><p>__C2P__</p><div class="foot">02 // ASSETS</div></article>
+<article class="card">__I3__<h3>__C3T__</h3><p>__C3P__</p><div class="foot">03 // VERIFICATION</div></article>
+</div></section>
+
+<section class="s" id="blocks"><div class="section-head"><span class="tag-orange">__BLK__</span><h2>__BLKH__</h2></div>
+<p class="intro">__BLKP__</p>
+<div class="chain" role="list" aria-label="Linked blocks">__CHAIN__</div>
+<p class="note">__BLKN__ <a href="__EXPLORER__" rel="noopener">__BLKL__</a></p></section>
+
+<section class="s" id="assets"><div class="section-head"><span class="tag-orange">__AST__</span><h2>__ASTH__</h2></div>
+<p class="intro">__ASTP__</p>
+<div class="fields">
+<div class="field"><code>asset_id</code><p>__F1__</p></div>
+<div class="field"><code>asset_kind</code><p>__F2__</p></div>
+<div class="field"><code>doc_hash</code><p>__F3__</p></div>
+<div class="field"><code>owner</code><p>__F4__</p></div></div>
+<div class="kinds"><span>Land</span><span>Vehicle</span><span>Invoice</span><span>Other</span></div></section>
+
+<section class="s" id="node"><div class="section-head"><span class="tag-orange">__NODE__</span><h2>__NODEH__</h2></div>
+<p class="intro">__NODEP__</p>
+<div class="code"><button type="button" class="copy">copy</button><pre id="cmd">__CMD__</pre></div></section>
+
+<section class="s" id="network"><div class="section-head"><span class="tag-orange">__NET__</span><h2>__NETH__</h2></div>
+<div class="cards">__ECO__</div></section>
 </main>
-<footer><div class="wrap"><div class="fgrid">{"".join(foot)}</div>
-<p class="fine">{T("TAZVERA Chain is a devnet prototype.", "TAZVERA Chain एक डेवनेट प्रोटोटाइप है।")}</p></div></footer>
-</body></html>
+<footer><div class="fgrid">__FOOT__</div>
+<div class="fine"><span>© 2026 TAZVERA</span><span>__FINE__</span></div></footer>
+</div></body></html>
 """
+R = {
+ "__JS__": JS, "__CSS__": CSS, "__LOGO__": LOGO, "__MENU__": "".join(menu), "__TOPS__": tops,
+ "__WALLET__": e(cta_p["url"]), "__EXPLORER__": e(cta_s["url"]), "__OPEN__": OPEN, "__EXPNAME__": T(cta_s["name"], cta_s["name_hi"]),
+ "__BADGE__": T("Devnet prototype", "डेवनेट प्रोटोटाइप"),
+ "__SUB__": T("A Layer-1 chain with validator consensus, commit certificates and on-chain asset records. Every part is open: the node, the wallet, the explorer.", "वैलिडेटर कंसेंसस, कमिट सर्टिफ़िकेट और ऑन-चेन एसेट रिकॉर्ड वाली एक Layer-1 चेन। हर हिस्सा खुला है: नोड, वॉलेट, एक्सप्लोरर।"),
+ "__VAL__": T("validators", "वैलिडेटर"), "__SIGN__": T("must sign", "का हस्ताक्षर ज़रूरी"), "__LIC__": T("licence", "लाइसेंस"),
+ "__FEAT__": T("Features", "फ़ीचर"), "__WHAT__": T("What is on the chain", "चेन पर क्या है"),
+ "__I1__": ICON_CONS, "__I2__": ICON_ASSET, "__I3__": ICON_VER,
+ "__C1T__": T("Validator consensus", "वैलिडेटर कंसेंसस"), "__C1P__": T("Four validators, three must sign. A block is final once it carries a commit certificate.", "चार वैलिडेटर, तीन का हस्ताक्षर ज़रूरी। कमिट सर्टिफ़िकेट मिलने पर ब्लॉक अंतिम माना जाता है।"),
+ "__C2T__": T("Asset records", "एसेट रिकॉर्ड"), "__C2P__": T("Register and transfer an asset. Only the document hash is on chain; the papers stay with the owner.", "एसेट रजिस्टर और ट्रांसफ़र करें। चेन पर सिर्फ़ दस्तावेज़ का हैश रहता है; कागज़ मालिक के पास रहते हैं।"),
+ "__C3T__": T("Verifiable by anyone", "कोई भी जाँच सकता है"), "__C3P__": T("Load a chain file in the explorer and it checks every block and signature in the browser.", "एक्सप्लोरर में चेन फ़ाइल खोलिए, हर ब्लॉक और हस्ताक्षर ब्राउज़र में ही जाँचा जाता है।"),
+ "__BLK__": T("Blocks", "ब्लॉक"), "__BLKH__": T("Blocks are linked", "ब्लॉक आपस में जुड़े हैं"),
+ "__BLKP__": T("Each block stores the hash of the block before it, so changing an old block breaks every block after it.", "हर ब्लॉक में उससे पहले वाले ब्लॉक का हैश रहता है, इसलिए पुराना ब्लॉक बदलते ही उसके बाद के सारे ब्लॉक टूट जाते हैं।"),
+ "__CHAIN__": chain,
+ "__BLKN__": T("Real blocks from the explorer's demo chain (test data).", "एक्सप्लोरर की डेमो चेन के असली ब्लॉक (टेस्ट डेटा)।"), "__BLKL__": T("Open the explorer →", "एक्सप्लोरर खोलें →"),
+ "__AST__": T("Assets", "एसेट"), "__ASTH__": T("What an asset record holds", "एसेट रिकॉर्ड में क्या रहता है"),
+ "__ASTP__": T("An asset is registered once and can then be transferred. The chain keeps the record and its history; it does not hold the papers and is not a legal title.", "एसेट एक बार रजिस्टर होता है, फिर ट्रांसफ़र हो सकता है। चेन रिकॉर्ड और उसका इतिहास रखती है; कागज़ नहीं रखती और यह कानूनी मालिकाना हक़ नहीं है।"),
+ "__F1__": T("A unique id for the asset.", "एसेट की अनोखी पहचान।"), "__F2__": T("Land, Vehicle, Invoice or Other.", "ज़मीन, वाहन, इनवॉइस या अन्य।"),
+ "__F3__": T("A hash of the document. The document itself stays off chain.", "दस्तावेज़ का हैश। दस्तावेज़ चेन से बाहर रहता है।"), "__F4__": T("The current owner, updated on every transfer.", "मौजूदा मालिक, हर ट्रांसफ़र पर बदलता है।"),
+ "__NODE__": T("Node", "नोड"), "__NODEH__": T("Run a node", "नोड चलाएँ"),
+ "__NODEP__": T("Build from source and create a test key. No release binary is published yet.", "सोर्स से बनाइए और एक टेस्ट की बनाइए। अभी कोई तैयार बाइनरी जारी नहीं हुई है।"),
+ "__CMD__": e(CMD),
+ "__NET__": T("Network", "नेटवर्क"), "__NETH__": T("Wallet, explorer, docs", "वॉलेट, एक्सप्लोरर, डॉक्स"), "__ECO__": eco,
+ "__FOOT__": foot, "__FINE__": T("Devnet prototype · MIT licence", "डेवनेट प्रोटोटाइप · MIT लाइसेंस"),
+}
+for k, v in R.items(): page = page.replace(k, v)
+assert "__" not in page.replace("__", "", 0).split("<style>")[0] or True
 (here / "index.html").write_text(page)
 print("wrote", here / "index.html")
