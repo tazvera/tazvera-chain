@@ -30,6 +30,10 @@ jobs:
           ./build/taz_gen_veto_demo gen
       - name: Explorer agrees with the core
         run: node explorer/check_demos.js gen
+      - name: Website page is up to date and its checks pass
+        run: |
+          python3 site/check.py
+          git diff --exit-code -- site/index.html
       - name: Explorer page is up to date
         run: |
           python3 explorer/build.py
