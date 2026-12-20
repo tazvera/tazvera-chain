@@ -118,6 +118,10 @@ h2 + .entry { margin-top: 0; }
   header.brand h1 { font-size: 19px; }
   .panel { padding: 15px; border-radius: 12px; }
 }
+header.brand .sites { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; }
+header.brand .sites a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 8px 10px; border-radius: 9px; min-height: 40px; }
+header.brand .sites a:hover { background: var(--accent-soft); color: var(--ink); }
+@media (max-width: 600px) { header.brand { flex-wrap: wrap; } header.brand .sites { margin-left: 0; flex: 0 0 100%; } header.brand .sites a { padding: 8px 12px 8px 0; } }
 </style>
 
 <main>
@@ -127,6 +131,11 @@ h2 + .entry { margin-top: 0; }
       <h1>Tazvera Explorer</h1>
       <p class="muted">चेन की JSON फ़ाइल खोलिए। हर ब्लॉक, लेन-देन, हस्ताक्षर और state आपके ब्राउज़र में ही दोबारा जाँचा जाता है। कुछ भी कहीं भेजा नहीं जाता।</p>
     </div>
+    <nav class="sites" aria-label="Tazvera sites">
+      <a href="https://tazvera.com/" rel="noopener">Chain</a>
+      <a href="https://app.tazvera.com/" rel="noopener">Wallet</a>
+      <a href="https://docs.tazvera.com/" rel="noopener">Docs</a>
+    </nav>
   </header>
 
   <section class="panel" aria-labelledby="node-h">

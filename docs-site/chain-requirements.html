@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>CHAIN REQUIREMENTS — master checklist for a real chain · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html" aria-current="page">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="chain-requirements-master-checklist-for-a-real-chain">CHAIN REQUIREMENTS — master checklist for a real chain</h1>
+<p><strong>State of this account: 2026-12-17, against <code>main</code> at commit <code>60365c5</code></strong> (PR #188, the consensus loop in <code>taznode --serve</code>). Every row below was re-checked against the code and tests at that commit, not copied from the older table. If <code>main</code> has moved on, this table is out of date by exactly the commits after <code>60365c5</code>.</p>
+<p>Status: ✅ implemented, with proof (a file and a test that ran) · ⚠️ partial/limited · ❌ not implemented</p>
+<p><strong>Rule used:</strong> a ✅ is written only where a named test exercises the behaviour. A code path with no test is ⚠️ (row B2).</p>
+<p><em>(Row 15 text updated 2026-12-19; no count changed.)</em></p>
+<p><strong>Totals: ✅ 14 · ⚠️ 13 · ❌ 1 (28 rows).</strong> The old table said 15 ✅. One row (B2) went down because no test could be found; no row went up, because every remaining ⚠️ still lacks a cross-machine test, a wallet, or finished F4/F7 work (see each row).</p>
+<p>"Implemented" means a code path exists and a test ran it on one machine. It does not prove cross-machine behaviour, production security, economic safety, or legal validity. The status lines of <code>README.md</code> ("Consensus/finality and producer failover are not implemented") and of <code>docs/DESIGN-CONSENSUS.md</code> are older than #188 and are not corrected here.</p>
+<h2 id="a-must-have">A. Must-have</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>Requirement</th>
+<th style="text-align: center;">Status</th>
+<th>Evidence / what is missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>Nodes on two machines connect.</td>
+<td style="text-align: center;">⚠️</td>
+<td><code>--peer &lt;ipv4&gt;:&lt;port&gt;</code> and <code>--listen-on</code> exist and are tested on one machine (<code>tests/test_node_connect_to.cpp</code>, <code>tests/test_node_listen_on.cpp</code>: 0.0.0.0 serves a peer). No recorded run on two machines (<code>docs/TESTNET-RESULTS.md</code> is local only). DNS names and IPv6 are not supported.</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>Blocks are produced automatically with <code>--produce-every</code>.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_node_produce_every.cpp</code> (real process; timestamps strictly increase). A producer chain needs the producer's key (<code>tests/test_node_producer_slots.cpp</code>). Blocks may be empty.</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>A second node synchronizes.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_node_tls.cpp</code> (two real <code>taznode</code> processes sync); local run in <code>docs/TESTNET-RESULTS.md</code> (height 0 → 28). Local only, not cross-machine.</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>Disk persistence and the same chain after restart.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_persist.cpp</code> (save/load/replay, pin and protocol checks); <code>tests/test_node_binary.cpp</code> (a restart finds the same height and state root).</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>Signed transfers, fees, and nonces.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_core.cpp</code> (<code>test_signatures_and_basic_transfer</code>: balance, burned fee, nonce; a wrong fee is refused).</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Signed node identity hello.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_hello.cpp</code>, <code>tests/test_auth.cpp</code> (replay, reflection, all-zero key refused); <code>tests/test_hardening91.cpp</code> (<code>--require-identity</code> against a real process).</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Peer allowlist.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_node_binary.cpp</code> (<code>--allow-peer</code> / <code>--allow-peer-file</code>: bad lists exit 2/3, a listed identity is accepted by a real server).</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>Replay protection and a separate chain_id for every network.</td>
+<td style="text-align: center;">⚠️</td>
+<td>Chain ID and genesis commitment are signed into transactions, hello and votes (<code>tests/test_hello.cpp</code>, <code>tests/test_consensus_vote.cpp</code>). <code>CHAIN_ID</code> is still one compile-time constant (<code>include/taz/types.hpp</code>), so two networks cannot be told apart by configuration.</td>
+</tr>
+<tr>
+<td style="text-align: right;">9</td>
+<td>Explicitly reject deep forks.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_hardening91.cpp</code> (<code>f5_deep_fork_must_not_return_success</code>, depths 2, 3, 10: non-zero exit, no chain file changed).</td>
+</tr>
+<tr>
+<td style="text-align: right;">10</td>
+<td>Resolve forks through reorganization.</td>
+<td style="text-align: center;">❌</td>
+<td>Only the same-height tip comparison exists (<code>src/fork.cpp</code>, <code>taznode</code> fork branch). No common-ancestor search and no multi-block atomic reorganization; a deeper fork is refused (see <code>OPEN-DECISIONS.md</code> "Common-ancestor reorganization"). Under protocol 4 a fork below the finalized height is refused as well (<code>tests/test_chain_finality.cpp</code>).</td>
+</tr>
+<tr>
+<td style="text-align: right;">11</td>
+<td>Chain continues if a producer stops (F7).</td>
+<td style="text-align: center;">⚠️</td>
+<td>Slot skipping works for configured producers (<code>tests/test_producer_slots.cpp</code>, <code>tests/test_node_producer_slots.cpp</code>, one machine). Not shown on several real machines. For a protocol-4 devnet chain there is now a live consensus loop (<code>tests/test_consensus_runtime.cpp</code>, <code>tests/test_node_consensus.cpp</code>), but finality of the tip is held in memory only and nothing is proven for partitions or separate machines (see section C).</td>
+</tr>
+<tr>
+<td style="text-align: right;">12</td>
+<td>A slow/hostile peer cannot stall the network (F4).</td>
+<td style="text-align: center;">⚠️</td>
+<td>Done and tested in <code>tests/test_peer_limits.cpp</code>: per-source attempt throttle and failure cooldown, outbound exponential retry backoff, per-identity sync budget, process-wide sync budget (<code>--sync-budget-blocks</code>). Still open: the redundant-tip cooldown (<code>docs/DESIGN-F4-connection-cost.md</code>), and a fork comparison is refused when the local chain is longer than the 800-unit budget (<code>docs/F4-GLOBAL-SYNC-BUDGET.md</code>).</td>
+</tr>
+<tr>
+<td style="text-align: right;">13</td>
+<td>Encrypt peer traffic with TLS.</td>
+<td style="text-align: center;">⚠️</td>
+<td>TLS 1.3 with certificate/key and CA or fingerprint trust works between two real processes (<code>tests/test_tls.cpp</code>, <code>tests/test_tls_transport.cpp</code>, <code>tests/test_node_tls.cpp</code>). No cross-machine TLS run. TLS is opt-in, and <code>--consensus-*</code> cannot be combined with TLS (exit 2).</td>
+</tr>
+<tr>
+<td style="text-align: right;">14</td>
+<td>Guardian recovery.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_recovery.cpp</code>, <code>tests/test_recovery_assets.cpp</code> (thief scenario, veto key, many random blocks keep the supply exact).</td>
+</tr>
+<tr>
+<td style="text-align: right;">15</td>
+<td>RWA asset record.</td>
+<td style="text-align: center;">⚠️</td>
+<td>Registry, registration, transfer, recovery carrying the assets, CLI (<code>--register-asset</code>, <code>--transfer-asset</code>, <code>--sign-asset-transfer</code>) and <code>GET /assets</code> are tested (<code>tests/test_asset_registry.cpp</code>, <code>tests/test_asset_transfer.cpp</code>, <code>tests/test_recovery_assets.cpp</code>, <code>tests/test_node_rwa.cpp</code>, <code>tests/test_api_post_tx.cpp</code>). Since 2026-12-19 the explorer also shows the registry with the CURRENT owner of each asset, cross-checked on a chain the C++ core wrote (<code>asset_recovery.json</code> from <code>tests/gen_veto_demo.cpp</code>, <code>explorer/check_demos.js</code>). Still only a record on the chain: it is not legal title, only a document hash is stored, there is no sale/escrow/approval, and a new transaction kind needs protocol 4 before the chain is public.</td>
+</tr>
+<tr>
+<td style="text-align: right;">16</td>
+<td>Chunk large messages.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_net.cpp</code> (<code>n23_chunk_order_rejected</code> and the other chunking cases: order, bounds, reassembly).</td>
+</tr>
+<tr>
+<td style="text-align: right;">17</td>
+<td>One writer per chain file.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_persist.cpp</code> (F10 process-level: a second writer fails at once; readers stay lock-free).</td>
+</tr>
+<tr>
+<td style="text-align: right;">18</td>
+<td>A far-behind node can sync.</td>
+<td style="text-align: center;">⚠️</td>
+<td>Missing-block sync works in bounded batches of at most 200 blocks per exchange (<code>tests/test_peer_limits.cpp</code> budgets; <code>tests/test_hardening91.cpp</code> runs a real node with <code>--sync-budget-blocks 2000</code>). Speed and scale for a large lag are unmeasured.</td>
+</tr>
+<tr>
+<td style="text-align: right;">19</td>
+<td>Wallet transaction submission via POST /tx.</td>
+<td style="text-align: center;">⚠️</td>
+<td>Node side is done: <code>POST /tx</code> (<code>tests/test_api_post_tx.cpp</code>), <code>GET /pending/&lt;addr&gt;</code> for the pending nonce (<code>tests/test_api_pending.cpp</code>), and relay of a posted transaction to a producer peer (<code>tests/test_tx_relay.cpp</code>, <code>tests/test_node_serve_api_tx.cpp</code>). The API is loopback-only and POST needs <code>--serve --produce-every</code>; no wallet is in this repository. A consensus (protocol-4) node does not take transactions: its blocks are empty.</td>
+</tr>
+<tr>
+<td style="text-align: right;">20</td>
+<td>Explorer displays data from the live API.</td>
+<td style="text-align: center;">⚠️</td>
+<td>The explorer loads live <code>/status</code> and <code>/block/{n}</code> (<code>explorer/script.src.js</code>, <code>fetchLiveChain</code>). The node has <code>/balance</code>, <code>/assets</code>, <code>/pending</code> but the explorer does not show them, and it cannot verify genesis parameters in the live view.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="b-must-never-happen">B. Must never happen</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">#</th>
+<th>Rule</th>
+<th style="text-align: center;">Status</th>
+<th>Evidence / what is missing</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td>No "real money" or rupee claim.</td>
+<td style="text-align: center;">✅</td>
+<td><code>README.md</code> lines 3 and 5 ("local prototype only … not a testnet"). A product-claims rule, not a consensus invariant; there is no automated test.</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td>No continuation with disk/state mismatch after a save failure.</td>
+<td style="text-align: center;">⚠️</td>
+<td>The code stops with exit 3 ("stopping rather than running ahead of the file", <code>tools/taznode/main.cpp</code>). No test makes a save fail, so there is no proof.</td>
+</tr>
+<tr>
+<td style="text-align: right;">3</td>
+<td>Never accept an unsigned transaction.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_core.cpp</code> (signature checks), <code>tests/test_recovery.cpp</code> (a signature must cover every field), <code>tests/test_api_post_tx.cpp</code> (refusals have a status).</td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td>No public API exposed without TLS.</td>
+<td style="text-align: center;">⚠️</td>
+<td>The API listens on 127.0.0.1 only and checks the Host header (<code>src/api.cpp</code>); peer TCP is plaintext unless TLS is chosen. Do not expose the API publicly.</td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td>No unbounded connections/resource capture (F4).</td>
+<td style="text-align: center;">⚠️</td>
+<td>API has a connection cap; peers have per-source, per-identity and process-wide limits (row 12). The redundant-sync cooldown is open. A consensus node uses its own, still bounded, limits (600 attempts per minute per source and per proven key).</td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td>Never load old chain data without protocol/genesis checks.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_persist.cpp</code> (a different protocol number is refused), <code>tests/test_node_binary.cpp</code> (wrong, malformed and missing pin are refused).</td>
+</tr>
+<tr>
+<td style="text-align: right;">7</td>
+<td>Never overwrite an existing file with fresh genesis.</td>
+<td style="text-align: center;">✅</td>
+<td><code>tests/test_node_binary.cpp</code> (case 1c: two processes race, exactly one wins, the loser prints "refusing to overwrite it").</td>
+</tr>
+<tr>
+<td style="text-align: right;">8</td>
+<td>Do not hide operational limits from operators; document them.</td>
+<td style="text-align: center;">⚠️</td>
+<td>Limits are in <code>docs/RUN-A-NODE.md</code>, <code>docs/F4-GLOBAL-SYNC-BUDGET.md</code> and <code>OPEN-DECISIONS.md</code>; each new limit must be added when it lands.</td>
+</tr>
+</tbody>
+</table>
+<h2 id="c-what-is-left-in-order">C. What is left, in order</h2>
+<p><strong>Consensus (protocol 4, devnet).</strong> The loop in <code>taznode --serve</code> is in <code>main</code> (#188): validator set from the chain file, seat from <code>--identity</code>, durable safety record, votes, certificates and proposals exchanged after the authenticated handshake, resume after a kill without going back. What it has been shown to do: four real processes finalize together, and a killed node resumes and commits again (<code>tests/test_node_consensus.cpp</code>); three of four with a round change, a restart sweep and proposer checks in one process (<code>tests/test_consensus_runtime.cpp</code>). Still open:</p>
+<ol>
+<li><strong>Reorganization of forks</strong> (row 10): common-ancestor search and an atomic multi-block replacement. Until then deeper forks are refused.</li>
+<li><strong>Slice 8 of <code>docs/DESIGN-CONSENSUS.md</code></strong>: multi-process tests with faults and a broken network. Not yet written: two validators unavailable halting finality without conflicting commits, partitions and healing, delayed or reordered messages, and runs on separate machines. The unavailable validator and the silent proposer are covered only inside one process.</li>
+<li><strong>A node reachable from outside</strong>: a recorded run across two real machines (rows 1, 11, 13), with TLS, once TLS can be combined with consensus. Until then nothing here is a testnet.</li>
+<li><strong>Owed to the consensus work</strong> (<code>OPEN-DECISIONS.md</code>): signed proposals, round skipping, mempool transactions inside consensus blocks, persisting the finalized tip, and refusing a key file readable by others before the chain is public.</li>
+</ol>
+<p><strong>To make it useful.</strong></p>
+<ol>
+<li>A wallet that signs locally and uses <code>POST /tx</code> and the pending nonce (row 19).</li>
+<li>Explorer views of balances, assets and pending nonce, clearly labelled live or demo (row 20).</li>
+<li>Configurable chain_id per network (row 8).</li>
+<li>F9: funds stuck in recovery.</li>
+<li>F12: the cost of writing the whole chain on every block.</li>
+<li>F4: the redundant-sync cooldown (row 12).</li>
+</ol>
+<p><strong>Later.</strong> Digital ID and a marketplace. Not implemented.</p></article></div></body></html>

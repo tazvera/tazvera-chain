@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>DESIGN: POST /tx — signed transaction submission · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html" aria-current="page">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="design-post-tx-signed-transaction-submission">DESIGN: POST /tx — signed transaction submission</h1>
+<p><small>Design only. No implementation in this change.</small></p>
+<h2 id="purpose-and-scope">Purpose and scope</h2>
+<p>This document proposes the next API work. The current HTTP API is read-only and GET-only; <code>POST /tx</code> is not an available endpoint yet. This design is only for accepting signed transactions. It does not authorize enabling consensus, block production, TLS, or remote API access.</p>
+<h2 id="endpoint-and-request-format">Endpoint and request format</h2>
+<ul>
+<li>Method/path: <code>POST /tx</code></li>
+<li>Content-Type: <code>application/json</code></li>
+<li>Body shape: <code>{"tx":"&lt;hex&gt;" }</code></li>
+<li><code>tx</code> contains the lowercase hexadecimal representation of the bytes of one complete signed transaction's canonical wire serialization, including its signature.</li>
+<li>Serialization/version, byte order, field lengths, and exact decode rules must be fixed in a protocol document before implementation. Do not accept JSON fields as separate transaction fields; the signature must be verified over those exact serialized bytes.</li>
+<li>Reject requests with malformed, non-canonical, or trailing bytes after hex decoding. Never send a private key/seed in the request.</li>
+</ul>
+<p>Successful first admission: <code>202 Accepted</code>, with a transaction ID and status such as <code>{"txid":"&lt;64-hex&gt;","status":"queued"}</code>. This means queued, <strong>not confirmed</strong>. Invalid request: appropriate 4xx with a short stable error code; do not expose secrets or internal stack traces.</p>
+<h2 id="server-validation-order">Server validation order</h2>
+<p>Before placing a transaction in the mempool:</p>
+<ol>
+<li>Check the request method, Content-Type, JSON shape, hex syntax, and decoded byte length.</li>
+<li>Decode the canonical transaction; reject unknown version/kind and non-canonical encoding.</li>
+<li>Check the protocol version and <code>chain_id</code>; do not accept a transaction from another chain.</li>
+<li>Check that the sender address matches the public key; verify the signature over the exact signed bytes.</li>
+<li>Check the transaction shape, destination, amount overflow, and fixed fee schedule. The fee must match the current rules of this chain; the client must not be able to choose its own fee.</li>
+<li>Check the sender's current nonce and available balance. The balance must cover both amount + fee. The nonce must be checked not only against current chain state but also against the ordering of that sender's transactions already queued in the mempool.</li>
+<li>If expiry is enabled, check it. Only then place the transaction in the bounded mempool.</li>
+</ol>
+<p>These checks are preliminary at admission time; all consensus-validity checks must be applied again when producing/accepting a block. Admission validation is not block confirmation.</p>
+<h2 id="replay-and-duplicate-handling">Replay and duplicate handling</h2>
+<ul>
+<li>Derive the transaction ID from SHA-256 of the signed canonical bytes (including the signature).</li>
+<li>If the same txid is submitted again while in the mempool, do not queue it a second time. Return the existing txid and <code>already_known</code> status; do not treat the duplicate as a separate transaction that consumes another fee/nonce.</li>
+<li>A transaction already included in a block will have advanced the nonce in chain state; on resubmission, return <code>bad_nonce</code>/already-included and do not apply it.</li>
+<li>For one sender and one nonce, only one of multiple different signed transactions may have an active queue entry. Reject/replace conflicts deterministically; never silently keep both.</li>
+<li>When reorg/fork support is added, the included/queued index must be rebuilt according to the canonical chain. For this prototype, mempool behavior during forks/reorgs must be specified before implementation.</li>
+</ul>
+<h2 id="resource-limits-proposed-defaults">Resource limits (proposed defaults)</h2>
+<p>These are proposed limits for the new POST endpoint, not claims about the existing GET API:</p>
+<ul>
+<li>Maximum HTTP request body: <strong>64 KiB</strong> (including JSON); larger bodies return <code>413 Payload Too Large</code> and the connection is closed.</li>
+<li>Maximum decoded signed transaction: <strong>32 KiB</strong>; reject larger transactions.</li>
+<li>Rate limit: <strong>10 requests/second per loopback client</strong>, burst <strong>20</strong>; exceeding it returns <code>429 Too Many Requests</code>. Count invalid requests too.</li>
+<li>Concurrent connections: keep the existing API limit of <strong>8</strong>; do not increase the total limit by creating a separate pool for POST.</li>
+<li>Request timeout: keep the existing <strong>10 seconds</strong>; close the connection when a slow body upload times out.</li>
+<li>Mempool: maximum <strong>10,000 transactions</strong> and <strong>16 MiB</strong> of serialized bytes; when full, return an explicit <code>503</code>/busy response and do not silently drop transactions.</li>
+<li>Pin these limits in tests before code/API implementation. Do not treat loopback-only deployment rate limits as public-network protection.</li>
+</ul>
+<h2 id="mempool-versus-producing-a-block-directly">Mempool versus producing a block directly</h2>
+<p><strong>Having the POST handler produce a block directly is not recommended.</strong> It would make every request trigger block production, make outcomes depend on competing request order, complicate batching/nonce ordering, and let an API request mutate the chain directly.</p>
+<p>Recommended flow: validate → bounded mempool → existing block producer/explicit block workflow selects transactions → block validation/commit → node synchronizes. Benefits: batching, deduplication, sender nonce ordering, and separation of API from block production. Costs: queued transactions are not guaranteed confirmation, mempool eviction/restart behavior is needed, and inclusion may be delayed.</p>
+<p>The current node has no autonomous block producer/mempool submission API. Before implementing this design, producer integration, queue persistence policy, expiry/eviction, and shutdown behavior must be decided separately. Do not make the POST endpoint a shortcut that creates blocks itself.</p>
+<h2 id="cors-and-host-security">CORS and Host security</h2>
+<p>Keep the current API's CORS and Host validation rules unchanged:</p>
+<ul>
+<li>Host must be an accepted form of <code>localhost:&lt;port&gt;</code> or <code>127.0.0.1:&lt;port&gt;</code> on the configured port; reject duplicate/invalid Host.</li>
+<li>Origin must be a valid exact origin and present in the configured allowlist; do not accept wildcard <code>*</code>. Do not change the existing behavior for non-browser clients with no Origin.</li>
+<li>Do not add permissive CORS, wildcard origins, or Host-check bypasses just because POST is being added. CORS is not authentication.</li>
+</ul>
+<h2 id="network-exposure-tls">Network exposure / TLS</h2>
+<p><strong>This endpoint must remain loopback-only until TLS is implemented.</strong> Keep the bind address limited to <code>127.0.0.1</code>; do not enable POST on <code>0.0.0.0</code>, a LAN, or a public interface. The existing API Host/CORS checks are not a substitute for TLS. Even after TLS is added, remote exposure requires a separate security review and explicit configuration.</p>
+<h2 id="tests-required-before-implementation-is-accepted">Tests required before implementation is accepted</h2>
+<ol>
+<li>Valid signed transaction is accepted and queued; response contains stable txid/status.</li>
+<li>Invalid JSON, missing/extra fields, malformed hex, odd-length hex, non-canonical serialization, and trailing bytes.</li>
+<li>Body exactly at the limit is accepted; one byte over returns 413; decoded transaction limit is enforced.</li>
+<li>Unsupported protocol version, wrong chain_id, unknown kind, invalid shape, and wrong fee are rejected.</li>
+<li>Valid signature is accepted; corrupted signature and wrong sender/public-key pair are rejected.</li>
+<li>Exact duplicate while queued returns already-known and queue size does not grow.</li>
+<li>Already-included transaction is not queued/applied again; nonce conflict from the same sender is handled deterministically.</li>
+<li>Correct nonce is accepted; stale/skipped nonce is rejected; balance checks include amount + fee; fee burn occurs only when a block commits.</li>
+<li>Queue full by count/bytes returns an explicit busy response; eviction/expiry and restart behavior match the documented policy.</li>
+<li>Rate-limit burst/refill, invalid-request counting, and 429 response.</li>
+<li>Connection cap, timeout, oversized slow upload, and connection cleanup.</li>
+<li>Host spoofing, duplicate Host, disallowed Origin, wildcard Origin, and allowed exact Origin behavior remain unchanged.</li>
+<li>Bind test proves the POST listener accepts loopback only; attempts to bind non-loopback are rejected.</li>
+<li>An accepted/queued transaction does not change balance, nonce, block height, or state root until a valid block is committed.</li>
+<li>The node synchronizes the committed block and independently validates the transaction; the API response is never described as confirmation.</li>
+<li>Regression: existing GET endpoints and current GET-only behavior remain unchanged until this endpoint is intentionally implemented.</li>
+</ol>
+<h2 id="open-decisions-to-resolve-before-coding">Open decisions to resolve before coding</h2>
+<ul>
+<li>Publish the exact canonical transaction wire format and a protocol/version identifier.</li>
+<li>Decide whether the mempool survives restart and how it reconciles with accepted blocks/forks.</li>
+<li>Pin stable error codes and duplicate/included response semantics.</li>
+<li>Confirm the 64 KiB / 32 KiB / 10 req/s / burst 20 / 10,000 tx / 16 MiB defaults against expected workload.</li>
+<li>Specify how the block producer selects transactions and handles sender nonce order.</li>
+</ul></article></div></body></html>
