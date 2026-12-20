@@ -1,0 +1,39 @@
+{
+  "_note": "Single source for the menu and footer. An entry is drawn only when live is true: a button that leads nowhere is not drawn. Flip live when the page exists.",
+  "sites": {
+    "chain":    {"name": "Chain",    "url": "https://tazvera.com/"},
+    "wallet":   {"name": "Wallet",   "url": "https://app.tazvera.com/"},
+    "explorer": {"name": "Explorer", "url": "https://explorer.tazvera.com/"},
+    "docs":     {"name": "Docs",     "url": "https://docs.tazvera.com/"}
+  },
+  "groups": [
+    {"label": "Chain", "items": [
+      {"title": "Overview", "note": "What the chain is", "url": "#chain", "live": true},
+      {"title": "Consensus", "note": "Validators and commit certificates", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md", "live": true},
+      {"title": "Assets", "note": "Register and transfer by hash", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md", "live": true},
+      {"title": "Tokenomics", "note": "Coin identity", "url": "/tokenomics", "live": false}
+    ]},
+    {"label": "Wallet", "items": [
+      {"title": "Web wallet", "note": "Open in the browser", "url": "https://app.tazvera.com/", "live": true},
+      {"title": "Wallet source", "note": "tazvera-wallet", "url": "https://github.com/tazvera/tazvera-wallet", "live": true},
+      {"title": "Android app", "note": "APK download", "url": "/wallet", "live": false}
+    ]},
+    {"label": "Network", "items": [
+      {"title": "Explorer", "note": "Look up a chain file", "url": "https://explorer.tazvera.com/", "live": true},
+      {"title": "Run a node", "note": "Devnet node guide", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md", "live": true},
+      {"title": "Testnet", "note": "Checklist and results", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md", "live": true},
+      {"title": "Validators", "note": "Join the validator set", "url": "/validators", "live": false}
+    ]},
+    {"label": "Build", "items": [
+      {"title": "Docs", "note": "All documentation", "url": "https://docs.tazvera.com/", "live": true},
+      {"title": "Node API", "note": "HTTP endpoints", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md", "live": true},
+      {"title": "Source code", "note": "tazvera-chain", "url": "https://github.com/tazvera/tazvera-chain", "live": true},
+      {"title": "Security", "note": "Reporting and notes", "url": "https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md", "live": true}
+    ]}
+  ],
+  "top_links": [
+    {"title": "Docs", "url": "https://docs.tazvera.com/", "live": true},
+    {"title": "Blog", "url": "/blog", "live": false}
+  ],
+  "cta": {"primary": "wallet", "secondary": "explorer"}
+}
