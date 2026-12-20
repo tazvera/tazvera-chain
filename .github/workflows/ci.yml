@@ -34,6 +34,11 @@ jobs:
         run: |
           python3 site/check.py
           git diff --exit-code -- site/index.html
+      - name: Docs site is up to date and its links resolve
+        run: |
+          python3 -m pip --version >/dev/null && python3 -c "import markdown" 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-markdown
+          python3 docs-site/check.py
+          git diff --exit-code -- docs-site
       - name: Explorer page is up to date
         run: |
           python3 explorer/build.py

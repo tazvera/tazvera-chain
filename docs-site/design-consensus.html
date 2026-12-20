@@ -1,0 +1,354 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Consensus and Finality Design · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html" aria-current="page">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="consensus-and-finality-design">Consensus and Finality Design</h1>
+<p><strong>Status (reviewed against main at 54eaa1e):</strong> Protocol-4 certificate validation and chain-level finality enforcement are implemented in <code>Chain::accept_block</code> / <code>Chain::finalize_tip</code> (Slice 6), with regression coverage in <code>tests/test_chain_finality.cpp</code>. The durable safety store and an isolated <code>ConsensusStateMachine</code> are implemented and tested in <code>src/consensus_safety.cpp</code> / <code>tests/test_consensus_safety.cpp</code>. These are important building blocks, but they do <strong>not</strong> mean a live validator network is operational.</p>
+<p><strong>Runtime boundary:</strong> <code>tools/taznode/main.cpp</code> does not currently instantiate or drive <code>ConsensusStateMachine</code> / <code>DurableSafetyStore</code>, nor does it run the complete proposal → prevote → precommit → commit loop. The node's ordinary production/sync path is therefore not yet a live, vote-driven multi-validator consensus runtime. Do not describe the current prototype as a running decentralized BFT network or public mainnet.</p>
+<p><strong>Additional integration status (reviewed after Slices 6b/7 and PR #178):</strong> Slice 7 gossip transport/cache and its socket tests (#172/#177) are merged, but they do not provide live-peer consensus operation: the running node does not yet drive vote gossip through authenticated peer handshakes or connect it to the consensus state machine. Slice 6b binds the validator set into the protocol-4 genesis commitment and chain file. The <code>taznode --validators</code> option is present, but the node still refuses protocol-4 block production because the live proposal/vote/commit runtime is not wired. These are partial integration milestones, not evidence that multi-validator consensus is running.</p>
+<p><strong>Safety distinction:</strong> A protocol-4 chain rejects blocks that lack the required valid parent commit certificate and prevents rollback below finalized height. That is chain-acceptance/finality enforcement. It is distinct from the missing runtime orchestration that must collect authenticated votes, apply proposer/round timeouts, persist local safety state before broadcasting, recover after restart, and only then submit certified blocks. A structurally valid certificate is not proof that this runtime is active.</p>
+<p><strong>Baseline reviewed:</strong> docs/OPEN-DECISIONS.md, CORE_V9_DEVNET_DESIGN.md, docs/CHAIN-REQUIREMENTS.md, docs/DESIGN-F7-producer-slots.md, and the root OPEN-DECISIONS.md F7 section.</p>
+<h2 id="1-chosen-protocol-cometbfttendermint-style-bft">1. Chosen protocol: CometBFT/Tendermint-style BFT</h2>
+<p>Adopt the established <strong>CometBFT (Tendermint) consensus model</strong>, not a new protocol and not HotStuff.</p>
+<p>Why:
+- It is a documented, deployed BFT design with explicit proposal, prevote, precommit, locking, and round-change rules.
+- Its two-vote-step flow is easier to specify and audit for this chain's current small, fixed validator set than introducing HotStuff's chained-QC/pipelining machinery.
+- It maps cleanly onto the existing producer schedule: F7 chooses the normal proposer; CometBFT round changes replace a silent or faulty proposer without changing the validator set.
+- It provides a precise commit certificate and a greater-than-two-thirds voting-power threshold. The implementation must follow the published CometBFT/Tendermint safety rules, including lock/unlock and valid-round handling; it must not implement only the message names or quorum count.</p>
+<p>This is a <strong>CometBFT-style protocol specification</strong>, not a claim that CometBFT software is being embedded. Before implementation, compare the exact specification/version to upstream and record the reference in the implementation PR. No custom consensus variant is authorized.</p>
+<h2 id="2-validators-proposers-votes-and-finality">2. Validators, proposers, votes, and finality</h2>
+<ul>
+<li>The protocol-4 genesis contains exactly four validator identities, initially mapped to the four F7 genesis producer addresses. They have equal voting power and are four separately running validator instances on four separate machines. Initially, the owner operates all four machines; later, trusted independent operators may be added only through a newly approved protocol-4 genesis. A producer is also a validator; this avoids two competing identity registries in the first consensus release.</li>
+<li>Important fault-domain qualification: four machines provide process/machine separation, but while one owner controls all four, they are not four independent administrative or trust domains. A compromise of that owner's credentials, keys, or control plane can affect all four. The one-fault tolerance claim assumes at most one validator is Byzantine/unavailable and the remaining three can communicate; it does not protect against a common-owner compromise.</li>
+<li>At each height and round, exactly one validator is proposer. It sends a proposal containing one valid candidate block. Every validator independently checks parent, transactions, state root, producer identity/signature, timestamp rules, and consensus metadata before voting.</li>
+<li>Validators run the CometBFT sequence: <strong>PROPOSE → PREVOTE → PRECOMMIT → COMMIT</strong>. Votes are signed by the validator identity key and bound to chain ID, genesis commitment, height, round, step, and block hash (or nil).</li>
+<li>A block is <strong>final</strong> only after a valid commit certificate contains precommits for that exact block from <strong>strictly more than two-thirds of total active voting power</strong>. With equal weights, quorum is floor(2N/3)+1 votes. For four validators, that means 3 of 4.</li>
+<li>A proposer signature alone, a block merely received from a peer, a majority below threshold, or a local longest-chain/tip-hash choice is never finality.</li>
+<li>A validator must durably persist its last-vote/lock state before sending a vote. It must not vote for conflicting blocks contrary to CometBFT locking rules. Restart must restore this safety state before voting again.</li>
+</ul>
+<p>Voting power is a genesis parameter. Initial recommendation: equal power only. Stake-weighted voting, delegation, staking, rewards, and slashing are out of scope until separately designed.</p>
+<h2 id="3-f7-producer-slots-and-silent-proposers">3. F7 producer slots and silent proposers</h2>
+<p>F7 remains the <strong>normal proposer schedule</strong>, not the finality mechanism.</p>
+<ul>
+<li>Keep F7's genesis-committed producer list and timestamp-derived skipped-slot calculation. Set the F7 slot duration to <strong>4 × the configured block interval</strong>; this selects the round-0 proposer for a height using the existing F7 rule.</li>
+<li>Set each of the propose, prevote, and precommit timeouts to <strong>3 seconds in round 0</strong>. On each round increase, double each phase timeout: <code>timeout(round) = 3 seconds × 2^round</code>. These local consensus timers are distinct from the F7 slot duration and do not change block timestamps.</li>
+<li>If that proposer does not send a valid proposal before the consensus propose timeout, the height advances to round 1. The next proposer is selected deterministically by the CometBFT proposer-rotation rule over the same validator set. Each further timeout advances the round and proposer; no validator key is transferred and no process is started automatically.</li>
+<li>A valid proposal still needs the prevote/precommit quorum. F7 slot expiry alone never authorizes a block and never finalizes it.</li>
+<li>A proposer that is silent, proposes an invalid block, or equivocates is bypassed by round change. If enough validators remain online, the height can progress. If quorum cannot be reached, the chain safely stops finalizing; it must not fall back to F7-only acceptance or the current tip-hash tie-break.</li>
+<li>F7's first-block special case remains: its round-0 proposer is the first genesis producer. Consensus rounds can bypass that proposer only if remaining validators can form quorum.</li>
+<li>F7's relative-parent-timestamp slot rule and live future-timestamp bound remain part of proposal validation. Consensus round timeouts are separate local timers; nodes must not infer a vote or finality from wall-clock time.</li>
+</ul>
+<p>The current F7 same-height lower-tip-hash rule is only a deterministic fork tie-break. Under protocol 4 it must not choose between conflicting blocks lacking a valid commit certificate. Only a valid commit certificate advances finalized state.</p>
+<h2 id="4-block-and-wire-format-changes-protocol-version">4. Block and wire-format changes; protocol version</h2>
+<p>The current block already has F7's producer and producer_signature; do not add a second producer identity field.</p>
+<p>Protocol-4 block metadata and the certificate envelope are defined by Slice 3:</p>
+<ol>
+<li>Existing header height: reuse the block's existing unsigned height; do not add a duplicate field.</li>
+<li>consensus_round: unsigned round number in which this block was proposed. It is committed by the protocol-4 block hash.</li>
+<li>validator_set_hash: Slice-2 commitment to the exact four genesis validators. It is committed by the protocol-4 block hash.</li>
+<li>last_commit_certificate: bounded canonical bytes for the parent block's certificate. The block hash commits to a domain-separated hash of these bytes. Height 1 has no prior non-genesis block certificate and uses an empty value; later protocol-4 heights are expected to carry the certificate for height-1. The current block's own certificate is not embedded in its own hash (which would be circular); it is carried as the next block's last_commit_certificate.</li>
+</ol>
+<p>Commit-certificate wire structure (Slice 3):</p>
+<ul>
+<li>Fixed 50-byte header: magic TVCC, wire version 1, vote count (3 or 4), height (u64 little-endian), round (u32 little-endian), and 32-byte block hash.</li>
+<li>Followed by exactly 3 or 4 fixed 234-byte Slice-1 vote envelopes. Maximum encoded size is 986 bytes; no trailing bytes or alternate encodings are accepted.</li>
+<li>Votes are sorted by canonical validator index (the validator manifest sorted by address). Each vote must be a non-nil PRECOMMIT for the certificate's exact height, round, and block hash. Every validator index is unique.</li>
+<li>For the fixed four-validator equal-power set, strictly more than two-thirds means 3 of 4. Validation checks the expected chain ID and genesis commitment, validator membership/address binding, and every Ed25519 signature. Two votes, duplicate validators, mixed height/round/target, nil/prevote messages, and altered signatures are rejected.</li>
+</ul>
+<p>This slice defines the data structure, canonical encoding, block-hash commitment, and independent previous-certificate validation only. It does not activate or persist protocol-4 chains, enforce certificates during block acceptance, run proposal/prevote/precommit state transitions, or claim finality. Protocol 3 remains active; the protocol version is not bumped here.</p>
+<p><strong>Version policy:</strong>
+- Keep existing protocol-3 devnet behavior unchanged. Do not silently reinterpret protocol-3 blocks as finalized.
+- Set PROTOCOL_VERSION = 4 only in the implementation that introduces and enforces complete consensus rules, certificate validation, validator-set genesis commitment, persistence/wire changes, and tests together.
+- Protocol-4 nodes must reject protocol-3 peers/chains for consensus operation, and protocol-3 nodes must reject protocol-4 genesis/protocol data. No mixed-version consensus.
+- The version bump must happen before any public testnet. Do not bump the constant in this design-only change.</p>
+<h2 id="5-existing-devnet-and-genesis-migration">5. Existing devnet and genesis migration</h2>
+<p><strong>Decided: preserve today's protocol-3 devnet as-is; create a new protocol-4 genesis for the consensus devnet, with fresh test allocations.</strong></p>
+<p>Consensus requires a fixed validator set and a new genesis commitment. Reusing old history and merely switching finality at an activation height leaves unresolved questions about the initial validator set, old unfinalized forks, and the trust anchor. No in-place migration or implicit activation height is proposed.</p>
+<p>The protocol-3 local devnet remains readable/runnable by protocol-3 software and keeps existing hashes. Protocol 4 starts at block 0 with a reproducible genesis manifest committing to chain ID, parameters, a clean new test allocation set, F7 producer/slot settings, the four validator addresses and voting powers, and consensus parameters. All protocol-4 nodes use the same independently published genesis hash. Old protocol-3 devnet balances are not copied; there is no automatic migration.</p>
+<h2 id="6-fault-model-limits-and-attack-resistance">6. Fault model, limits, and attack resistance</h2>
+<p>For N=3f+1 equal-power validators, commit threshold is 2f+1. The protocol is designed to tolerate up to <strong>f Byzantine validators</strong> for safety and, after the network becomes sufficiently synchronous, liveness.</p>
+<p>Examples:
+- 4 validators: quorum 3; tolerate 1 Byzantine validator.
+- 7 validators: quorum 5; tolerate 2 Byzantine validators.
+- 10 validators: quorum 7; tolerate 3 Byzantine validators.</p>
+<p>If more than f validators are Byzantine, safety is no longer guaranteed. If fewer than quorum voting power is online/reachable, the chain stops finalizing rather than finalizing conflicting blocks. For four equal validators, two unavailable validators leave only two votes, so the chain halts. One unavailable validator can be tolerated if the other three communicate and validate.</p>
+<p>With these assumptions, the protocol prevents:
+- two conflicting blocks at the same height from both obtaining valid finality certificates;
+- a single proposer or minority unilaterally finalizing a block;
+- an uncommitted longest/heaviest-looking peer fork overriding a finalized block;
+- replay of votes across chains, heights, rounds, or consensus steps, if every signed vote binds all those fields;
+- a silent proposer permanently blocking a height while a quorum of other validators remains available.</p>
+<p>It does <strong>not</strong> by itself prevent:
+- censorship or selective transaction inclusion by a proposer/quorum;
+- denial-of-service, network-wide outages, or indefinite partitions (these can halt progress);
+- theft/compromise of validator keys, collusion by more than f voting power, or coercion of operators;
+- software bugs shared by validators, bad genesis parameters, clock/network failures, or unsafe key backup;
+- economic attacks, stake concentration, Sybil attacks outside genesis admission, or legal/operational failures.</p>
+<p>This is a protocol fault-tolerance bound, not a production-security certification. External audit, key custody procedures, multi-machine tests, partition/restart drills, and monitoring remain mandatory before public testnet or real value.</p>
+<h2 id="7-owner-decisions-decided">7. Owner decisions (decided)</h2>
+<p>The five design questions are closed by the owner's decisions below. These choices are the baseline for the implementation plan; changing them requires a new explicit owner decision.</p>
+<ol>
+<li><strong>Validators — decided: four.</strong> Use four validator instances on four separate machines, initially all operated by the owner. This is the minimum set chosen to tolerate one Byzantine or unavailable validator while the other three can communicate and form quorum. Later, trusted operators may be added, but the validator set is fixed in the first protocol-4 genesis. Four machines under one owner's control are machine/process-separated, not four independent administrative trust domains; a common-owner compromise remains a correlated risk.</li>
+<li><strong>Alternatives not selected:</strong> fewer than four validators would not meet the chosen one-fault tolerance; a larger initial set was not selected because the first protocol-4 devnet is intentionally small. Starting with four independently owned operators was deferred; trusted outside operators may join in a later newly generated genesis.</li>
+<li><strong>Genesis allocations — decided: fresh test balances.</strong> Protocol 4 gets a new genesis at height 0 with a clean, explicitly reviewed test allocation manifest. Do not copy protocol-3 devnet balances and do not perform automatic migration.</li>
+<li><strong>Alternatives not selected:</strong> copying old balances or migrating them automatically was rejected to keep the new genesis and trust anchor unambiguous. Any future allocation change must be an explicit genesis-manifest change.</li>
+<li><strong>F7 slot and consensus timeouts — decided.</strong> F7 slot duration is <strong>4 × the configured block interval</strong>. The propose, prevote, and precommit timeouts are each <strong>3 seconds in round 0</strong>; each phase timeout doubles on every round: <code>timeout(round) = 3 seconds × 2^round</code>.</li>
+<li><strong>Alternatives not selected:</strong> no different slot multiplier, longer initial phase timeout, or fixed/non-growing timeout schedule is selected for this first devnet. The F7 slot schedule remains distinct from the per-round consensus timers.</li>
+<li><strong>Validator-set changes — decided: frozen for protocol 4.</strong> The four-validator set is fixed in the protocol-4 genesis. Changing membership or voting power requires a new genesis. There is no on-chain validator-set update mechanism in this phase.</li>
+<li><strong>Alternative not selected:</strong> an on-chain validator-set change mechanism is deferred; it would add governance, authorization, transition, and safety rules outside the first consensus milestone.</li>
+<li><strong>Voting power and economics — decided: equal power, no economics.</strong> Every validator has equal voting power. Staking, delegation, rewards, and slashing/penalties are out of scope for this phase.</li>
+<li><strong>Alternatives not selected:</strong> stake-weighted or delegated voting and economic incentives/penalties are deferred; they are not needed for the fixed four-validator test network and would introduce additional attack and accounting surfaces.</li>
+</ol>
+<p>For four equal validators, a commit requires <strong>3 of 4</strong> precommit votes (strictly more than two-thirds). If two validators are unavailable or cannot communicate, finality halts safely.</p>
+<h2 id="8-implementation-plan-in-slices">8. Implementation plan in slices</h2>
+<p><strong>Approval gate:</strong> this is a plan only. Do not start consensus implementation until the owner explicitly approves the plan. Keep each slice on its own fresh branch/PR, add failing tests before the implementation fix, do not weaken existing tests, and require green CI before merging or starting the next slice. This documentation task does not touch <code>src/</code>, <code>tests/</code>, <code>include/taz/net.hpp</code> (or <code>net.hpp</code>), or any <code>taznode</code> file. Future implementation PRs must declare their exact file scope and receive separate approval before touching protected node/network files; tests for an approved slice must be added in that slice's test scope.</p>
+<p>Before Slice 1, record the exact upstream CometBFT/Tendermint specification and version whose safety rules will be followed. Do not invent a custom lock/unlock or valid-round protocol.</p>
+<h3 id="pinned-upstream-consensus-reference-for-slice-1">Pinned upstream consensus reference for Slice 1</h3>
+<p><strong>Reference:</strong> <strong>CometBFT v0.40.0</strong> (release tag <code>v0.40.0</code>, 27 July 2026). Slice 1 follows the vote semantics and validation constraints from that release's <code>proto/tendermint/types/types.proto</code>, <code>spec/consensus/signing.md</code>, and <code>spec/core/encoding.md</code>. The reference is pinned; do not silently track <code>main</code> or a later release.</p>
+<p><strong>Compatibility profile for this chain:</strong> use the upstream <code>Vote</code> / <code>CanonicalVote</code> field meanings, signed-message values (<code>PREVOTE=0x01</code>, <code>PRECOMMIT=0x02</code>), positive height, non-negative round, validator address (20 bytes), validator index (zero-based <code>int32</code>), nil-or-valid block target, fixed-width signed 64-bit height/round in canonical signing order, timestamp, chain-ID binding, and the existing Ed25519 primitive already used by Tazvera. As in CometBFT, validator address/index are carried in the vote envelope and checked against the selected public key; they are not part of CanonicalVote signing bytes. Tazvera adds a 32-byte genesis commitment to the signed domain and uses a hash-only block target because the current chain has no CometBFT part-set structure. Therefore the signature bytes are a <strong>Tazvera domain-separated CanonicalVote profile</strong>, not byte-for-byte CometBFT <code>VoteSignBytes</code>; the fixed 234-byte Tazvera envelope is also not CometBFT wire-compatible. The canonical sign field order is type, height, round, nil/hash target, timestamp, chain ID, with the genesis commitment bound before those fields. No CometBFT library or protobuf dependency is added. The implementation must not invent new consensus state-machine rules in Slice 1.</p>
+<h3 id="slice-1-canonical-vote-message-format-and-standalone-validation">Slice 1 — canonical vote message format and standalone validation</h3>
+<p><strong>Completed in PR #161.</strong> The isolated vote module implements the vote data type, canonical bounded encoding/decoding, signing bytes, and pure validation helpers. It does not add a running consensus state machine, networking, block acceptance, or finality.</p>
+<ul>
+<li>Vote fields: chain ID, genesis commitment, height, round, step (PREVOTE or PRECOMMIT), block hash or explicit nil target, validator identity, and signature. The exact signed domain must be unambiguous and domain-separated.</li>
+<li>Validation checks: canonical encoding; maximum message size; valid field ranges; supported step; correct chain/genesis domain; known validator identity; signature correctness; and rejection of malformed, truncated, non-canonical, or trailing-byte encodings.</li>
+<li><strong>Tests:</strong> round-trip canonical encode/decode; stable signing bytes; valid signature accepted; altered field/signature rejected; wrong chain ID/genesis rejected; invalid height/round/step rejected; nil vote encoded distinctly from a block hash; unknown validator rejected; duplicate/extra/trailing fields rejected; truncated and over-limit messages rejected. Tests must run without peers, clocks, block production, or a live node.</li>
+<li><strong>Exit condition:</strong> pure vote-message tests and relevant existing CI are green; no finality claim is possible from this slice.</li>
+</ul>
+<h3 id="slice-2-fixed-validator-set-and-genesis-commitment">Slice 2 — fixed validator set and genesis commitment</h3>
+<p><strong>Implementation under review in PR #162.</strong> This slice defines the manifest and commitment primitive only; it does not yet connect that commitment to protocol-4 block/genesis loading or enable consensus.</p>
+<ul>
+<li>The manifest contains exactly four unique validator addresses and Ed25519 public keys, each with voting power exactly 1. Each address must match its public key.</li>
+<li>Canonical encoding is fixed-size, versioned, and sorted by validator address. The validator-set hash is SHA-256 over the canonical bytes with the dedicated <code>TAZVERA/CONSENSUS/VALIDATOR-SET/v1</code> domain.</li>
+<li>The set is immutable for this protocol-4 genesis; no runtime update operation is provided.</li>
+<li><strong>Tests:</strong> deterministic manifest/hash across repeated runs; order-independent canonical encoding; encode/decode round-trip; exactly four unique validators accepted; missing/duplicate/extra validators and unequal power rejected; invalid keys and address mismatch rejected; malformed/truncated/oversized encodings rejected; identity changes alter the commitment; unequal voting power is rejected; commitment mismatch rejected; protocol-3 genesis remains unchanged.</li>
+<li><strong>Not yet included:</strong> no protocol-version bump, no protocol-4 genesis loader or block metadata integration, no validator-set persistence/networking, and no finality claim. These belong to later separately scoped slices.</li>
+</ul>
+<h3 id="slice-3-protocol-4-block-metadata-and-commit-certificate-format">Slice 3 — protocol-4 block metadata and commit-certificate format</h3>
+<ul>
+<li>Add the specified <code>consensus_round</code> and <code>validator_set_hash</code> commitments and define a separate canonical, bounded commit-certificate envelope containing height, round, block hash, validator-set hash, and unique PRECOMMIT signatures.</li>
+<li><strong>Tests:</strong> block hash/signature commits to both metadata fields; certificate round-trip; 3-of-4 valid precommits accepted; 2-of-4 rejected; duplicate/unknown signer, wrong step/height/round/hash/set, invalid signature, non-canonical and oversized certificate rejected; certificate cannot be replayed across chain IDs or genesis commitments.</li>
+</ul>
+<h3 id="slice-4-deterministic-proposer-rotation-and-timeout-calculation">Slice 4 — deterministic proposer rotation and timeout calculation</h3>
+<p><strong>Chosen proposer rule (fixed):</strong></p>
+<ul>
+<li>Use the exact same four-validator set committed by protocol-4 genesis. Its canonical order is the Slice-2 manifest order (validators sorted by address); every node must use that order, never its local insertion order.</li>
+<li>First determine the round-0 proposer using the existing F7 rule, including its height-based turn and any valid timestamp-derived skipped slots. Do not replace or reinterpret F7.</li>
+<li>Map that F7 proposer identity to its zero-based index in the canonical validator list. Call this <code>base_index(height, F7_slot)</code>.</li>
+<li>For every round, calculate:</li>
+</ul>
+<p><code>proposer_index(height, round) = (base_index(height, F7_slot) + round) % validator_count</code></p>
+<p>The proposer is the validator at that index. The validator count is exactly four in protocol 4. The round-0 result is therefore exactly the existing F7 proposer; round 1 selects the next validator, round 2 the next, and so on, wrapping to index 0 after the final validator. Height affects the result through F7's existing <code>(height - 1) % producer_count</code> base turn; F7 slot skips are applied before the round offset.
+- This is the equal-voting-power CometBFT proposer rotation profile selected for this fixed four-validator set. Do not add local randomness, wall-clock input, per-node preference, or a separate proposer choice. A validator-list change changes the genesis commitment and is not a runtime reorder.</p>
+<p><strong>Deterministic examples (canonical list [A, B, C, D], no F7 slot skip):</strong></p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Height</th>
+<th style="text-align: right;">Round</th>
+<th>Node 1 result</th>
+<th>Node 2 result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">0</td>
+<td>A (index 0)</td>
+<td>A (index 0)</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">1</td>
+<td>B (index 1)</td>
+<td>B (index 1)</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">2</td>
+<td>C (index 2)</td>
+<td>C (index 2)</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">3</td>
+<td>D (index 3)</td>
+<td>D (index 3)</td>
+</tr>
+<tr>
+<td style="text-align: right;">1</td>
+<td style="text-align: right;">4</td>
+<td>A (wrap)</td>
+<td>A (wrap)</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">0</td>
+<td>B (index 1)</td>
+<td>B (index 1)</td>
+</tr>
+<tr>
+<td style="text-align: right;">2</td>
+<td style="text-align: right;">1</td>
+<td>C (index 2)</td>
+<td>C (index 2)</td>
+</tr>
+</tbody>
+</table>
+<p>Changing the validator list to <code>[B, A, C, D]</code> changes height 1 / round 0 to B and changes the validator-set commitment. With a single F7 slot skip at height 1, round 0 advances from A to B and round 1 then selects C. Both simulated nodes must receive the same canonical manifest and F7 slot inputs and produce identical results.</p>
+<p><strong>Chosen timeout rule (fixed):</strong></p>
+<ul>
+<li>Propose, prevote, and precommit each have an independent timeout with the same per-phase duration.</li>
+<li>The uncapped duration is <code>3 seconds × 2^round</code>. The per-phase hard maximum is <strong>96 seconds</strong>; therefore the exact function is:</li>
+</ul>
+<p><code>timeout_seconds(round) = min(3 × 2^round, 96)</code></p>
+<ul>
+<li>Values are: round 0 = 3s; round 1 = 6s; round 2 = 12s; round 3 = 24s; round 4 = 48s; round 5 and every later round = 96s. The cap is per phase, not a combined three-phase round budget.</li>
+<li>Implementations must saturate at 96 seconds before performing a potentially overflowing shift/multiplication. The round field remains bounded by the Slice-1 signed 32-bit round range; an out-of-range round is rejected, never wrapped.</li>
+<li>The 96-second cap is a deliberate bound: it preserves exact doubling through round 5 and prevents unbounded waits or arithmetic overflow. After reaching the cap, later rounds remain at 96 seconds.</li>
+</ul>
+<p><strong>Pure calculation boundary:</strong></p>
+<ul>
+<li>These functions take explicit height, round, canonical validator list, and F7 round-0 selection inputs. They do not read the local clock, create blocks, sign/send votes, start timers, access peers, or mutate consensus state.</li>
+<li>F7 slot duration remains <code>4 × configured block interval</code>; consensus phase timeouts are separate and do not alter block timestamps.</li>
+<li>This slice does not implement timeout-driven round changes. It only defines deterministic values for a future state machine. Protocol-3 behavior and hashes remain unchanged; no protocol-version bump.</li>
+</ul>
+<p><strong>Required tests:</strong></p>
+<ol>
+<li>Run the same proposer calculation as two independent node instances with identical height, round, F7 selection, and validator manifest; assert identical validator identity and index.</li>
+<li>Verify round 0 exactly preserves known F7 slot vectors, including skipped-slot vectors.</li>
+<li>Verify the four-validator sequence advances one identity per round and wraps after D to A.</li>
+<li>Verify changing height changes the base proposer; changing the validator manifest changes the selected identity/validator-set commitment.</li>
+<li>Verify both nodes agree for all test vectors and do not use local wall-clock values.</li>
+<li>Verify all three phase timeouts are 3, 6, 12, 24, 48, 96, 96 seconds for rounds 0–6; verify the 96-second cap for very large valid rounds and reject negative/out-of-range rounds without overflow.</li>
+<li>Keep the existing F7 slot tests and all protocol-3 tests unchanged; do not add networking, block production, voting, or state-machine behavior.</li>
+</ol>
+<h3 id="slice-5-consensus-state-machine-and-durable-signing-safety">Slice 5 — consensus state machine and durable signing safety</h3>
+<p><strong>Implementation scope:</strong> pure protocol-4 consensus state plus a per-validator durable signing guard. No networking, no block-acceptance/finality enforcement, no node wiring, no protocol-3 behavior change. Proposal/block validity is supplied by the existing caller; the state machine does not mutate the chain.</p>
+<p><strong>State transitions:</strong></p>
+<ul>
+<li><code>PROPOSE</code>: accept only the deterministic proposer index supplied by the Slice-4 proposer calculation. A proposal with an invalid proposer is rejected. A malformed/invalid block proposal is marked invalid and advances to <code>PREVOTE</code>; an unlocked validator may prevote NIL, while a locked validator must preserve its lock.</li>
+<li><code>PREVOTE</code>: collect at most one signed PREVOTE per validator for the current height/round. Identical retransmission is idempotent; a conflicting second vote (including NIL versus non-NIL) is rejected. Three of four matching non-NIL PREVOTEs form a polka; three NIL PREVOTEs advance to <code>PRECOMMIT</code> with NIL.</li>
+<li><code>PRECOMMIT</code>: a verified 3-of-4 non-NIL PREVOTE polka in the current round is itself sufficient to lock that block and precommit it, even if this validator's own PREVOTE was for a different block. Before that current-round polka exists, a validator already locked on A may PREVOTE a different proposal B only when B carries a verified prior-round polka with <code>valid_round &gt;= locked_round</code>; otherwise it must preserve A (or prevote NIL if the proposal/block is invalid). Three of four matching non-NIL PRECOMMITs advance to <code>COMMIT</code>.</li>
+<li><code>COMMIT</code>: terminal for this height. The next height may start only after commit; a timeout cannot move a committed height.</li>
+<li><strong>Timeout transitions:</strong> propose timeout -&gt; prevote; prevote timeout -&gt; precommit/NIL; precommit timeout -&gt; next round's propose. Rounds only increase. A new height starts at round 0. No local clock or timer is created here; the caller invokes the phase timeout event when its Slice-4 timer expires.</li>
+</ul>
+<p><strong>Durable anti-double-sign record:</strong></p>
+<ul>
+<li>One record is bound to the chain ID, genesis commitment, local validator address/index, and the fixed canonical four-validator manifest.</li>
+<li>It stores height, round, the complete signed PREVOTE and PRECOMMIT envelopes (separately), locked block hash/round, valid block hash/round, verified-height-commit flag plus committed block hash/round, monotonically increasing record sequence, and SHA-256 checksum.</li>
+<li>At one (height, round), one PREVOTE and one PRECOMMIT are independently permitted. PREVOTE followed by PRECOMMIT is valid. A second different signed envelope for the same step is refused; exact retransmission is idempotent. NIL is stored as a real vote.</li>
+<li>Older heights/rounds are refused. Advancing a round clears only that round's vote slots and preserves the lock/valid state. Advancing height is exactly one step, starts at round 0, and is refused until <code>mark_height_committed</code> has durably verified a 3-of-4 non-NIL PRECOMMIT certificate for the previous height. The commit marker survives restart; the next height then resets the previous-height lock/valid state.</li>
+<li>The caller durably advances the record to the new height/round before signing. <code>persist_vote</code> refuses a local PREVOTE that conflicts with the lock unless a prior-round PREVOTE proof for that block is durably stored with <code>valid_round &gt;= locked_round</code>. Once a current-round 3-of-4 PREVOTE polka is verified, <code>persist_prevote_proof</code> durably updates both valid-round and lock to that polka; a non-NIL PRECOMMIT must match that durable lock.</li>
+<li>Because this first durable format retains only the current-round signed vote envelopes, it will not count an untracked historical local signature: a prior-round proof used to authorize a conflicting local PREVOTE must be independently supported by the other three validators. This is deliberately fail-closed and can halt an unlock if one of those three is unavailable; it avoids accepting a stale/conflicting local signature after restart.</li>
+</ul>
+<p><strong>Crash-safe write and recovery:</strong></p>
+<ul>
+<li>The record is encoded canonically with a versioned magic and checksum. Write to a unique temporary file, flush the file (<code>fsync</code> / <code>FlushFileBuffers</code>), atomically replace the record (<code>rename</code> / <code>MoveFileExW(...WRITE_THROUGH)</code>), then flush the parent directory on POSIX.</li>
+<li>An exclusive permanent sidecar lock serializes processes using the same validator record. Its durable marker makes a missing record after prior signing a fatal error rather than silently treating the validator as new.</li>
+<li>On restart, load the safety record and call <code>ConsensusStateMachine::restore(record)</code>. The state machine resumes in <code>COMMIT</code> only when the durable record contains a verified commit marker. <code>mark_height_committed</code> verifies the signed 3-of-4 PRECOMMIT certificate before writing that marker; this slice does not accept or validate the block itself.</li>
+<li>The in-memory record is updated only after the durable write succeeds. If any write/flush/replace step fails, the store becomes unusable until reload; the caller must not release the vote. The optional post-write fault hook exists only for deterministic failure testing; a reported failure still blocks release and forces reload. Truncated, checksum-invalid, wrong-chain, wrong-genesis, wrong-validator, or missing-after-initialization records fail closed.</li>
+<li>Call order is mandatory: <code>advance_to(height, round)</code>; if unlocking is needed, persist the prior-round proof with <code>persist_valid_round_proof</code>; check the state-machine vote decision; persist the signed vote with <code>persist_vote</code>; register it with <code>ConsensusStateMachine::observe_vote</code>; only after both persistence and state registration succeed may the caller release that vote. After a current-round polka, persist it with <code>persist_prevote_proof</code> before releasing the corresponding non-NIL PRECOMMIT. Before the next height, verify and persist its 3-of-4 PRECOMMIT certificate with <code>mark_height_committed</code>. A phase timeout cannot advance until the local vote for that phase is registered.</li>
+</ul>
+<p><strong>Tests:</strong> state transition path; invalid proposer/block; phase timeout and round progression; 3-of-4 PREVOTE/PRECOMMIT quorum; duplicate PREVOTE and PRECOMMIT; NIL-versus-block conflict; PREVOTE then PRECOMMIT; old height/round rejection; restart restores both votes, lock, valid-round proof and commit marker; valid-round-only unlock; next-height gate until commit; corrupt/truncated/missing-after-signing record; unavailable storage, post-write fault and exclusive-writer lock. Existing protocol-3 tests remain unchanged.</p>
+<p><strong>Explicit non-goals:</strong> no vote/proposal gossip, no peer handling, no node process integration, no block acceptance/finality enforcement, no protocol version bump, and no wallet or RPC changes. Those remain separate later slices.</p>
+<h3 id="slice-6-finality-enforcement-on-every-block-acceptance-path">Slice 6 — finality enforcement on every block acceptance path</h3>
+<ul>
+<li>Verify commit certificates before treating a block as committed/final, including normal receive, peer sync, replay/recovery, and local production paths. A protocol-3 tip/hash tie-break must never override protocol-4 finalized state.</li>
+<li><strong>Tests:</strong> only a valid 3-of-4 certificate finalizes; no certificate, 2-of-4, wrong-block certificate, or invalid signer never finalizes; conflicting certified blocks at one height are rejected as a safety violation; sync/restart cannot bypass certificate checks; protocol-3 data is not silently treated as protocol-4 finality.</li>
+</ul>
+<p><strong>Slice 6 implementation notes (this change).</strong></p>
+<p>Where a block gets into a chain, and what now holds there:</p>
+<table>
+<thead>
+<tr>
+<th>Path</th>
+<th>Goes through</th>
+<th>Protocol 4 rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Peer sync (<code>taznode</code> receive)</td>
+<td><code>Chain::accept_block</code></td>
+<td>certificate for the parent required</td>
+</tr>
+<tr>
+<td>Chain-file load / replay</td>
+<td><code>Chain::accept_block</code></td>
+<td>same (a file cannot be saved or reloaded without its set yet, see below)</td>
+</tr>
+<tr>
+<td>Fork switch</td>
+<td><code>truncate_to</code> then <code>accept_block</code></td>
+<td>cannot cut below the finalized height; the replacement block carries its certificate</td>
+</tr>
+<tr>
+<td><code>truncate_to</code> rebuild</td>
+<td><code>accept_block</code> per block</td>
+<td>every certificate re-verified on rebuild</td>
+</tr>
+<tr>
+<td>Local production</td>
+<td><code>append_block_certified</code> → <code>accept_block</code></td>
+<td>held to the same rules; <code>append_block</code> / <code>append_block_signed</code> are refused on a protocol-4 chain</td>
+</tr>
+<tr>
+<td>API, JSON-RPC, tx relay</td>
+<td>none</td>
+<td>they never make blocks, only touch the mempool</td>
+</tr>
+</tbody>
+</table>
+<ul>
+<li>A chain is a protocol-4 chain when it has a validator set (<code>Chain::set_validator_set</code>, once, only at genesis). Without one nothing in this slice applies: protocol-3 verifying, producing, truncating and saving are unchanged.</li>
+<li><code>Chain::finalized_height()</code>: the tip's parent (its certificate is inside the tip), or the tip itself after <code>finalize_tip(certificate)</code>. Genesis is 0. It never goes down.</li>
+<li>A block is "final" when a valid certificate for exactly that block exists. The tip is therefore one block behind until its child, or its certificate, arrives.</li>
+<li><strong>Not in this slice:</strong> the validator set is not yet part of the genesis commitment, the chain file or the genesis loader, so a protocol-4 chain is built in memory only, and <code>save_chain_json</code> refuses it (fail closed) rather than write a file that would reload without checking certificates. <code>PROTOCOL_VERSION</code> stays 3. Binding the set into the genesis commitment (a new domain), the file format and the loader is a separate step that must come before any protocol-4 node runs for real. <code>fork.cpp</code>'s tie-break is not changed: a fork that would drop a final block is refused one level down, in <code>truncate_to</code>.</li>
+</ul>
+<h3 id="slice-7-votecertificate-networking-and-node-restartrejoin">Slice 7 — vote/certificate networking and node restart/rejoin</h3>
+<ul>
+<li>Add bounded vote and certificate gossip, duplicate suppression, peer authentication binding, and safe restart/rejoin behavior. Networking must not be required to test the pure encoding from Slice 1.</li>
+<li><strong>Tests:</strong> valid votes/certificates propagate between nodes; malformed/oversized traffic is rejected; duplicate gossip is harmless; disconnect/reconnect catches up without double-voting; stale or wrong-genesis peers cannot contribute votes; restart resumes from persisted safety state.</li>
+</ul>
+<p><strong>Slice 7 implementation notes (this change).</strong></p>
+<ul>
+<li>Message types: <code>kMsgConsensusVote = 10</code> and <code>kMsgConsensusCertificate = 11</code>. Each logical message contains exactly one item: one vote or one certificate (a certificate contains 3 or 4 votes).</li>
+<li>Limits: vote exactly <strong>234 bytes</strong>; certificate <strong>752–986 bytes</strong>; existing complete wire-frame ceiling remains <strong>64 KiB</strong>. Consensus envelopes are single-frame only; chunked vote/certificate envelopes are rejected before body allocation. A protocol-4 gossip read skips non-gossip/unknown types, with at most <strong>32 ignored messages</strong> per read.</li>
+<li>Identity: the SENDER of a vote or certificate must be a member of the fixed validator set, proven by the authenticated peer key of the same connection. The vote's own signer need not be the sender (Slice 7b): a validator may relay another validator's vote, so gossip works on a network that is not a full mesh. Every vote's index, address and signature are verified against the set, and a vote is recorded in its signer's slot, never the sender's. A certificate may likewise be relayed by any authenticated member; every contained vote and signature is independently verified.</li>
+<li>Duplicate/loop protection: vote slot is (height, round, step, validator); an exact retransmission is duplicate, a different signed vote in that slot is rejected as equivocation. Certificate slot is (height, round, block hash); a different certified block at one height is rejected as a safety violation. The source peer is marked seen, and each message is forwarded to a target peer at most once. Cache limits: <strong>4,096 votes</strong>, <strong>1,024 certificates</strong>, and <strong>64 authenticated validator public keys per message</strong>. The loop guard stores public keys, not caller-supplied peer labels; callers seed the cache from the durable height and round, and advance these floors only after the safety store advances; pruned stale-height or stale-round votes cannot be reintroduced. A valid commit certificate for the current height is still accepted even if it was formed in an earlier round.</li>
+<li>Restart/rejoin: the existing <code>DurableSafetyStore</code> remains the authority. The gossip cache restores its height, round, and committed block hash from that record before reading the network. It rejects old-round votes and any certificate that conflicts with an already committed block, while still accepting a valid certificate for that same block from an earlier round. The test reloads the safety store, restores <code>ConsensusStateMachine</code>, and reconnects to receive current-round gossip again. Peer gossip is intentionally retransmitted after reconnect; the new process starts with a fresh dedup cache.</li>
+<li><strong>Scope adjustment and reason:</strong> this adds a protocol-4-only gossip transport/API and two-endpoint socket tests, not a live <code>taznode</code> consensus loop. Slice 6 records that the validator set is not yet bound into genesis/chain-file loading and <code>taznode</code> does not configure protocol 4. Wiring gossip into a node before that trust anchor exists would let an operator-supplied set change across restart. The node-process integration is therefore deferred until validator-set genesis persistence is implemented. The legacy <code>recv_message</code> path, <code>PROTOCOL_VERSION</code>, and all protocol-3 behavior remain unchanged.</li>
+</ul>
+<h3 id="slice-8-multi-process-fault-partition-and-recovery-tests">Slice 8 — multi-process fault, partition, and recovery tests</h3>
+<ul>
+<li>Run four validator processes on separate machines or isolated test environments using the same protocol-4 genesis. Exercise one faulty/unavailable validator, proposer silence, partitions, delayed/reordered messages, and restarts.</li>
+<li><strong>Tests:</strong> three honest reachable validators can finalize despite one unavailable/faulty validator; two unavailable validators halt finality without conflicting commits; a silent round-0 proposer is bypassed by deterministic round change; partitions do not create two finalized blocks; after healing, nodes converge on the certified block; restart and replay preserve safety.</li>
+<li><strong>Exit condition:</strong> all protocol-4 consensus, persistence, networking, fault-injection, sanitizer, and platform CI checks are green; independent review/audit and key-custody/operational drills are complete before public testnet.</li>
+</ul>
+<p><strong>Global safety rule:</strong> no slice may claim finality, accept an uncommitted protocol-4 block as finalized, or let a local longest-chain/tip-hash rule override a valid commit certificate. If quorum is unavailable, halt finality rather than weaken the threshold.</p>
+<p><strong>Slice 6b (genesis binding).</strong> The validator set is part of the genesis commitment (domain <code>TAZVERA-GENESIS-V5</code>) and of the chain file (<code>genesis_validators</code>, four keys in ascending address order). <code>Chain::set_validator_set</code> updates block 0; the loader rebuilds the set before comparing commitments and replaying blocks; <code>save_chain_json</code> writes protocol-4 chains. See OPEN-DECISIONS.md "Slice 6b".</p></article></div></body></html>

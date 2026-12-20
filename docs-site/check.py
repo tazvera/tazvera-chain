@@ -1,0 +1,21 @@
+#!/usr/bin/env python3
+"""docs-site checks: pages are current, every local link lands on a real page, every page links back to the main site, no script."""
+import re, sys, pathlib, subprocess
+here = pathlib.Path(__file__).parent
+before = {p.name: p.read_text() for p in here.glob("*.html")}
+subprocess.run([sys.executable, str(here / "build.py")], check=True, stdout=subprocess.DEVNULL)
+after = {p.name: p.read_text() for p in here.glob("*.html")}
+bad = []
+if before != after: bad.append("docs-site is not up to date: run docs-site/build.py")
+for name, page in after.items():
+    if "<script" in page.lower(): bad.append(name + ": script")
+    if "https://tazvera.com/" not in page: bad.append(name + ": no link back to tazvera.com")
+    for h in re.findall(r'href="([^"]+)"', page):
+        if re.match(r"(https?:|mailto:)", h): continue
+        f, _, frag = h.partition("#")
+        if f and f not in after: bad.append("%s: broken link %s" % (name, h))
+        elif frag:
+            t = after[f] if f else page
+            if 'id="%s"' % frag not in t: bad.append("%s: broken anchor %s" % (name, h))
+print("\n".join(bad[:40]) or "docs-site checks passed (%d pages)" % len(after))
+sys.exit(1 if bad else 0)

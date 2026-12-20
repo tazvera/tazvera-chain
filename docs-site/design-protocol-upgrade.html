@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Protocol and On-Disk Schema Compatibility Policy · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html" aria-current="page">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="protocol-and-on-disk-schema-compatibility-policy">Protocol and On-Disk Schema Compatibility Policy</h1>
+<p>Status: design clarification only. This document records the owner's network-upgrade decision and identifies the actual local-file compatibility gaps. It does not implement a protocol upgrade, storage migration, or general upgrade framework.</p>
+<h2 id="1-network-identity-and-protocol-policy">1. Network identity and protocol policy</h2>
+<p>A public Tazvera network consensus/protocol change must start as a new network with a newly generated and independently reviewed genesis commitment. There is no activation-height transition, no protocol-3-to-protocol-4 migration, and no automatic history or balance conversion.</p>
+<p>Important current-code distinctions:</p>
+<ul>
+<li><code>CHAIN_ID</code> is currently one shared constant (<code>tazvera-local-prototype-v1</code>), not a unique identifier generated for each network. Do not claim that protocol 3 and protocol 4 have different <code>CHAIN_ID</code> values.</li>
+<li>Both protocol-3 and protocol-4 hello messages currently advertise <code>proto=3</code>, because <code>PROTOCOL_VERSION</code> remains 3. Hello compatibility also checks the chain ID and genesis commitment. The protocol-4 network is distinguished by its V5 genesis commitment and its blocks' own <code>protocol_version=4</code>; do not describe the hello field as already distinguishing protocol 3 from 4.</li>
+<li>The V5 genesis commitment binds the validator-set hash. A node that does not understand that commitment computes a different value and rejects the chain. The chain file's <code>genesis_validators</code> field is also rejected by older loaders that do not recognize it.</li>
+<li>Protocol-4 block validation checks the block's own version (4) on a validator-set chain. The general <code>PROTOCOL_VERSION</code> constant has not yet been raised to 4; the coordinated version/hello change remains open and must be completed before public testnet.</li>
+<li>Keep checking both the configured/shared chain ID and the trusted genesis commitment on every relevant load, peer, and future storage-change path. The genesis commitment—not a fictional per-network <code>CHAIN_ID</code>—is the current network-specific trust anchor.</li>
+</ul>
+<p>No node may negotiate into different network rules while retaining the old network's history. Protocol 3 remains unchanged. Protocol 4 starts from its own genesis; it is not a conversion of protocol-3 history.</p>
+<p><strong>Private-devnet exception:</strong> while the network remains a coordinated private development network, narrowly scoped changes such as transaction kinds 6 and 7 have been introduced by upgrading all participating nodes together. This is not a public-network upgrade mechanism or permission for mixed-version operation. This coordinated-devnet exception ends before any public testnet or public network launch. From that point, consensus/protocol changes follow the new-network/new-genesis policy.</p>
+<h2 id="2-keep-network-protocol-separate-from-local-file-schema">2. Keep network protocol separate from local file schema</h2>
+<p>A network protocol version describes peer/wire and consensus rules. A local file schema version describes how a particular file is encoded and interpreted. Do not conflate them:</p>
+<ul>
+<li>Do not negotiate a different network protocol without changing the network protocol and its compatibility rules.</li>
+<li>Do not bump the network protocol version merely because a local file layout changes.</li>
+<li>Do not treat the current chain-file or safety-store format markers as proof that every persisted file has a schema version.</li>
+<li>There is currently no implemented general <code>minimum binary version</code> metadata or gate. Do not document it as an existing feature.</li>
+</ul>
+<p>Current format inventory to guide the next audit:</p>
+<ul>
+<li>The chain JSON file already has a <code>format</code> tag, exact key-set validation, and <code>chain_id</code> / <code>protocol_version</code> equality checks. Protocol-4 chain files also carry <code>genesis_validators</code> and use the V5 genesis commitment; an older loader rejects the unknown key. These are existing compatibility checks, not a general schema registry.</li>
+<li>The durable consensus safety store already has a versioned magic/format and checksum. Its durable marker detects the case where a record is missing after prior signing; startup must fail rather than initialize an empty replacement store.</li>
+<li>The node key file is currently a simple two-line file (seed hex, public-key hex), with no explicit schema/version marker.</li>
+<li>The allow-peer file also has no explicit schema/version marker.</li>
+<li>A minimum supported binary version is not currently recorded or enforced anywhere as a general persisted-file compatibility rule.</li>
+</ul>
+<p>Therefore, the next storage audit should start with the versionless key file and allow-peer file, and then document the actual readers/writers for each persisted format. Do not invent a schema deficiency in the chain file or safety store where version/format checks already exist.</p>
+<h2 id="3-requirements-for-any-future-file-format-change">3. Requirements for any future file-format change</h2>
+<p>Before changing a persisted format:</p>
+<ol>
+<li>Identify the exact file, current encoding, all readers/writers, and whether a schema marker already exists.</li>
+<li>Keep the chain-ID and trusted-genesis checks intact wherever they apply; reject a wrong chain or genesis before mutation.</li>
+<li>Validate lengths, counts, and numeric bounds before allocating memory or mutating state.</li>
+<li>Reject unknown, malformed, truncated, or unsupported metadata fail-closed. Never silently reinterpret bytes.</li>
+<li>Do not rewrite a file merely to make it readable by an older binary. An older binary must not cause newer-format data to be downgraded or rewritten.</li>
+<li>If a local conversion is ever required, specify it separately and obtain explicit approval. Define deterministic conversion, pre/post validation, crash recovery, and preservation of the original data.</li>
+<li>A completed conversion must be idempotent: restarting or re-running it must not apply the conversion a second time.</li>
+<li>If metadata is corrupt or truncated, stop startup and preserve the file unchanged for diagnosis.</li>
+<li>Test interrupted writes and crash points. Write and verify new data before publishing it; preserve the only known-good copy until validation succeeds.</li>
+<li>Run persistence tests on both Linux and Windows because filesystem replacement and durability behavior differ.</li>
+</ol>
+<p>No conversion or migration should be implemented merely because this document describes these requirements.</p>
+<h2 id="4-state-and-consensus-safety-invariants">4. State and consensus safety invariants</h2>
+<p>Any future storage change must preserve, not reset or silently alter:</p>
+<ul>
+<li>balances and total-supply/accounting invariants;</li>
+<li>account nonces;</li>
+<li>asset ownership;</li>
+<li>validator identities and validator-set commitments;</li>
+<li>durable consensus safety records, votes, locks, and anti-double-sign state;</li>
+<li>finalized height, finalized history, and certificate-verification state.</li>
+</ul>
+<p>A binary that cannot safely interpret a stored consensus-safety record must refuse to operate on it. It must never initialize an empty replacement safety store and continue. The existing safety-store durable marker behavior must remain intact.</p>
+<p>For any future migration or format conversion, validate all relevant input lengths and counts before allocation. Verify the resulting state and invariants before publishing it. Do not change balances, ownership, validator commitments, safety records, or finalized history as a side effect of a storage-format change.</p>
+<h2 id="5-scope-and-acceptance-gate">5. Scope and acceptance gate</h2>
+<ul>
+<li>Protocol 3 behavior and persisted chain commitments remain unchanged by protocol-4 work.</li>
+<li>Protocol 4 uses its own V5 genesis commitment and four genesis validators; it is not an upgrade of protocol-3 history.</li>
+<li>No activation-height protocol transition, no protocol-3-to-protocol-4 migration, and no automatic genesis replacement.</li>
+<li>No generic named upgrade-handler framework and no live schema migration in this document.</li>
+<li>No changes here to protocol messages, validator keys, certificate encoding, tokenomics, or consensus behavior.</li>
+<li>Any first implementation must address a specific, demonstrated defect found by the file-format audit—not speculative framework work. Add a failing test first, then the smallest fix, and retain the test proving the failure is prevented.</li>
+<li>Any public-network consensus/protocol change requires a new protocol specification, a new genesis commitment, adversarial tests, and independent review. The coordinated private-devnet exception above does not carry into public operation.</li>
+</ul>
+<p>The immediate next step is an audit of the versionless key and allow-peer files and of every persisted format's actual readers/writers. A general schema/minimum-binary gate is only a future proposal; neither a universal schema registry nor a minimum-binary-version mechanism exists today.</p>
+<h2 id="8-audit-of-the-persisted-files-2026-12-14">8. Audit of the persisted files (2026-12-14)</h2>
+<p>The audit that section 7 asks for, before any schema-gate work. Result: <strong>the files that carry consensus state already have a format identifier and fail closed; the gap is smaller than assumed and sits in operator-written files.</strong></p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Identifier / guard today</th>
+<th>Gap</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chain file (<code>--chain</code>, <code>*.json</code>)</td>
+<td><code>format</code> tag (v1, v2, v4, v5), exact key sets (an unknown key is refused, so an old build refuses <code>genesis_validators</code>), <code>chain_id</code> and <code>protocol_version</code> must equal the build's, genesis commitment recomputed and optionally pinned, every block replayed, size limit, atomic replace (temporary file, flush, rename), writer lock sidecar</td>
+<td>none for the format; no minimum-binary field, which the exact-key rule makes unnecessary today</td>
+</tr>
+<tr>
+<td>Consensus safety record (<code>DurableSafetyStore</code>)</td>
+<td>magic, <code>kVersion</code>, SHA-256 checksum, chain ID, size limit, atomic replace, a lock marker that makes a missing record after signing an error</td>
+<td>none</td>
+</tr>
+<tr>
+<td>Key file (<code>--key-file</code>, <code>--new-key</code>)</td>
+<td>two lines of 64 hex; seed and public key must match when a signature is made</td>
+<td>no version marker (not needed for two fixed lines); <strong>was created world-readable and without protection against a symlink at the path, and had no size limit: fixed by the PR that adds this section</strong></td>
+</tr>
+<tr>
+<td>Peer allowlist (<code>--allow-peer-file</code>)</td>
+<td>one 40-hex address per line, every line validated, error names file and line</td>
+<td>operator-written configuration, not state the node writes; no schema needed</td>
+</tr>
+<tr>
+<td>Temporary and lock files</td>
+<td>stale-temp sweep; permanent lock sidecar</td>
+<td>none</td>
+</tr>
+</tbody>
+</table>
+<p>So the first candidate for a "schema or minimum-binary gate" is <strong>not</strong> a new field in the chain file. If one is wanted later it should be motivated by a concrete change to one of the formats above, as section 7 already requires.</p></article></div></body></html>

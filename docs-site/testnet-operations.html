@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Testnet node operations guide · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html" aria-current="page">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="testnet-node-operations-guide">Testnet node operations guide</h1>
+<p><strong>This guide helps identify and safely handle common problems on a running testnet node.</strong></p>
+<p><strong>First:</strong> When any problem occurs, record the node screen/logs, time, chain-file path, and last successful height.</p>
+<p><strong>Never manually edit or delete a chain file, or replace it with a file from another machine.</strong></p>
+<p><strong>Preserving data matters on a testnet too; stop the node cleanly and keep a backup copy of the file before recovery.</strong></p>
+<p><strong>These steps are for the current prototype; this is not a production recovery procedure.</strong></p>
+<h2 id="1-block-production-stopped-height-is-not-increasing">1. Block production stopped — height is not increasing</h2>
+<p><strong>Symptoms</strong>
+- Height has remained unchanged for some time.
+- No new block appears or producer activity has stopped.</p>
+<p><strong>Possible causes and actions</strong>
+- <strong>Producer is stopped or the node is only in sync/listen mode:</strong> Check the process and startup command. If the producer runs separately, check its status and logs. On a slot-enabled chain, the next configured producer may take over after one full <code>--slot-seconds</code> interval; the first producer must still create block 1, and progress stops if no eligible producer is online. On a legacy chain without slots, the strict height-based producer turn remains. To start a producer, use only a documented command available in your binary; do not guess a new flag.
+- <strong>The machine clock is behind:</strong> Check the system time and time zone. Correct the clock (see issue 2 below), then check node/producer logs.
+- <strong>Disk is full:</strong> Check free space on the drive containing the chain file. Safely free space; do not delete the chain file. Then stop and restart the node cleanly and check the logs for write errors.
+- <strong>Another node is ahead or network sync has stopped:</strong> Check the peer connection, peer logs, and the heights/hashes of both nodes. If a fork is suspected, follow issue 4.</p>
+<p>An unchanged height by itself does not prove that the chain is broken. First check the producer, clock, disk, and peer status.</p>
+<h2 id="2-warning-such-as-timestamp-beyond-this-clock">2. Warning such as “timestamp beyond this clock”</h2>
+<p><strong>Symptom:</strong> The node reports that a block timestamp is ahead of the machine's current clock and refuses to accept it or prints a warning.</p>
+<p><strong>Cause:</strong> The system clocks on two machines may differ—one machine may be fast, the other behind, or the time-zone/NTP configuration may be wrong.</p>
+<p><strong>Actions</strong>
+1. Check the date, time, and time zone on both machines. Changing only the time zone does not necessarily correct UTC time—check the actual clock too.
+2. Enable automatic time synchronization on both machines (Windows: Settings → Time &amp; language → Date &amp; time → Set time automatically → Sync now; Linux: check your system's NTP/chrony service).
+3. Check the logs again after some time. If the warning remains, record both machines' UTC times and the block timestamp; do not try to remove the warning by manually changing a block or chain file.
+4. Correct the clock on the affected node, then resume normal sync/restart. Do not manually rewrite an old block.</p>
+<h2 id="3-node-exited-with-code-3-chain-file-could-not-be-written">3. Node exited with code 3 — chain file could not be written</h2>
+<p><strong>Symptom:</strong> The process stops and the terminal may show <code>cannot write</code>, <code>cannot load</code>, or a file-related error.</p>
+<p><strong>Important:</strong> Exit code 3 does not indicate only a disk-write failure. During current node startup, chain-load/refusal errors can also return code 3. Read the complete terminal error message.</p>
+<p><strong>Possible causes</strong>
+- Disk or volume is full.
+- The node does not have write permission in that folder.
+- The file is locked by another process, backup tool, or sync tool.
+- The path is wrong, the drive is unmounted, or the filesystem has become read-only.
+- The chain file is unreadable/corrupt or does not match the trusted genesis pin.</p>
+<p><strong>Actions</strong>
+1. Record the complete error message and exact chain-file path.
+2. Check free disk space, folder permissions, mounted drive, and file locks. If a backup/sync tool has the file open, let it finish or stop it safely.
+3. Stop the node cleanly. <strong>Do not</strong> open the chain file in a text editor to repair it, truncate it, delete it, or overwrite it with another file.
+4. After fixing storage/permission problems, keep a backup copy and restart the node with the same trusted chain file and genesis pin.
+5. If the error is “wrong chain/genesis” or a load/parse failure, confirm the correct trusted pin/path instead of replacing the file. If in doubt, stop further writes and give the logs to the maintainer.</p>
+<h2 id="4-two-nodes-are-producing-blocks-on-the-same-chain-fork-race">4. Two nodes are producing blocks on the same chain — fork race</h2>
+<p><strong>Symptoms:</strong> The two nodes have different heights, or the same height but different latest block hashes. Their logs may show different blocks being produced at around the same time.</p>
+<p><strong>Cause:</strong> Two producers are trying to create blocks from the same chain state. This race can create separate valid-looking branches; do not choose the correct branch by looking only at the highest height.</p>
+<p><strong>Actions</strong>
+1. Stop both producers; do not delete the chain files or copy one over the other.
+2. Preserve both nodes' heights, latest block hashes, genesis commitment, and logs. Identify the block where divergence began.
+3. Check network/peer sync status. A same-height, one-block disagreement that attaches to the common parent uses the deterministic smaller-tip-hash rule. A deeper fork that cannot attach directly is refused; preserve both files and use a documented recovery procedure or ask the maintainer.
+4. Until the canonical branch is clear, keep separate backups of both files and do not produce new blocks on either node.
+5. If no method is available to return to the selected branch, do not edit chain files manually; send both hashes and logs to the maintainer.</p>
+<h2 id="5-opening-an-old-chain-file-with-a-new-binary">5. Opening an old chain file with a new binary</h2>
+<p><strong>Symptoms:</strong> The new binary refuses to load the chain file, reports a version/format/parse error, or the trusted genesis commitment does not match.</p>
+<p><strong>Cause:</strong> The protocol version or persisted file format may have changed. A new binary is not automatically guaranteed to read old data. A genesis-pin mismatch may also mean that the wrong chain file was selected.</p>
+<p><strong>Actions</strong>
+1. Keep a separate backup copy of the old chain file; do not attempt migration on the original.
+2. Check release notes and migration instructions: does the new binary support the old format, and is an explicit migration required?
+3. Use the same trusted genesis commitment that was issued for that chain. Do not bypass a pin mismatch.
+4. If no compatible format or migration tool is available, open a backup copy with the old binary and ask the maintainer for migration instructions. Do not repeatedly try to write a file created by the old binary using the new binary.
+5. Changing only the protocol version does not change the chain identity/genesis; however, file-format/validation rules may change. Compatibility must be clear before upgrading.</p>
+<h2 id="6-stop-a-node-correctly">6. Stop a node correctly</h2>
+<p><strong>Correct method — Ctrl+C</strong>
+1. Go to the terminal where the node is running.
+2. Press <code>Ctrl+C</code> once and let the process stop.
+3. Wait for shutdown/exit to finish in the terminal. Then, if needed, back up the chain file.</p>
+<p><strong>Incorrect methods</strong>
+- Killing the process suddenly with <code>kill -9</code> or force-kill.
+- Powering off the computer or unplugging it while the node is writing.
+- Copying/replacing the chain file while the process is running.</p>
+<p>After an abrupt stop, the latest change may not have been fully written to disk. This does not mean corruption will happen every time, but recovery is not guaranteed either. If an error appears on restart, do not repair the file manually—keep a backup first and ask for help with the logs.</p>
+<hr />
+<h2 id="quick-checklist">Quick checklist</h2>
+<ul>
+<li>[ ] The correct node/binary and correct chain file are running.</li>
+<li>[ ] The producer is running; the clock is synchronized.</li>
+<li>[ ] There is disk space and the process has the correct file permissions.</li>
+<li>[ ] Both nodes have the same genesis commitment.</li>
+<li>[ ] The latest block hash has been compared along with the height.</li>
+<li>[ ] Shutdown was done with Ctrl+C and a backup of the chain file is safe.</li>
+</ul></article></div></body></html>

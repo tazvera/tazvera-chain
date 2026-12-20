@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Pre-Testnet Checklist · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html" aria-current="page">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="pre-testnet-checklist">Pre-Testnet Checklist</h1>
+<p>This checklist determines whether starting the testnet is authorized. Check an item only after its evidence has been recorded. A successful build or running on one machine alone is not sufficient.</p>
+<h2 id="1-code-and-security">1. Code and security</h2>
+<ul>
+<li>[ ] The behavior of <code>--listen-on &lt;IPv4-address&gt;</code> has been checked. It sets the listener address with <code>--serve &lt;port&gt;</code> or <code>--listen &lt;port&gt;</code>; the default is <code>127.0.0.1</code>.</li>
+<li>[ ] <code>--produce-every &lt;seconds&gt;</code> is available with <code>--serve</code>; when the producer API mode is enabled with <code>--api</code>, valid signed transactions from <code>POST /tx</code> are selected from the mempool for blocks. Without that mode, scheduled blocks may be empty. The CLI's <code>--every &lt;seconds&gt;</code> is only the <code>--peer</code> reconnect interval, not the block-production interval.</li>
+<li>[ ] <strong>F7 slot skipping is implemented:</strong> a later configured producer can produce after a full slot interval has elapsed since the parent block. Verify this across multiple machines and clock-skew cases. This is not consensus/finality and does not guarantee progress when no eligible producer is online.</li>
+<li>[ ] <strong>F4 is partial:</strong> inbound per-source attempt throttling/failure cooldown and outbound exponential retry backoff exist. Global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain open; do not mark F4 complete.</li>
+<li>[ ] All new and existing network tests have been run; no test has been removed, skipped, or changed to use a weaker assertion.</li>
+<li>[ ] Build and test results are recorded for Linux and Windows; sanitizer/fuzz tests pass where applicable.</li>
+<li>[ ] The help/usage and error behavior for <code>--listen-on</code>, <code>--peer &lt;IPv4&gt;:&lt;port&gt;</code>, TLS options, and <code>--produce-every</code> are correct.</li>
+</ul>
+<h2 id="2-testing-on-two-separate-machines">2. Testing on two separate machines</h2>
+<ul>
+<li>[ ] Two separate computers on the same home Wi-Fi/LAN can connect using each other's LAN addresses.</li>
+<li>[ ] Both nodes have the same genesis commitment; sync is rejected for an incorrect genesis.</li>
+<li>[ ] Both nodes complete hello/authentication and check the expected identity/chain information of the other.</li>
+<li>[ ] After a block is produced on one node, the other syncs it; both chain files and heights have been checked.</li>
+<li>[ ] Disconnect/reconnect, slow peer, invalid message, and sync interruption tests have been run; the node does not hang or corrupt the chain.</li>
+<li>[ ] The LAN test is performed with mutual TLS 1.3 using operator-managed certificates and explicit peer fingerprint/CA trust. TLS failure must not fall back to plaintext.</li>
+</ul>
+<h2 id="3-run-instructions">3. Run instructions</h2>
+<ul>
+<li>[ ] A second person followed <code>docs/RUN-A-NODE.md</code> from beginning to end without verbal help from the author and successfully ran a node.</li>
+<li>[ ] That person also ran two nodes and completed sync and shutdown.</li>
+<li>[ ] The flags, ports, file names, and expected output used in the instructions match the current code.</li>
+<li>[ ] Windows and Linux instructions have been verified separately where supported; any unverified platform is clearly identified.</li>
+</ul>
+<h2 id="4-testnet-limitations-read-before-starting">4. Testnet limitations — read before starting</h2>
+<ul>
+<li>[ ] <strong>Test data only:</strong> balances/transactions have no declared economic value and there is no real-world payment path; do not treat them as payments or funds.</li>
+<li>[ ] The local prototype transfer is not presented as a real payment or wallet/payment service.</li>
+<li>[ ] <strong>TLS is opt-in:</strong> peer traffic is encrypted only when both nodes are correctly configured with TLS 1.3 and explicit trust. Never expose plaintext peer traffic to an untrusted network.</li>
+<li>[ ] <strong>No consensus:</strong> production-grade consensus/finality between nodes does not exist. Seeing the same chain or completing sync does not guarantee a canonical chain/finality.</li>
+<li>[ ] The testnet is not presented as a production, secure, decentralized, or economically usable network.</li>
+</ul>
+<h2 id="5-if-something-goes-wrong">5. If something goes wrong</h2>
+<ul>
+<li>[ ] <strong>Node stopped:</strong> Save the complete terminal error/log; stop the process normally and check by restarting it with the same configuration. If it repeatedly crashes, stop the testnet and file an issue.</li>
+<li>[ ] <strong>Sync did not happen:</strong> Check both nodes' genesis commitments, listen address/port, LAN connectivity, firewall, peer command, and logs. Do not combine chain files until a different genesis or incorrect port has been corrected.</li>
+<li>[ ] <strong>Chain file corrupted:</strong> Stop the node and preserve a copy of the damaged file. Create a new test chain only after confirming that the data is disposable; do not silently overwrite/delete the damaged file. Keep the required logs and file separately.</li>
+<li>[ ] <strong>Unexpected block/height or protocol error:</strong> Stop the testnet, preserve both nodes' logs and chain-file copies, and do not treat it as normal behavior before understanding the cause.</li>
+<li>[ ] Do not mark the checklist complete until the cause and resolution of the problem have been recorded.</li>
+</ul>
+<h2 id="6-final-authorization">6. Final authorization</h2>
+<ul>
+<li>[ ] Evidence for all applicable items above is recorded, and there are no unresolved critical/high security issues.</li>
+<li>[ ] The responsible reviewer has explicitly authorized starting the testnet.</li>
+</ul></article></div></body></html>

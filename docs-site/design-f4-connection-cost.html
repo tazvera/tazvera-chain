@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>F4 — Connection/sync cost limits (design only) · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html" aria-current="page">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="f4-connectionsync-cost-limits-design-only">F4 — Connection/sync cost limits (design only)</h1>
+<h2 id="scope-and-current-main-finding">Scope and current-main finding</h2>
+<p>Reviewed against main at <code>28d790b</code>.</p>
+<p><strong>Current behavior:</strong> the node has a block-based sync path, not the old whole-chain transfer path. It compares peer height and tip hash, skips transfer when the tip matches, and otherwise exchanges bounded batches (up to 200 blocks per batch). Receive work is bounded by a 60-second deadline and 4 MiB byte budget; each received block is parsed and validated against the local chain. These are useful per-sync work limits, but they are not connection/request rate limits. The CLI now supports remote IPv4 dialing with <code>--peer &lt;address&gt;:&lt;port&gt;</code>; the legacy <code>--peer &lt;port&gt;</code> form still dials <code>127.0.0.1:&lt;port&gt;</code>. Remote dialing does not itself prove cross-machine sync/TLS readiness; that requires a recorded two-machine test.</p>
+<p><strong>Still open (F4):</strong> inbound per-source attempt throttling, outbound retry backoff, and a bounded post-authentication per-identity inbound session budget are implemented. Global work budgets and redundant-sync cooldown remain open. Repeated attempts from distributed identities can still consume bounded work repeatedly, and identity budgets are process-local rather than network-wide. This document is a design proposal for the remaining resource-abuse controls, not a claim that all F4 protections exist.</p>
+<h2 id="implemented-first-slice-inbound-attempt-throttle">Implemented first slice — inbound attempt throttle</h2>
+<p>The node now applies the following hard-coded limits to inbound <code>--listen</code> and <code>--serve</code> connections before starting the peer protocol:</p>
+<ul>
+<li>At most 12 accepted connection attempts per source IPv4 address in a 60-second window.</li>
+<li>Three failed handshake/sync exchanges from one source trigger a 30-second cooldown.</li>
+<li>The in-memory source table is capped at 1,024 entries; when full, expired entries are pruned and new unknown sources are refused if no safe slot is available.</li>
+<li>The current server accepts and processes peers serially, so at most one handshake/sync exchange is active in the process.</li>
+</ul>
+<p>The inbound throttle, outbound retry backoff, and authenticated-identity budget are deliberately partial F4 slices. They do not provide a global CPU/byte budget or redundant-tip cooldown. The server currently processes accepted peers serially, so active inbound handshake/sync concurrency is one per process; that is not a process-wide budget across multiple node instances. IP-based throttling can affect multiple honest nodes behind one NAT and can be bypassed by distributed source addresses. These limits must be measured and revisited before public testnet use.</p>
+<h2 id="threat-and-invariants">Threat and invariants</h2>
+<p>A remote peer must not be able to multiply CPU, memory, or disk work by reconnecting, retrying sync, or advertising a long chain. Limits must be enforced before expensive JSON parsing, chain replay, or state-root recomputation. An authenticated key proves control of that key; it does not make the peer trusted.</p>
+<h2 id="options">Options</h2>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Benefit</th>
+<th>Cost / limitation</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Per-source connection token bucket, with a global accept cap</td>
+<td>Cheaply limits reconnect floods before identity proof</td>
+<td>IP is not a stable identity; NAT can group honest peers and source addresses can vary</td>
+</tr>
+<tr>
+<td>Per-authenticated-peer connection and sync-attempt budget</td>
+<td>Stops one identity repeatedly requesting expensive work</td>
+<td>Must authenticate first; Sybil peers can create many keys unless a global/IP cap also exists</td>
+</tr>
+<tr>
+<td>Cooldown/backoff after failed or redundant sync</td>
+<td>Avoids repeated parsing of the same unchanged peer tip</td>
+<td>Can delay recovery after a peer's chain genuinely advances; state must expire safely</td>
+</tr>
+<tr>
+<td>Advertised known tip: height + tip hash + genesis pin; compare before sync</td>
+<td>Same tip means no full sync; same known prefix can request only missing blocks</td>
+<td>Metadata is untrusted until checked; fork handling and incremental validation are more complex</td>
+</tr>
+<tr>
+<td>Hard byte, block-count, parse-time, and total-work budgets</td>
+<td>Bounds worst-case memory/CPU independent of peer identity</td>
+<td>Requires careful limits so valid large blocks/chains are not rejected</td>
+</tr>
+<tr>
+<td>Cache validated chain/tip results</td>
+<td>Avoids repeating identical work</td>
+<td>Cache invalidation, storage, and hash-key correctness become security-sensitive</td>
+</tr>
+</tbody>
+</table>
+<h2 id="recommendation-for-the-remaining-f4-work">Recommendation for the remaining F4 work</h2>
+<p>The existing tip comparison, bounded block batches, receive deadline/byte budget, per-block validation, inbound IP throttle, and outbound exponential retry backoff should be retained. Add layered connection/request controls, not a single per-peer limit:</p>
+<ol>
+<li><strong>Before authentication:</strong> global concurrent-handshake cap, per-source-IP token bucket, bounded frame/stream sizes, and a single absolute handshake deadline. Keep the current pre-allocation length checks.</li>
+<li><strong>After authenticated hello:</strong> maintain a bounded per-identity connection/sync budget plus a global sync-work budget. Charge an attempt before parsing; impose a cooldown for failed or unchanged-tip requests.</li>
+<li><strong>Tip-first protocol:</strong> exchange chain ID/genesis pin, height, and tip hash in a bounded authenticated status message. If the known tip matches, do no chain replay. If it differs, request bounded missing blocks (or a bounded checkpoint/snapshot format only after it has its own validation design). Validate each received block once against the local tip; never trust a peer's claimed height/hash as proof.</li>
+<li><strong>Bound work:</strong> cap outstanding syncs, response bytes, blocks per batch, and total validation work/time. Reject over-budget requests before allocating or replaying a chain. Make limits configurable only within safe hard ceilings.</li>
+<li><strong>Outbound retry backoff (implemented):</strong> <code>--every</code> is the minimum retry interval. After consecutive failed <code>--peer</code> rounds, the delay is <code>base × 2^(failures−1)</code>, capped at 300 seconds (never below the configured base). A successful round resets the failure count and returns to the base interval. <code>--retries</code> still limits consecutive failed rounds; <code>--retries 0</code> keeps retrying. This reduces repeated connection attempts but does not replace per-identity or global budgets.</li>
+<li><strong>Observability:</strong> expose counters for rejected connections, redundant syncs, bytes, blocks validated, and budget exhaustion; avoid logging private keys or full sensitive payloads.</li>
+</ol>
+<h3 id="tests-required-before-the-remaining-f4-work-is-accepted">Tests required before the remaining F4 work is accepted</h3>
+<ul>
+<li>Repeated connections from one source hit the rate limit; another source still connects.</li>
+<li>Many source addresses cannot exceed the global handshake/concurrency cap.</li>
+<li>One authenticated identity cannot exceed its sync-attempt budget; budget resets after the documented window.</li>
+<li>Invalid/unauthed identity cannot consume the post-auth sync budget or start chain verification.</li>
+<li>Same genesis + same height + same tip triggers zero full-chain replay and zero block requests.</li>
+<li>Same tip with a peer lying about height, or same height with a different tip, never skips validation.</li>
+<li>Incremental sync validates every block once, rejects bad predecessor/hash/state root, and does not mutate state on rejection.</li>
+<li>Oversized frame, oversized logical message, too many blocks, slow-trickle peer, timeout, and exhausted-work budget fail boundedly without unbounded allocation.</li>
+<li>Reconnect/retry storms keep CPU, memory, file writes, and active sockets within configured ceilings.</li>
+<li>Two peers advertising different forks are handled deterministically; invalid chain/genesis is rejected before expensive replay.</li>
+<li>Regression: valid maximum-sized block and legitimate catch-up sync still succeed.</li>
+</ul>
+<p><strong>Not a consensus change:</strong> these are connection/sync resource controls only. The sync/fork behavior must preserve the existing chain-validation rules.</p>
+<h2 id="implemented-second-slice-authenticated-peer-sync-attempt-budget">Implemented second slice — authenticated peer sync-attempt budget</h2>
+<p>Inbound sessions that pass the connection-bound identity proof and the configured allowlist are charged to a bounded per-identity attempt table before the node confirms the session or begins sync:</p>
+<ul>
+<li>Default: at most 4 inbound sessions per authenticated identity per 60-second window.</li>
+<li>The budget is charged even when the peer advertises the exact current tip; repeated no-op sessions are still connection/sync work.</li>
+<li>The table holds at most 1,024 identities. Stale entries become eligible for eviction after one window.</li>
+<li>Empty/anonymous identities are not admitted to this table; anonymous peers continue through the pre-authentication IPv4 limiter.</li>
+<li>A rejected session receives the existing kMsgNoBlock refusal before the normal accept confirmation.</li>
+</ul>
+<p>This is an additional per-process layer after authentication. It does not replace the source-IP limiter, does not limit distinct Sybil identities, and does not provide a process-wide CPU/byte budget. The default is currently fixed in code rather than operator-configurable.</p>
+<p>Tests cover per-identity limits, independent identities, window reset, empty identities, and bounded stale-entry eviction.</p></article></div></body></html>

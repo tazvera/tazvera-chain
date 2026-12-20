@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TAZVERA Chain Local Prototype: Status and Limitations · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>
+:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;--sans:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Sans Devanagari",sans-serif}
+@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.65 var(--sans)}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;text-decoration:none;margin-right:14px}
+.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:600 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html" aria-current="page">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a></aside><article><h1 id="tazvera-chain-local-prototype-status-and-limitations">TAZVERA Chain Local Prototype: Status and Limitations</h1>
+<p>This repository contains a local prototype built from source with CMake; no downloadable release has been published yet.
+<code>--produce-every &lt;seconds&gt;</code> is available: with <code>--serve</code>, the producer attempts to create a block every N seconds. TLS 1.3 is integrated into <code>taznode</code> peer connections and is enabled by supplying an operator certificate/key plus a peer trust option; it is not enabled by default.
+<code>--every &lt;seconds&gt;</code> is only the <code>--peer</code> reconnect interval, not the block-production interval.
+The Explorer testnet landing page, <code>explorer/testnet.html</code>, is a static guide with demo content; it is not the live node explorer.</p>
+<h2 id="what-is-this">What is this?</h2>
+<p>This is the repository's local prototype, not a public testnet or mainnet. It is separate from the existing Shardeum TZV token. Balances and transactions here are local test data only; they have no declared economic value, market price, or redemption value, and this is not a real-world payment service.</p>
+<h2 id="requirements-for-running-a-node">Requirements for running a node</h2>
+<ul>
+<li>A C++26-capable compiler, CMake 3.20+, and OpenSSL 3.x development files are required.</li>
+<li>No release binary is available yet; check out the source and build with CMake. Full instructions: <code>docs/RUN-A-NODE.md</code>.</li>
+<li>On Windows, use an MSYS2 UCRT64 terminal and its matching compiler/OpenSSL packages.</li>
+<li>A trusted genesis commitment must be provided whenever opening an existing chain.</li>
+<li>The node listener defaults to <code>127.0.0.1</code>. <code>--listen-on &lt;IPv4-address&gt;</code> can be supplied with <code>--serve &lt;port&gt;</code> or <code>--listen &lt;port&gt;</code>; it changes the listener's bind address.</li>
+<li><code>--peer &lt;port&gt;</code> connects to <code>127.0.0.1:&lt;port&gt;</code>; <code>--peer &lt;IPv4-address&gt;:&lt;port&gt;</code> supports remote IPv4 destinations. <code>--listen-on &lt;IPv4-address&gt;</code> selects the inbound bind address. Cross-machine connectivity and sync still require a real two-machine test before testnet readiness can be claimed.</li>
+<li><code>--produce-every &lt;seconds&gt;</code> is available and can only be supplied with <code>--serve</code>. Examples and operating instructions: <code>docs/RUN-A-NODE.md</code>.</li>
+<li>TLS uses <code>--tls-cert</code>, <code>--tls-key</code>, and exactly one peer trust option: <code>--tls-fingerprint</code> or <code>--tls-ca</code>. There is no standalone <code>--tls</code> switch. TLS failures do not fall back to plaintext.</li>
+</ul>
+<h2 id="producer-flag-behavior-and-limitations">Producer flag behavior and limitations</h2>
+<p>Example:</p>
+<pre><code class="language-sh">taznode --chain a.json --expect-genesis &lt;pin&gt; --key-file a.key --serve 7001 --produce-every 5
+</code></pre>
+<ul>
+<li>Blocks are scheduled every N seconds, but timing may drift: the node is single-threaded, and a long peer exchange can delay a tick.</li>
+<li>Without producer API mode, scheduled blocks may be empty. With <code>--serve --produce-every --api</code>, the node accepts already-signed transactions through <code>POST /tx</code> and selects valid pending transactions for produced blocks.</li>
+<li>A producer-enabled chain requires the configured producer's key. A tick may be refused/skipped when using another producer's key.</li>
+<li>If the tip timestamp is 120 seconds or more ahead of the local clock, the node issues a warning and skips that tick; it waits until the clock catches up.</li>
+<li>If a block cannot be saved, the node exits with code 3.</li>
+<li>Supplying <code>--produce-every</code> without <code>--serve</code> is a usage error (exit code 2).</li>
+<li>Two producers on the same chain can create a fork race. This flag does not provide consensus/finality; the intended setup is one producer and followers.</li>
+</ul>
+<h2 id="what-works-now">What works now</h2>
+<ul>
+<li>Create a local chain file and load it with a trusted genesis pin.</li>
+<li>Ed25519 transaction signing/verification and prototype transfer fee/nonce/balance checks.</li>
+<li>Create local blocks, save/load them in the chain file, and check chain state/hash.</li>
+<li>Sync blocks with a peer; localhost sync has been exercised. Remote IPv4 dialing is implemented, but cross-machine sync remains unverified.</li>
+<li>Authenticated hello/peer identity handshake and configured peer identity allowlist.</li>
+<li>Optional loopback HTTP API: standalone <code>--api</code> mode is read-only; producer mode with <code>--serve --produce-every --api</code> accepts signed <code>POST /tx</code> and exposes <code>GET /pending/{address}</code>.</li>
+<li>The CLI includes <code>--listen-on</code>, <code>--serve</code>, <code>--listen</code>, <code>--peer</code>, <code>--api</code>, <code>--api-allow-origin</code>, <code>--register-asset</code>, <code>--transfer-asset</code>, and <code>--produce-every</code>.</li>
+</ul>
+<h2 id="what-is-not-available-yet-what-not-to-rely-on">What is not available yet / what not to rely on</h2>
+<ul>
+<li>This is not a public testnet or production network; there is no public endpoint or public peer network.</li>
+<li>Cross-machine peer connectivity/sync has not yet been demonstrated on two separate machines.</li>
+<li>Genesis-committed F7 slot skipping allows the next eligible configured producer to take over after a full slot interval; no production-grade consensus/finality or guaranteed progress when no eligible producer is online.</li>
+<li>F4 resource controls are partial: inbound per-source attempt limits/failure cooldown and outbound exponential retry backoff exist, but global work budgets, authenticated-identity sync budgets, and redundant-sync cooldown remain unfinished.</li>
+<li>TLS 1.3 is available when explicitly configured, but has not yet been validated in a real cross-machine test.</li>
+<li><code>POST /tx</code> is available only when the API is attached to a block-producing <code>--serve --produce-every</code> node; the API remains loopback-only and does not sign transactions.</li>
+<li>The prototype transfer fee is 1000 utzv and is burned in the local model; this is not a final or approved fee.</li>
+<li>Passing local builds/tests is not evidence of a security audit or production readiness.</li>
+</ul>
+<h2 id="if-something-goes-wrong">If something goes wrong</h2>
+<ol>
+<li>Stop the node and note the exact error message.</li>
+<li>After changing the build, stop the old process and rebuild the binary: <code>cmake --build build --parallel</code>.</li>
+<li>If the chain does not load, provide the correct trusted genesis pin. Do not derive the pin by guessing from the chain file.</li>
+<li>If a peer does not connect, check that both commands use the same port, the same genesis pin, and the correct chain file. For a separate computer, use <code>--peer &lt;SERVER_LAN_IPV4&gt;:&lt;port&gt;</code> and confirm the server binds to its LAN address with <code>--listen-on</code>; configure TLS as described in <code>docs/RUN-A-NODE.md</code>.</li>
+<li>If the port is busy, stop the server or choose an unused local port and use the same port on both sides.</li>
+<li>If a transfer fails, check the sender's balance for the amount plus the 1000 utzv fee and the correct nonce.</li>
+<li>If the cause is not clear from logs/error, file an issue with reproduction steps and error output. Never attach a secret key file or private seed.</li>
+</ol>
+<p><strong>Security note:</strong> This software is for testing. Do not treat local transfer functionality as evidence of real-world payment, economic value, or production readiness.</p></article></div></body></html>
