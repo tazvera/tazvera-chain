@@ -3,85 +3,188 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TAZVERA Chain</title>
 <meta name="description" content="TAZVERA Chain: a Layer-1 devnet with validator consensus and on-chain asset records.">
-<script>(function(){var d=document.documentElement,k="tazvera-lang";function set(l,save){d.setAttribute("data-lang",l);d.lang=l;
-var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].getAttribute("data-set")===l));
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="#050806">
+<meta property="og:title" content="TAZVERA Chain"><meta property="og:description" content="Validator consensus and on-chain asset records. Open node, wallet and explorer.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1080 1080'%3E%3Crect width='1080' height='1080' rx='220' fill='%230E3B2E'/%3E%3Cg transform='translate(200 200) scale(1.18056)' fill='%23F4E9D8'%3E%3Cpath d='M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z'/%3E%3Cpath d='M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z'/%3E%3Cpath d='M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z'/%3E%3C/g%3E%3C/svg%3E">
+<script>(function(){var d=document.documentElement,k="tazvera-lang";
+function set(l,save){d.setAttribute("data-lang",l);d.lang=l;var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].getAttribute("data-set")===l));
 if(save){try{localStorage.setItem(k,l)}catch(e){}}}
 var s=null;try{s=localStorage.getItem(k)}catch(e){}
+if(s==="hi")d.setAttribute("data-lang","hi");
 document.addEventListener("DOMContentLoaded",function(){set(s==="hi"?"hi":"en",false);
-var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].addEventListener("click",function(){set(this.getAttribute("data-set"),true)})});
-if(s==="hi")d.setAttribute("data-lang","hi")})();</script><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E">
-<style>
-@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
+var b=document.querySelectorAll(".lang button");for(i=0;i<b.length;i++)b[i].addEventListener("click",function(){set(this.getAttribute("data-set"),true)});
+var mb=document.getElementById("menuBtn"),mn=document.getElementById("menu");
+mb.addEventListener("click",function(){var o=mn.classList.toggle("open");mb.setAttribute("aria-expanded",String(o))});
+var cp=document.querySelector(".copy");if(cp&&navigator.clipboard)cp.addEventListener("click",function(){navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(function(){cp.textContent="copied";setTimeout(function(){cp.textContent="copy"},1500)},function(){})});else if(cp)cp.hidden=true;
+var host=document.getElementById("scene"),cv=document.createElement("canvas");cv.style.cssText="display:block;width:100%;height:100%";host.appendChild(cv);
+var ctx=cv.getContext("2d"),G="76,242,126",reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,W=0,H=0,vis=true;
+function resize(){var dpr=Math.min(devicePixelRatio||1,2),r=host.getBoundingClientRect();W=r.width;H=r.height;if(!W||!H)return;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
+new ResizeObserver(resize).observe(host);resize();
+if("IntersectionObserver" in window)new IntersectionObserver(function(en){vis=en[0].isIntersecting;if(vis)requestAnimationFrame(frame)}).observe(host);
+var N=110,nodes=[];for(i=0;i<N;i++){var y=1-2*i/(N-1),r=Math.sqrt(1-y*y),t=i*2.39996323;nodes.push({x:Math.cos(t)*r,y:y,z:Math.sin(t)*r})}
+var links=[];for(i=0;i<N;i++)for(var j=i+1;j<N;j++){var a=nodes[i],c=nodes[j];if(Math.pow(a.x-c.x,2)+Math.pow(a.y-c.y,2)+Math.pow(a.z-c.z,2)<.17)links.push([i,j])}
+var fl=[{k:"cube",a:0,r:.92,s:.1,sp:.35,spin:.9},{k:"cube",a:2.2,r:.98,s:.08,sp:-.45,spin:-.7},{k:"doc",a:4.1,r:.95,sp:.25}];
+function proj(x,y,z,ry,rx){var x1=x*Math.cos(ry)+z*Math.sin(ry),z1=-x*Math.sin(ry)+z*Math.cos(ry);return{x:x1,y:y*Math.cos(rx)-z1*Math.sin(rx),z:y*Math.sin(rx)+z1*Math.cos(rx)}}
+var cube=[];[-1,1].forEach(function(a){[-1,1].forEach(function(b){[-1,1].forEach(function(c){cube.push([a,b,c])})})});
+var ce=[];for(i=0;i<8;i++)for(j=i+1;j<8;j++){var df=0;for(var q=0;q<3;q++)if(cube[i][q]!==cube[j][q])df++;if(df===1)ce.push([i,j])}
+function drawCube(x,y,s,ry,rx,al){var p=cube.map(function(v){var u=proj(v[0],v[1],v[2],ry,rx);return{x:x+u.x*s,y:y+u.y*s}});ctx.strokeStyle="rgba("+G+","+al+")";ctx.lineWidth=1.4;ctx.beginPath();ce.forEach(function(e){ctx.moveTo(p[e[0]].x,p[e[0]].y);ctx.lineTo(p[e[1]].x,p[e[1]].y)});ctx.stroke()}
+function drawDoc(x,y,w,h,al){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x-w/2,y-h/2,w,h,10);else ctx.rect(x-w/2,y-h/2,w,h);ctx.fillStyle="rgba(11,16,13,"+(.9*al+.1)+")";ctx.fill();ctx.strokeStyle="rgba("+G+","+al+")";ctx.lineWidth=1.4;ctx.stroke();
+for(var k=0;k<4;k++){var ly=y-h/2+24+k*16,lw=(k===3?.4:.75)*(w-24);ctx.beginPath();ctx.moveTo(x-w/2+12,ly);ctx.lineTo(x-w/2+12+lw,ly);ctx.strokeStyle="rgba("+G+","+al*.6+")";ctx.lineWidth=1.2;ctx.stroke()}}
+var t0=performance.now();
+function frame(now){if(!vis||document.hidden){if(!document.hidden&&vis)requestAnimationFrame(frame);return}
+var t=(now-t0)/1000,sp=reduce?.25:1,ry=t*.14*sp,rx=.32+Math.sin(t*.2*sp)*.06,cx=W/2,cy=H/2,R=Math.min(W,H)*.34;ctx.clearRect(0,0,W,H);
+var g=ctx.createRadialGradient(cx,cy,0,cx,cy,R*1.05);g.addColorStop(0,"rgba(14,59,46,.85)");g.addColorStop(.65,"rgba(14,59,46,.3)");g.addColorStop(1,"rgba(14,59,46,0)");ctx.fillStyle=g;ctx.beginPath();ctx.arc(cx,cy,R*1.05,0,6.2832);ctx.fill();
+var S=nodes.map(function(n){var p=proj(n.x,n.y,n.z,ry,rx);return{x:cx+p.x*R,y:cy+p.y*R,d:(p.z+1)/2}});ctx.lineWidth=1;
+links.forEach(function(l){var a=S[l[0]],b=S[l[1]],d=(a.d+b.d)/2;ctx.strokeStyle="rgba("+G+","+(.05+d*.42)+")";ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.stroke()});
+S.map(function(_,i){return i}).sort(function(a,b){return S[a].d-S[b].d}).forEach(function(i){var p=S[i];ctx.beginPath();ctx.shadowColor="rgba("+G+",.9)";ctx.shadowBlur=p.d>.6?12:0;ctx.fillStyle="rgba("+G+","+(.25+p.d*.75)+")";ctx.arc(p.x,p.y,1.6+p.d*2.2,0,6.2832);ctx.fill()});ctx.shadowBlur=0;
+fl.forEach(function(f){var a=f.a+t*f.sp*sp,u=proj(Math.cos(a)*f.r,Math.sin(a*.7)*.45,Math.sin(a)*f.r,ry,rx),x=cx+u.x*R,y=cy+u.y*R,al=.35+.65*((u.z+1.6)/3.2);if(f.k==="cube")drawCube(x,y,R*f.s*1.6,t*f.spin*sp,.5+t*.2*sp,al);else drawDoc(x,y,R*.3,R*.38,al)});
+requestAnimationFrame(frame)}
+requestAnimationFrame(frame);document.addEventListener("visibilitychange",function(){if(!document.hidden)requestAnimationFrame(frame)});
+});})();</script>
+<style>@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
 @font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
---mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
-@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
-*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.6 var(--sans)}h1,h2,h3,b,.btn,summary{font-weight:700}
-a{color:inherit;text-decoration:none}p{margin:0}
-.wrap{max-width:1120px;margin:0 auto;padding:0 20px}
-header{border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--bg);z-index:5}
-.bar{display:flex;align-items:center;gap:6px;min-height:64px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;margin-right:14px}.brand span{font:700 17px/1 var(--brand);letter-spacing:.04em}
-.logo{width:32px;height:32px;border-radius:8px;border:1px solid var(--line)}
-nav{display:flex;align-items:center;gap:2px;flex-wrap:wrap}
-.dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 12px;border-radius:8px;font-size:15px}
-.dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:var(--bg2)}
-.dd .panel{position:absolute;left:0;top:100%;min-width:270px;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px;display:flex;flex-direction:column;gap:2px;z-index:6}
-.panel a{display:flex;flex-direction:column;padding:9px 10px;border-radius:8px}.panel a:hover{background:var(--bg2)}
-.panel a span{font-size:13px;color:var(--mute)}
-.lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:2px 10px 8px}
-.grow{flex:1}
-:root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
-.lang{display:flex;border:1.5px solid var(--line);border-radius:999px;padding:2px;margin-right:10px}
-.lang button{font:700 14px var(--sans);min-height:34px;padding:0 12px;border:0;border-radius:999px;background:none;color:var(--mute);cursor:pointer}
-.lang button[data-set="hi"]{font-size:15px}.lang button[aria-pressed="true"]{background:var(--accent);color:var(--on-accent)}
-.btn{display:inline-flex;align-items:center;min-height:44px;padding:0 22px;border-radius:999px;font:700 15px var(--sans);border:1.5px solid var(--ink)}
-.btn.fill{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
-.btn:hover{opacity:.9}.btn:focus-visible,a:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.hero{padding:96px 0 80px;border-bottom:1px solid var(--line)}
-h1{font-size:clamp(40px,7vw,72px);line-height:1.05;letter-spacing:-.02em;margin:14px 0 18px;color:var(--accent)}
-.lead{max-width:56ch;font-size:19px;color:var(--ink)}.hero .row{display:flex;gap:12px;flex-wrap:wrap;margin-top:32px}
-section{padding:72px 0;border-bottom:1px solid var(--line)}
-h2{font-size:clamp(26px,4vw,36px);line-height:1.15;margin:12px 0 28px;color:var(--accent);letter-spacing:-.01em}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
-.card{display:flex;flex-direction:column;gap:8px;padding:22px;border:1px solid var(--line);border-radius:14px;min-height:150px}
-a.card:hover{border-color:var(--accent)}.card h3{margin:0;font-size:19px}.card p{color:var(--mute);font-size:15px}
-.card .go{margin-top:auto;font:400 13px var(--mono);color:var(--accent)}
-footer{padding:48px 0 64px}.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:28px}
-.fgrid a{display:block;padding:4px 10px;color:var(--mute);font-size:15px}.fgrid a:hover{color:var(--ink)}
-.fine{margin-top:36px;color:var(--mute);font-size:13px}
-@media(max-width:720px){header{position:static}.bar>.btn,.grow{display:none}.dd .panel{position:static;border:0;padding:4px 0}.hero{padding:56px 0}section{padding:48px 0}}
-</style></head><body>
-<header><div class="wrap bar">
-<a class="brand" href="/" aria-label="TAZVERA Chain home"><svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg><span>TAZVERA</span></a>
-<nav aria-label="Main"><details class="dd"><summary><span lang="en">Chain</span><span lang="hi">चेन</span></summary><div class="panel"><p class="lab"><span lang="en">Chain/</span><span lang="hi">चेन/</span></p><a href="#chain"><b><span lang="en">Overview</span><span lang="hi">ओवरव्यू</span></b><span><span lang="en">What the chain is</span><span lang="hi">चेन क्या है</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md" rel="noopener"><b><span lang="en">Consensus</span><span lang="hi">कंसेंसस</span></b><span><span lang="en">Validators and commit certificates</span><span lang="hi">वैलिडेटर और कमिट सर्टिफ़िकेट</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md" rel="noopener"><b><span lang="en">Assets</span><span lang="hi">एसेट्स</span></b><span><span lang="en">Register and transfer by hash</span><span lang="hi">हैश से रजिस्टर और ट्रांसफ़र</span></span></a></div></details><details class="dd"><summary><span lang="en">Wallet</span><span lang="hi">वॉलेट</span></summary><div class="panel"><p class="lab"><span lang="en">Wallet/</span><span lang="hi">वॉलेट/</span></p><a href="https://app.tazvera.com/" rel="noopener"><b><span lang="en">Web wallet</span><span lang="hi">वेब वॉलेट</span></b><span><span lang="en">Open in the browser</span><span lang="hi">ब्राउज़र में खोलें</span></span></a><a href="https://github.com/tazvera/tazvera-wallet" rel="noopener"><b><span lang="en">Wallet source</span><span lang="hi">वॉलेट सोर्स</span></b><span><span lang="en">tazvera-wallet</span><span lang="hi">tazvera-wallet</span></span></a></div></details><details class="dd"><summary><span lang="en">Network</span><span lang="hi">नेटवर्क</span></summary><div class="panel"><p class="lab"><span lang="en">Network/</span><span lang="hi">नेटवर्क/</span></p><a href="https://explorer.tazvera.com/" rel="noopener"><b><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></b><span><span lang="en">Look up a chain file</span><span lang="hi">चेन फ़ाइल जाँचें</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md" rel="noopener"><b><span lang="en">Run a node</span><span lang="hi">नोड चलाएँ</span></b><span><span lang="en">Devnet node guide</span><span lang="hi">डेवनेट नोड गाइड</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md" rel="noopener"><b><span lang="en">Testnet</span><span lang="hi">टेस्टनेट</span></b><span><span lang="en">Checklist and results</span><span lang="hi">चेकलिस्ट और नतीजे</span></span></a></div></details><details class="dd"><summary><span lang="en">Build</span><span lang="hi">डेवलपर</span></summary><div class="panel"><p class="lab"><span lang="en">Build/</span><span lang="hi">डेवलपर/</span></p><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md" rel="noopener"><b><span lang="en">Node API</span><span lang="hi">नोड API</span></b><span><span lang="en">HTTP endpoints</span><span lang="hi">HTTP एंडपॉइंट</span></span></a><a href="https://github.com/tazvera/tazvera-chain" rel="noopener"><b><span lang="en">Source code</span><span lang="hi">सोर्स कोड</span></b><span><span lang="en">tazvera-chain</span><span lang="hi">tazvera-chain</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md" rel="noopener"><b><span lang="en">Security</span><span lang="hi">सुरक्षा</span></b><span><span lang="en">Reporting and notes</span><span lang="hi">रिपोर्टिंग और नोट्स</span></span></a></div></details></nav><span class="grow"></span><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="hi" aria-pressed="false">हिं</button></div>
-<a class="btn fill" href="https://app.tazvera.com/" rel="noopener"><span lang="en">Open wallet</span><span lang="hi">वॉलेट खोलें</span></a>
-</div></header>
-<main>
-<div class="hero"><div class="wrap">
-<p class="lab" style="margin-left:0">Devnet/</p>
-<h1>TAZVERA Chain</h1>
-<p class="lead"><span lang="en">A Layer-1 chain with validator consensus, commit certificates and on-chain asset records. Every part is open: the node, the wallet, the explorer.</span><span lang="hi">वैलिडेटर कंसेंसस, कमिट सर्टिफ़िकेट और ऑन-चेन एसेट रिकॉर्ड वाली एक Layer-1 चेन। हर हिस्सा खुला है: नोड, वॉलेट, एक्सप्लोरर।</span></p>
-<div class="row"><a class="btn fill" href="https://app.tazvera.com/" rel="noopener"><span lang="en">Open wallet</span><span lang="hi">वॉलेट खोलें</span></a><a class="btn" href="https://explorer.tazvera.com/" rel="noopener"><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></a></div>
-</div></div>
-<section id="chain"><div class="wrap"><p class="lab" style="margin-left:0">Chain/</p><h2><span lang="en">What is on the chain</span><span lang="hi">चेन पर क्या है</span></h2>
-<div class="grid">
-<div class="card"><h3><span lang="en">Validator consensus</span><span lang="hi">वैलिडेटर कंसेंसस</span></h3><p><span lang="en">Four validators, three must sign. A block is final once it carries a commit certificate.</span><span lang="hi">चार वैलिडेटर, तीन का हस्ताक्षर ज़रूरी। कमिट सर्टिफ़िकेट मिलने पर ब्लॉक अंतिम माना जाता है।</span></p></div>
-<div class="card"><h3><span lang="en">Asset records</span><span lang="hi">एसेट रिकॉर्ड</span></h3><p><span lang="en">Register and transfer an asset. Only the document hash is on chain; the papers stay with the owner.</span><span lang="hi">एसेट रजिस्टर और ट्रांसफ़र करें। चेन पर सिर्फ़ दस्तावेज़ का हैश रहता है; कागज़ मालिक के पास रहते हैं।</span></p></div>
-<div class="card"><h3><span lang="en">Verifiable by anyone</span><span lang="hi">कोई भी जाँच सकता है</span></h3><p><span lang="en">Load a chain file in the explorer and it checks every block and signature in the browser.</span><span lang="hi">एक्सप्लोरर में चेन फ़ाइल खोलिए, हर ब्लॉक और हस्ताक्षर ब्राउज़र में ही जाँचा जाता है।</span></p></div>
-</div></div></section>
-<section id="ecosystem"><div class="wrap"><p class="lab" style="margin-left:0">Network/</p><h2><span lang="en">Wallet, explorer, docs</span><span lang="hi">वॉलेट, एक्सप्लोरर, डॉक्स</span></h2>
-<div class="grid">
-<a class="card" href="https://app.tazvera.com/" rel="noopener"><h3><span lang="en">Wallet</span><span lang="hi">वॉलेट</span></h3><p><span lang="en">Hold keys, send, and see the assets you own on the devnet.</span><span lang="hi">कुंजियाँ रखें, भेजें, और डेवनेट पर अपने एसेट देखें।</span></p><span class="go">app.tazvera.com →</span></a>
-<a class="card" href="https://explorer.tazvera.com/" rel="noopener"><h3><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></h3><p><span lang="en">Open a chain file and check blocks, validators and assets.</span><span lang="hi">चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।</span></p><span class="go">explorer.tazvera.com →</span></a>
 
-</div></div></section>
+:root{--bg:#050806;--surface:#0B100D;--emerald:#0E3B2E;--orange:#F06D0D;--orange-line:rgba(240,109,13,.4);--white:#FFFFFF;--muted:#A3B0A8;--glow:#4CF27E;--grey-line:rgba(163,176,168,.22);
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
+*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;color-scheme:dark;-webkit-text-size-adjust:100%}
+body{background:linear-gradient(180deg,#050806 0%,#050806 38%,#06120E 72%,#071A13 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+:root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
+a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--surface);border:1px solid var(--orange);padding:8px 14px;border-radius:10px;z-index:99}.skip:focus{left:12px}
+.wrap{max-width:1200px;margin:0 auto;padding:0 28px;position:relative;z-index:2}
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%),var(--bg)}
+.nav-wrap{position:sticky;top:0;z-index:10;padding:18px 0 0}
+.nav{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:10px 12px 10px 20px}
+.brand{display:flex;align-items:center;gap:12px}.brand svg{width:36px;height:36px}.brand span{font:700 19px/1 var(--brand);letter-spacing:.06em}
+.menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
+.dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
+.dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
+.dd .panel{position:absolute;left:0;top:calc(100% + 8px);min-width:280px;background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.panel a{display:flex;flex-direction:column;padding:9px 12px;border-radius:10px}.panel a:hover{background:rgba(255,255,255,.06)}
+.panel a b{font-weight:700}.panel a span{font-size:14px;color:var(--muted)}
+.lab{font:400 12px/1 var(--mono);color:var(--orange);letter-spacing:.06em;margin:4px 12px 8px}
+.nav-right{display:flex;align-items:center;gap:12px}
+.lang{display:flex;font:400 13px var(--mono);border:1px solid var(--grey-line);border-radius:999px;padding:3px}
+.lang button{padding:5px 12px;border-radius:999px;font-family:var(--sans);font-weight:700;font-size:13px}.lang button[data-set="hi"]{font-size:15px}
+.lang button[aria-pressed="true"]{background:rgba(255,255,255,.12)}
+.btn-outline{font-weight:700;font-size:15px;padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.22);transition:border-color .2s}.btn-outline:hover{border-color:rgba(255,255,255,.55)}
+.menu-btn{display:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--grey-line);align-items:center;justify-content:center;flex-direction:column;gap:5px}
+.menu-btn span{width:18px;height:2px;background:#fff;border-radius:2px;display:block}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;min-height:calc(100vh - 110px);padding:56px 0 40px}
+.badge{display:inline-flex;align-items:center;gap:10px;font:400 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:7px 14px;color:var(--muted)}
+.dot-orange,.dot-glow{width:7px;height:7px;border-radius:50%;display:inline-block}.dot-orange{background:var(--orange);box-shadow:0 0 10px rgba(240,109,13,.7)}.dot-glow{background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.8)}
+h1{font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacing:-.02em;margin:26px 0 22px}
+.sub{font-size:19px;color:var(--muted);max-width:540px}
+.cta{display:flex;gap:14px;margin-top:36px;flex-wrap:wrap}
+.btn-primary,.btn-secondary{display:inline-flex;align-items:center;gap:10px;border-radius:12px;padding:15px 24px;font-weight:700;font-size:16px;transition:border-color .2s}
+.btn-primary{background:var(--surface);border:1px solid var(--orange-line)}.btn-primary:hover{border-color:var(--orange)}
+.btn-secondary{border:1px solid var(--grey-line)}.btn-secondary:hover{border-color:rgba(163,176,168,.6)}
+.stats{margin-top:52px;padding-top:24px;border-top:1px solid rgba(255,255,255,.08);display:flex;flex-wrap:wrap;gap:14px 26px;align-items:center;font:400 13px var(--mono);color:var(--muted)}
+.stats .item{display:inline-flex;align-items:center;gap:9px}.stats .sep{color:rgba(163,176,168,.35)}.stats b{color:var(--white);font-weight:400}
+.visual{position:relative;aspect-ratio:1/1;width:100%;max-width:620px;justify-self:end}
+.halo{position:absolute;inset:8%;border-radius:50%;background:radial-gradient(circle,rgba(76,242,126,.18) 0%,rgba(76,242,126,0) 62%);filter:blur(20px);pointer-events:none}
+#scene{position:absolute;inset:0}
+section.s{padding:40px 0 110px}
+.section-head{display:flex;align-items:center;gap:18px;margin-bottom:40px;flex-wrap:wrap}
+.tag-orange{font:400 11px var(--mono);letter-spacing:.14em;color:var(--orange);text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:4px 12px}
+h2{font-weight:700;font-size:clamp(22px,2.6vw,30px);letter-spacing:.01em;text-transform:uppercase}
+.intro{color:var(--muted);max-width:600px;margin:-18px 0 40px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+.card{background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:32px 30px 26px;display:flex;flex-direction:column;min-height:280px}
+a.card:hover{border-color:var(--orange)}
+.card .icon{width:44px;height:44px;color:var(--glow);margin-bottom:26px}
+.card h3{font-size:22px;font-weight:700;margin-bottom:12px}.card p{color:var(--muted);font-size:16px}
+.card .foot{margin-top:auto;padding-top:28px;font:400 12px var(--mono);letter-spacing:.08em;color:var(--orange)}
+.chain{display:flex;align-items:stretch}.chain .blk{flex:1 1 0;min-width:0}
+.blk{position:relative;background:var(--surface);border:1px solid var(--grey-line);border-radius:14px;padding:20px 18px;display:flex;flex-direction:column;gap:8px;transition:border-color .25s}
+.blk:hover,.blk.latest{border-color:var(--orange-line)}
+.blk .h{font:400 12px var(--mono);color:var(--muted);letter-spacing:.06em}.blk .n{font:400 22px var(--mono)}
+.blk .kv{font:400 12px var(--mono);color:var(--muted);overflow-wrap:anywhere}.blk .kv i{font-style:normal;color:var(--orange);margin-right:8px}
+.blk .meta{margin-top:auto;padding-top:6px;font:400 12px var(--mono);color:var(--muted);display:flex;align-items:center;gap:8px}
+.blk .ok{width:6px;height:6px;border-radius:50%;background:var(--glow);box-shadow:0 0 8px rgba(76,242,126,.8)}
+.blk .tag{position:absolute;top:-10px;right:14px;font:400 11px var(--mono);color:var(--orange);background:var(--bg);padding:0 6px;letter-spacing:.08em}
+.link-line{position:relative;flex:0 0 44px;align-self:center;height:2px;background:linear-gradient(90deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
+.link-line::after{content:"";position:absolute;right:-4px;top:-3px;width:8px;height:8px;border-radius:50%;background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.9)}
+.note{margin-top:26px;font:400 13px var(--mono);color:var(--muted)}.note a{color:var(--white);border-bottom:1px solid var(--orange-line)}
+.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+.field{border:1px solid var(--grey-line);border-radius:14px;padding:20px 22px;background:var(--surface)}
+.field code{font:400 14px var(--mono);color:var(--glow)}.field p{color:var(--muted);font-size:15px;margin-top:8px}
+.kinds{display:flex;gap:10px;flex-wrap:wrap;margin-top:24px}.kinds span{font:400 13px var(--mono);border:1px solid var(--orange-line);border-radius:999px;padding:6px 14px;color:var(--muted)}
+.code{position:relative;background:var(--surface);border:1px solid var(--grey-line);border-radius:14px;padding:22px 24px;overflow:auto}
+.code pre{font:400 14px/1.7 var(--mono);color:#DDE7E0;white-space:pre}
+.copy{position:absolute;top:12px;right:12px;font:400 12px var(--mono);border:1px solid var(--grey-line);border-radius:8px;padding:6px 12px;color:var(--muted)}.copy:hover{color:var(--white);border-color:rgba(255,255,255,.4)}
+footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid a{display:block;padding:4px 12px;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
+.fine{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--muted)}
+@media(max-width:960px){
+.menu-btn{display:flex}.nav{flex-wrap:wrap}
+.menu{display:none;flex:0 0 100%;order:5;flex-direction:column;align-items:stretch;margin:6px 0 4px}.menu.open{display:flex}
+.dd .panel{position:static;box-shadow:none;border:0;padding:0 0 6px 8px;min-width:0}
+.nav-right .btn-outline{display:none}
+.hero{grid-template-columns:1fr;gap:20px;min-height:0;padding-top:36px}.visual{justify-self:center;max-width:480px;order:-1}
+.cards{grid-template-columns:1fr}.card{min-height:0}
+.chain{flex-direction:column}.chain .blk{flex:0 0 auto}
+.link-line{flex:0 0 26px;width:2px;height:26px;margin:0 auto;background:linear-gradient(180deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
+.link-line::after{right:-3px;top:auto;bottom:-4px}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style></head><body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="ambient" aria-hidden="true"></div>
+<div class="wrap">
+<header class="nav-wrap"><nav class="nav" aria-label="Main">
+<a href="#top" class="brand" id="top" aria-label="TAZVERA Chain home"><svg viewBox="0 0 576 576" aria-hidden="true" fill="#FFFFFF"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA</span></a>
+<div class="menu" id="menu"><details class="dd"><summary><span lang="en">Chain</span><span lang="hi">चेन</span></summary><div class="panel"><p class="lab"><span lang="en">Chain/</span><span lang="hi">चेन/</span></p><a href="#chain"><b><span lang="en">Overview</span><span lang="hi">ओवरव्यू</span></b><span><span lang="en">What the chain is</span><span lang="hi">चेन क्या है</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md" rel="noopener"><b><span lang="en">Consensus</span><span lang="hi">कंसेंसस</span></b><span><span lang="en">Validators and commit certificates</span><span lang="hi">वैलिडेटर और कमिट सर्टिफ़िकेट</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md" rel="noopener"><b><span lang="en">Assets</span><span lang="hi">एसेट्स</span></b><span><span lang="en">Register and transfer by hash</span><span lang="hi">हैश से रजिस्टर और ट्रांसफ़र</span></span></a></div></details><details class="dd"><summary><span lang="en">Wallet</span><span lang="hi">वॉलेट</span></summary><div class="panel"><p class="lab"><span lang="en">Wallet/</span><span lang="hi">वॉलेट/</span></p><a href="https://app.tazvera.com/" rel="noopener"><b><span lang="en">Web wallet</span><span lang="hi">वेब वॉलेट</span></b><span><span lang="en">Open in the browser</span><span lang="hi">ब्राउज़र में खोलें</span></span></a><a href="https://github.com/tazvera/tazvera-wallet" rel="noopener"><b><span lang="en">Wallet source</span><span lang="hi">वॉलेट सोर्स</span></b><span><span lang="en">tazvera-wallet</span><span lang="hi">tazvera-wallet</span></span></a></div></details><details class="dd"><summary><span lang="en">Network</span><span lang="hi">नेटवर्क</span></summary><div class="panel"><p class="lab"><span lang="en">Network/</span><span lang="hi">नेटवर्क/</span></p><a href="https://explorer.tazvera.com/" rel="noopener"><b><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></b><span><span lang="en">Look up a chain file</span><span lang="hi">चेन फ़ाइल जाँचें</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md" rel="noopener"><b><span lang="en">Run a node</span><span lang="hi">नोड चलाएँ</span></b><span><span lang="en">Devnet node guide</span><span lang="hi">डेवनेट नोड गाइड</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md" rel="noopener"><b><span lang="en">Testnet</span><span lang="hi">टेस्टनेट</span></b><span><span lang="en">Checklist and results</span><span lang="hi">चेकलिस्ट और नतीजे</span></span></a></div></details><details class="dd"><summary><span lang="en">Build</span><span lang="hi">डेवलपर</span></summary><div class="panel"><p class="lab"><span lang="en">Build/</span><span lang="hi">डेवलपर/</span></p><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md" rel="noopener"><b><span lang="en">Node API</span><span lang="hi">नोड API</span></b><span><span lang="en">HTTP endpoints</span><span lang="hi">HTTP एंडपॉइंट</span></span></a><a href="https://github.com/tazvera/tazvera-chain" rel="noopener"><b><span lang="en">Source code</span><span lang="hi">सोर्स कोड</span></b><span><span lang="en">tazvera-chain</span><span lang="hi">tazvera-chain</span></span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md" rel="noopener"><b><span lang="en">Security</span><span lang="hi">सुरक्षा</span></b><span><span lang="en">Reporting and notes</span><span lang="hi">रिपोर्टिंग और नोट्स</span></span></a></div></details></div>
+<div class="nav-right"><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="hi" aria-pressed="false">हिं</button></div>
+<a class="btn-outline" href="https://app.tazvera.com/" rel="noopener"><span lang="en">Open wallet</span><span lang="hi">वॉलेट खोलें</span></a>
+<button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button></div>
+</nav></header>
+<main id="main">
+<section class="hero"><div class="hero-copy">
+<span class="badge"><span class="dot-orange"></span><span lang="en">Devnet prototype</span><span lang="hi">डेवनेट प्रोटोटाइप</span></span>
+<h1>TAZVERA Chain</h1>
+<p class="sub"><span lang="en">A Layer-1 chain with validator consensus, commit certificates and on-chain asset records. Every part is open: the node, the wallet, the explorer.</span><span lang="hi">वैलिडेटर कंसेंसस, कमिट सर्टिफ़िकेट और ऑन-चेन एसेट रिकॉर्ड वाली एक Layer-1 चेन। हर हिस्सा खुला है: नोड, वॉलेट, एक्सप्लोरर।</span></p>
+<div class="cta"><a class="btn-primary" href="https://app.tazvera.com/" rel="noopener"><span class="dot-orange"></span><span lang="en">Open wallet</span><span lang="hi">वॉलेट खोलें</span></a><a class="btn-secondary" href="https://explorer.tazvera.com/" rel="noopener"><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></a></div>
+<div class="stats"><span class="item"><span class="dot-glow"></span><b>4</b> <span lang="en">validators</span><span lang="hi">वैलिडेटर</span></span><span class="sep">•</span><span class="item"><b>3</b> <span lang="en">must sign</span><span lang="hi">का हस्ताक्षर ज़रूरी</span></span><span class="sep">•</span><span class="item"><b>MIT</b> <span lang="en">licence</span><span lang="hi">लाइसेंस</span></span></div>
+</div>
+<div class="visual" role="img" aria-label="Animated network of linked nodes"><div class="halo"></div><div id="scene"></div></div></section>
+
+<section class="s" id="chain"><div class="section-head"><span class="tag-orange"><span lang="en">Features</span><span lang="hi">फ़ीचर</span></span><h2><span lang="en">What is on the chain</span><span lang="hi">चेन पर क्या है</span></h2></div>
+<div class="cards">
+<article class="card"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="10" r="4"/><circle cx="10" cy="36" r="4"/><circle cx="38" cy="36" r="4"/><path d="M24 14v8M22 26l-8 6M26 26l8 6"/><circle cx="24" cy="24" r="3"/></svg><h3><span lang="en">Validator consensus</span><span lang="hi">वैलिडेटर कंसेंसस</span></h3><p><span lang="en">Four validators, three must sign. A block is final once it carries a commit certificate.</span><span lang="hi">चार वैलिडेटर, तीन का हस्ताक्षर ज़रूरी। कमिट सर्टिफ़िकेट मिलने पर ब्लॉक अंतिम माना जाता है।</span></p><div class="foot">01 // CONSENSUS</div></article>
+<article class="card"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18l-16 9-16-9V15z"/><path d="M8 15l16 9 16-9M24 24v18"/></svg><h3><span lang="en">Asset records</span><span lang="hi">एसेट रिकॉर्ड</span></h3><p><span lang="en">Register and transfer an asset. Only the document hash is on chain; the papers stay with the owner.</span><span lang="hi">एसेट रजिस्टर और ट्रांसफ़र करें। चेन पर सिर्फ़ दस्तावेज़ का हैश रहता है; कागज़ मालिक के पास रहते हैं।</span></p><div class="foot">02 // ASSETS</div></article>
+<article class="card"><svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l12 12"/><path d="M16 21l3 3 6-6"/></svg><h3><span lang="en">Verifiable by anyone</span><span lang="hi">कोई भी जाँच सकता है</span></h3><p><span lang="en">Load a chain file in the explorer and it checks every block and signature in the browser.</span><span lang="hi">एक्सप्लोरर में चेन फ़ाइल खोलिए, हर ब्लॉक और हस्ताक्षर ब्राउज़र में ही जाँचा जाता है।</span></p><div class="foot">03 // VERIFICATION</div></article>
+</div></section>
+
+<section class="s" id="blocks"><div class="section-head"><span class="tag-orange"><span lang="en">Blocks</span><span lang="hi">ब्लॉक</span></span><h2><span lang="en">Blocks are linked</span><span lang="hi">ब्लॉक आपस में जुड़े हैं</span></h2></div>
+<p class="intro"><span lang="en">Each block stores the hash of the block before it, so changing an old block breaks every block after it.</span><span lang="hi">हर ब्लॉक में उससे पहले वाले ब्लॉक का हैश रहता है, इसलिए पुराना ब्लॉक बदलते ही उसके बाद के सारे ब्लॉक टूट जाते हैं।</span></p>
+<div class="chain" role="list" aria-label="Linked blocks"><div class="blk" role="listitem"><span class="h"><span lang="en">HEIGHT</span><span lang="hi">ऊँचाई</span></span><span class="n">#1</span><span class="kv"><i>hash</i>40c70ecffa…</span><span class="kv"><i>prev</i>6dcff56ed5…</span><span class="meta"><span class="ok"></span>1 tx</span></div><div class="link-line"></div><div class="blk" role="listitem"><span class="h"><span lang="en">HEIGHT</span><span lang="hi">ऊँचाई</span></span><span class="n">#2</span><span class="kv"><i>hash</i>251fcab6de…</span><span class="kv"><i>prev</i>40c70ecffa…</span><span class="meta"><span class="ok"></span>0 tx</span></div><div class="link-line"></div><div class="blk" role="listitem"><span class="h"><span lang="en">HEIGHT</span><span lang="hi">ऊँचाई</span></span><span class="n">#3</span><span class="kv"><i>hash</i>012b6abeb1…</span><span class="kv"><i>prev</i>251fcab6de…</span><span class="meta"><span class="ok"></span>1 tx</span></div><div class="link-line"></div><div class="blk latest" role="listitem"><span class="tag"><span lang="en">LATEST</span><span lang="hi">ताज़ा</span></span><span class="h"><span lang="en">HEIGHT</span><span lang="hi">ऊँचाई</span></span><span class="n">#4</span><span class="kv"><i>hash</i>16b9d6eb64…</span><span class="kv"><i>prev</i>012b6abeb1…</span><span class="meta"><span class="ok"></span>1 tx</span></div></div>
+<p class="note"><span lang="en">Real blocks from the explorer&#x27;s demo chain (test data).</span><span lang="hi">एक्सप्लोरर की डेमो चेन के असली ब्लॉक (टेस्ट डेटा)।</span> <a href="https://explorer.tazvera.com/" rel="noopener"><span lang="en">Open the explorer →</span><span lang="hi">एक्सप्लोरर खोलें →</span></a></p></section>
+
+<section class="s" id="assets"><div class="section-head"><span class="tag-orange"><span lang="en">Assets</span><span lang="hi">एसेट</span></span><h2><span lang="en">What an asset record holds</span><span lang="hi">एसेट रिकॉर्ड में क्या रहता है</span></h2></div>
+<p class="intro"><span lang="en">An asset is registered once and can then be transferred. The chain keeps the record and its history; it does not hold the papers and is not a legal title.</span><span lang="hi">एसेट एक बार रजिस्टर होता है, फिर ट्रांसफ़र हो सकता है। चेन रिकॉर्ड और उसका इतिहास रखती है; कागज़ नहीं रखती और यह कानूनी मालिकाना हक़ नहीं है।</span></p>
+<div class="fields">
+<div class="field"><code>asset_id</code><p><span lang="en">A unique id for the asset.</span><span lang="hi">एसेट की अनोखी पहचान।</span></p></div>
+<div class="field"><code>asset_kind</code><p><span lang="en">Land, Vehicle, Invoice or Other.</span><span lang="hi">ज़मीन, वाहन, इनवॉइस या अन्य।</span></p></div>
+<div class="field"><code>doc_hash</code><p><span lang="en">A hash of the document. The document itself stays off chain.</span><span lang="hi">दस्तावेज़ का हैश। दस्तावेज़ चेन से बाहर रहता है।</span></p></div>
+<div class="field"><code>owner</code><p><span lang="en">The current owner, updated on every transfer.</span><span lang="hi">मौजूदा मालिक, हर ट्रांसफ़र पर बदलता है।</span></p></div></div>
+<div class="kinds"><span>Land</span><span>Vehicle</span><span>Invoice</span><span>Other</span></div></section>
+
+<section class="s" id="node"><div class="section-head"><span class="tag-orange"><span lang="en">Node</span><span lang="hi">नोड</span></span><h2><span lang="en">Run a node</span><span lang="hi">नोड चलाएँ</span></h2></div>
+<p class="intro"><span lang="en">Build from source and create a test key. No release binary is published yet.</span><span lang="hi">सोर्स से बनाइए और एक टेस्ट की बनाइए। अभी कोई तैयार बाइनरी जारी नहीं हुई है।</span></p>
+<div class="code"><button type="button" class="copy">copy</button><pre id="cmd">git clone https://github.com/tazvera/tazvera-chain.git
+cd tazvera-chain
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+./build/taznode --new-key node-a.key</pre></div></section>
+
+<section class="s" id="network"><div class="section-head"><span class="tag-orange"><span lang="en">Network</span><span lang="hi">नेटवर्क</span></span><h2><span lang="en">Wallet, explorer, docs</span><span lang="hi">वॉलेट, एक्सप्लोरर, डॉक्स</span></h2></div>
+<div class="cards"><a class="card" href="https://app.tazvera.com/" rel="noopener"><h3><span lang="en">Wallet</span><span lang="hi">वॉलेट</span></h3><p><span lang="en">Hold keys, send, and see the assets you own on the devnet.</span><span lang="hi">कुंजियाँ रखें, भेजें, और डेवनेट पर अपने एसेट देखें।</span></p><div class="foot">app.tazvera.com →</div></a><a class="card" href="https://explorer.tazvera.com/" rel="noopener"><h3><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></h3><p><span lang="en">Open a chain file and check blocks, validators and assets.</span><span lang="hi">चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।</span></p><div class="foot">explorer.tazvera.com →</div></a></div></section>
 </main>
-<footer><div class="wrap"><div class="fgrid"><div><p class="lab"><span lang="en">Chain/</span><span lang="hi">चेन/</span></p><a href="#chain"><span lang="en">Overview</span><span lang="hi">ओवरव्यू</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md" rel="noopener"><span lang="en">Consensus</span><span lang="hi">कंसेंसस</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md" rel="noopener"><span lang="en">Assets</span><span lang="hi">एसेट्स</span></a></div><div><p class="lab"><span lang="en">Wallet/</span><span lang="hi">वॉलेट/</span></p><a href="https://app.tazvera.com/" rel="noopener"><span lang="en">Web wallet</span><span lang="hi">वेब वॉलेट</span></a><a href="https://github.com/tazvera/tazvera-wallet" rel="noopener"><span lang="en">Wallet source</span><span lang="hi">वॉलेट सोर्स</span></a></div><div><p class="lab"><span lang="en">Network/</span><span lang="hi">नेटवर्क/</span></p><a href="https://explorer.tazvera.com/" rel="noopener"><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md" rel="noopener"><span lang="en">Run a node</span><span lang="hi">नोड चलाएँ</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md" rel="noopener"><span lang="en">Testnet</span><span lang="hi">टेस्टनेट</span></a></div><div><p class="lab"><span lang="en">Build/</span><span lang="hi">डेवलपर/</span></p><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md" rel="noopener"><span lang="en">Node API</span><span lang="hi">नोड API</span></a><a href="https://github.com/tazvera/tazvera-chain" rel="noopener"><span lang="en">Source code</span><span lang="hi">सोर्स कोड</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md" rel="noopener"><span lang="en">Security</span><span lang="hi">सुरक्षा</span></a></div></div>
-<p class="fine"><span lang="en">TAZVERA Chain is a devnet prototype.</span><span lang="hi">TAZVERA Chain एक डेवनेट प्रोटोटाइप है।</span></p></div></footer>
-</body></html>
+<footer><div class="fgrid"><div><p class="lab"><span lang="en">Chain/</span><span lang="hi">चेन/</span></p><a href="#chain"><span lang="en">Overview</span><span lang="hi">ओवरव्यू</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md" rel="noopener"><span lang="en">Consensus</span><span lang="hi">कंसेंसस</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/CHAIN-REQUIREMENTS.md" rel="noopener"><span lang="en">Assets</span><span lang="hi">एसेट्स</span></a></div><div><p class="lab"><span lang="en">Wallet/</span><span lang="hi">वॉलेट/</span></p><a href="https://app.tazvera.com/" rel="noopener"><span lang="en">Web wallet</span><span lang="hi">वेब वॉलेट</span></a><a href="https://github.com/tazvera/tazvera-wallet" rel="noopener"><span lang="en">Wallet source</span><span lang="hi">वॉलेट सोर्स</span></a></div><div><p class="lab"><span lang="en">Network/</span><span lang="hi">नेटवर्क/</span></p><a href="https://explorer.tazvera.com/" rel="noopener"><span lang="en">Explorer</span><span lang="hi">एक्सप्लोरर</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md" rel="noopener"><span lang="en">Run a node</span><span lang="hi">नोड चलाएँ</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md" rel="noopener"><span lang="en">Testnet</span><span lang="hi">टेस्टनेट</span></a></div><div><p class="lab"><span lang="en">Build/</span><span lang="hi">डेवलपर/</span></p><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md" rel="noopener"><span lang="en">Node API</span><span lang="hi">नोड API</span></a><a href="https://github.com/tazvera/tazvera-chain" rel="noopener"><span lang="en">Source code</span><span lang="hi">सोर्स कोड</span></a><a href="https://github.com/tazvera/tazvera-chain/blob/main/docs/SECURITY.md" rel="noopener"><span lang="en">Security</span><span lang="hi">सुरक्षा</span></a></div></div>
+<div class="fine"><span>© 2026 TAZVERA</span><span><span lang="en">Devnet prototype · MIT licence</span><span lang="hi">डेवनेट प्रोटोटाइप · MIT लाइसेंस</span></span></div></footer>
+</div></body></html>
