@@ -1,0 +1,40 @@
+{
+ "_note": "Colour roles per theme. Products read these; no product file may hold its own copy of a brand colour.",
+ "themes": {
+  "site": {
+   "bg": "#050806",
+   "surface": "#0B100D",
+   "emerald": "#0E3B2E",
+   "orange": "#F06D0D",
+   "orange-line": "rgba(240,109,13,.4)",
+   "white": "#FFFFFF",
+   "muted": "#A3B0A8",
+   "glow": "#4CF27E",
+   "grey-line": "rgba(163,176,168,.22)"
+  },
+  "docs-light": {
+   "bg": "#F4F3EE",
+   "bg2": "#EAE8DF",
+   "ink": "#0E3B2E",
+   "mute": "#46604F",
+   "line": "#CBC8BA",
+   "accent": "#984500",
+   "on-accent": "#F4F3EE"
+  },
+  "docs-dark": {
+   "bg": "#0E3B2E",
+   "bg2": "#0B3126",
+   "ink": "#F4E9D8",
+   "mute": "#B9C7B8",
+   "line": "#2B5546",
+   "accent": "#FF9933",
+   "on-accent": "#0E3B2E"
+  },
+  "explorer-logo-light": {
+   "logo": "#D4530A"
+  },
+  "explorer-logo-dark": {
+   "logo": "#F06D0D"
+  }
+ }
+}

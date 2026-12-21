@@ -33,6 +33,8 @@ if len(en) != page.count('<span lang="en">') or len(en) != page.count('<span lan
 for a, h in en:
     if not h.strip(): bad.append("empty Hindi for: " + a)
     elif not re.search(r"[\u0900-\u097F]", h) and h != a and not re.fullmatch(r"[\w\-/ .]+", h): bad.append("Hindi without Devanagari: " + h)
+for need in ("closeAll(this)", 'e.key==="Escape"', 'e.target.closest(".dd")'):
+    if need not in page: bad.append("menu: only one panel may be open (missing %s)" % need)
 if 'localStorage.setItem' not in page or 'try{localStorage.setItem' not in page: bad.append("language choice is not remembered inside try/catch")
 if "EN</button>" not in page or "हिं</button>" not in page: bad.append("language switch missing")
 # 4e. the logo on the page is the owner's file (site/logo.svg): same three paths, at least 44 px wide on phones
