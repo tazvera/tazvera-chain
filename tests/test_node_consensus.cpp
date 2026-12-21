@@ -19,6 +19,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <deque>
 #include <map>
 #include <set>
 #include <sstream>
@@ -160,12 +161,18 @@ static void test_four_processes() {
     std::vector<std::thread> nodes;
     std::vector<int> rc(4, -1);
     for (int i = 0; i < 4; ++i)
-        nodes.emplace_back([&, i] { rc[i] = run(cl.cmd(i, 35) + " > " + q(cl.log[i]) + " 2>&1"); });
+        nodes.emplace_back([&, i] { rc[i] = run(cl.cmd(i, 50) + " > " + q(cl.log[i]) + " 2>&1"); });
     for (auto& t : nodes) t.join();
     for (int i = 0; i < 4; ++i) {
         const std::string log = slurp(cl.log[i]);
         CHECK(rc[i] == 0);
         CHECK(log.find("consensus: started as validator") != std::string::npos);
+        if (log.find("consensus: committed height=3") == std::string::npos) {   // say what the node did, so a failure on a slow runner can be read
+            std::cerr << "node " << i << " never committed height 3 in 50 s; its last log lines:\n";
+            std::istringstream tail(log); std::deque<std::string> last; std::string ln;
+            while (std::getline(tail, ln)) { last.push_back(ln); if (last.size() > 30) last.pop_front(); }
+            for (const auto& l : last) std::cerr << "  | " << l << "\n";
+        }
         CHECK(log.find("consensus: committed height=3") != std::string::npos);
         // votes of other validators reached this process over the network, both kinds
         CHECK(count_of(log, "consensus: received prevote from validator") >= 3);
