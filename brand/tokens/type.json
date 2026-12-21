@@ -1,0 +1,59 @@
+{
+ "_note": "Families and the files that carry them. Change a family here and every product follows after python3 brand/build.py.",
+ "families": {
+  "sans": {
+   "css": "\"Space Grotesk\",\"Mukta\",system-ui,-apple-system,\"Segoe UI\",sans-serif",
+   "faces": [
+    {
+     "family": "Space Grotesk",
+     "file": "SpaceGrotesk-Medium.woff",
+     "weight": 500
+    },
+    {
+     "family": "Space Grotesk",
+     "file": "SpaceGrotesk-Bold.woff",
+     "weight": 700
+    },
+    {
+     "family": "Mukta",
+     "file": "Mukta-Regular.woff",
+     "weight": 500,
+     "range": "U+0900-097F,U+200C,U+200D"
+    },
+    {
+     "family": "Mukta",
+     "file": "Mukta-Bold.woff",
+     "weight": 700,
+     "range": "U+0900-097F,U+200C,U+200D"
+    }
+   ]
+  },
+  "brand": {
+   "css": "\"Unbounded\",\"Space Grotesk\",system-ui,sans-serif",
+   "note": "wordmark only",
+   "faces": [
+    {
+     "family": "Unbounded",
+     "file": "Unbounded-Bold-wordmark.woff",
+     "weight": 700
+    }
+   ]
+  },
+  "mono": {
+   "css": "\"IBM Plex Mono\",ui-monospace,Menlo,Consolas,monospace",
+   "faces": [
+    {
+     "family": "IBM Plex Mono",
+     "file": "IBMPlexMono-Regular.woff",
+     "weight": 400
+    }
+   ]
+  }
+ },
+ "licences": [
+  "OFL-unbounded.txt",
+  "OFL-spacegrotesk.txt",
+  "OFL-ibmplexmono.txt",
+  "OFL-mukta.txt"
+ ]
+}

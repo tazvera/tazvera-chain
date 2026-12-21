@@ -2,8 +2,10 @@
 """Build site/index.html (tazvera.com first page) from sitemap.json and the explorer demo chain. No network fonts.
 Design: the owner's Canva page (dark, emerald glow, orange accent), kept whole; fake parts replaced by real ones.
 Usage: python3 site/build.py"""
-import json, html, pathlib
+import json, html, pathlib, sys
 here = pathlib.Path(__file__).parent
+sys.path.insert(0, str(here.parent / "brand"))
+import lib
 M = json.loads((here / "sitemap.json").read_text())
 CH = json.loads((here.parent / "explorer" / "demo_chain.json").read_text())
 e = html.escape
@@ -12,10 +14,7 @@ S = M["sites"]
 site_live = lambda k: S[k].get("live", True)
 def live(items): return [i for i in items if i["live"]]
 def ext(u): return ' rel="noopener"' if u.startswith("http") else ""
-LOGO = ('<svg viewBox="96 111 361 346" aria-hidden="true" fill="#FFFFFF">'
- '<path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/>'
- '<path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/>'
- '<path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>')
+LOGO = lib.mark_svg("", "#FFFFFF").replace(' class=""', "")
 
 groups = [((g["label"], g["label_hi"]), live(g["items"])) for g in M["groups"]]
 groups = [(l, it) for l, it in groups if it]
@@ -54,18 +53,11 @@ ICON_CONS = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentCo
 ICON_ASSET = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18l-16 9-16-9V15z"/><path d="M8 15l16 9 16-9M24 24v18"/></svg>'
 ICON_VER = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l12 12"/><path d="M16 21l3 3 6-6"/></svg>'
 
-FACES = '''@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
-@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
-@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-@font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-'''
+FACES = lib.font_faces()
 CSS = FACES + """
-:root{--bg:#050806;--surface:#0B100D;--emerald:#0E3B2E;--orange:#F06D0D;--orange-line:rgba(240,109,13,.4);--white:#FFFFFF;--muted:#A3B0A8;--glow:#4CF27E;--grey-line:rgba(163,176,168,.22);
---mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
+:root{__VARS__}
 *{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;color-scheme:dark;-webkit-text-size-adjust:100%}
-body{background:linear-gradient(180deg,#050806 0%,#050806 38%,#06120E 72%,#071A13 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{background:linear-gradient(180deg,var(--bg) 0%,var(--bg) 38%,#06120E 72%,#071A13 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 :root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
 a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
@@ -151,6 +143,8 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
+CSS = CSS.replace("__VARS__", lib.vars_css("site") + lib.font_vars())
+
 JS = r"""(function(){var d=document.documentElement,k="tazvera-lang";
 function set(l,save){d.setAttribute("data-lang",l);d.lang=l;var b=document.querySelectorAll(".lang button");for(var i=0;i<b.length;i++)b[i].setAttribute("aria-pressed",String(b[i].getAttribute("data-set")===l));
 if(save){try{localStorage.setItem(k,l)}catch(e){}}}
@@ -192,7 +186,7 @@ page = """<!doctype html>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>TAZVERA Chain</title>
 <meta name="description" content="TAZVERA Chain: a Layer-1 devnet with validator consensus and on-chain asset records.">
-<meta name="color-scheme" content="dark"><meta name="theme-color" content="#050806">
+<meta name="color-scheme" content="dark"><meta name="theme-color" content="__BG__">
 <meta property="og:title" content="TAZVERA Chain"><meta property="og:description" content="Validator consensus and on-chain asset records. Open node, wallet and explorer.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>__JS__</script>
@@ -251,6 +245,7 @@ page = """<!doctype html>
 """
 R = {
  "__JS__": JS, "__CSS__": CSS, "__LOGO__": LOGO, "__MENU__": "".join(menu), "__TOPS__": tops,
+ "__BG__": lib.COLORS["themes"]["site"]["bg"],
  "__WALLET__": e(cta_p["url"]), "__EXPLORER__": e(cta_s["url"]), "__OPEN__": OPEN, "__EXPNAME__": T(cta_s["name"], cta_s["name_hi"]),
  "__BADGE__": T("Devnet prototype", "डेवनेट प्रोटोटाइप"),
  "__SUB__": T("A Layer-1 chain with validator consensus, commit certificates and on-chain asset records. Every part is open: the node, the wallet, the explorer.", "वैलिडेटर कंसेंसस, कमिट सर्टिफ़िकेट और ऑन-चेन एसेट रिकॉर्ड वाली एक Layer-1 चेन। हर हिस्सा खुला है: नोड, वॉलेट, एक्सप्लोरर।"),

@@ -1,0 +1,12 @@
+{
+ "_note": "The card types every menu panel and page section may use. A type fixes its fields and where each sits. Nothing else is allowed in a card. Edit here, run python3 brand/build.py, every product follows.",
+ "align": {"text": "left", "action": "right", "rule": "Text and titles are left-aligned. The arrow or button is at the right end of the same row. Cards in a row share one height and one baseline."},
+ "types": {
+  "link":    {"fields": ["title", "note", "url"], "optional": ["badge"], "layout": "title and one-line note at the left, arrow at the right, whole card is the link", "note_max": 80},
+  "feature": {"fields": ["icon", "title", "note", "url"], "optional": ["badge"], "layout": "icon at the left, title and note beside it, badge after the title, arrow at the right", "note_max": 90},
+  "stat":    {"fields": ["label", "value", "source"], "optional": ["note"], "layout": "mono label on top, value large below, left-aligned, not a link", "rule": "Every stat names its source (a file, a test or a command). A number with no source is not allowed."},
+  "code":    {"fields": ["caption", "code"], "optional": [], "layout": "caption on top, code left, copy button at the top right", "rule": "Commands shown here must be copied from a document in this repo."},
+  "promo":   {"fields": ["eyebrow", "title", "cta", "url"], "optional": [], "layout": "stacked, text left, at most one per panel, in the last column"}
+ },
+ "tokens": {"padding": 16, "gap": 8, "radius": 14, "icon": 24}
+}

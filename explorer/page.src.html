@@ -6,7 +6,7 @@
 :root {
   --bg: #eef2f6; --surface: #ffffff; --surface-2: #f6f9fb; --ink: #101a23; --muted: #5b6b7a;
   --line: #d8e1e9; --line-strong: #c2cfda;
-  --logo: #D4530A; --accent: #0a6b78; --accent-soft: #e2f2f4; --accent-ink: #ffffff;
+  --logo: __LOGO_LIGHT__; --accent: #0a6b78; --accent-soft: #e2f2f4; --accent-ink: #ffffff;
   --ok: #0f7a4a; --ok-bg: #e4f5ec; --bad: #b02a22; --bad-bg: #fdeae8; --warn: #8a5a00; --warn-bg: #fdf3da;
   --shadow: 0 1px 2px rgba(16, 26, 35, .06), 0 6px 18px rgba(16, 26, 35, .05);
   --font-body: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", "Nirmala UI", "Noto Sans Devanagari", sans-serif;
@@ -16,7 +16,7 @@
   :root:not([data-theme="light"]) {
     --bg: #0b1218; --surface: #121d25; --surface-2: #0f1a21; --ink: #e7eff4; --muted: #93a6b4;
     --line: #22323c; --line-strong: #2e4351;
-    --logo: #F06D0D; --accent: #57c7d4; --accent-soft: #10333a; --accent-ink: #052027;
+    --logo: __LOGO_DARK__; --accent: #57c7d4; --accent-soft: #10333a; --accent-ink: #052027;
     --ok: #64d6a0; --ok-bg: #10301f; --bad: #ff9a90; --bad-bg: #381613; --warn: #f0c25c; --warn-bg: #32260a;
     --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 22px rgba(0, 0, 0, .28);
     color-scheme: dark;
@@ -25,7 +25,7 @@
 :root[data-theme="dark"] {
   --bg: #0b1218; --surface: #121d25; --surface-2: #0f1a21; --ink: #e7eff4; --muted: #93a6b4;
   --line: #22323c; --line-strong: #2e4351;
-  --logo: #F06D0D; --accent: #57c7d4; --accent-soft: #10333a; --accent-ink: #052027;
+  --logo: __LOGO_DARK__; --accent: #57c7d4; --accent-soft: #10333a; --accent-ink: #052027;
   --ok: #64d6a0; --ok-bg: #10301f; --bad: #ff9a90; --bad-bg: #381613; --warn: #f0c25c; --warn-bg: #32260a;
   --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 8px 22px rgba(0, 0, 0, .28);
   color-scheme: dark;
@@ -125,7 +125,7 @@ header.brand .sites a:hover { background: var(--accent-soft); color: var(--ink);
 
 <main>
   <header class="brand">
-    <svg class="mark" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>
+    __LOGO_MARK__
     <div class="list">
       <h1>Tazvera Explorer</h1>
       <p class="muted">चेन की JSON फ़ाइल खोलिए। हर ब्लॉक, लेन-देन, हस्ताक्षर और state आपके ब्राउज़र में ही दोबारा जाँचा जाता है। कुछ भी कहीं भेजा नहीं जाता।</p>

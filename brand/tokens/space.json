@@ -1,0 +1,20 @@
+{
+ "_note": "4 px scale and radii shared by every product.",
+ "space": [
+  4,
+  8,
+  12,
+  16,
+  24,
+  32,
+  48,
+  72,
+  110
+ ],
+ "radius": {
+  "card": 16,
+  "button": 12,
+  "pill": 999,
+  "field": 14
+ }
+}

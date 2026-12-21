@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Build docs-site/*.html (docs.tazvera.com) from docs/*.md. Python 'markdown' package, no script, no network fonts.
 Usage: python3 docs-site/build.py"""
-import re, json, html, pathlib, markdown
+import re, json, html, pathlib, sys, markdown
 here = pathlib.Path(__file__).parent
+sys.path.insert(0, str(here.parent / "brand"))
+import lib
 src = here.parent / "docs"
 REPO = "https://github.com/tazvera/tazvera-chain/blob/main/"
 SITES = [("Chain", "https://tazvera.com/"), ("Wallet", "https://app.tazvera.com/"), ("Explorer", "https://explorer.tazvera.com/")]
@@ -24,17 +26,11 @@ def title(n):
     m = re.search(r"^#\s+(.+)$", (src / (n + ".md")).read_text(), re.M)
     return re.sub(r"[`*_]", "", m.group(1)).strip() if m else n
 TITLES = {n: title(n) for n in names}
-LOGO = ('<svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>')
+LOGO = lib.mark_svg("logo", "currentColor")
 CSS = """
-@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
-@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
-@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
-@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-@font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
---mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
-@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E}}
+__FACES__:root{__LIGHT__
+__FONTS__}
+@media(prefers-color-scheme:dark){:root{__DARK__}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
 a{color:inherit}p{margin:0 0 1em}
@@ -60,6 +56,7 @@ a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
 @media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
 """
+CSS = CSS.replace("__FACES__", lib.font_faces()).replace("__LIGHT__", lib.vars_css("docs-light")).replace("__DARK__", lib.vars_css("docs-dark")).replace("__FONTS__", lib.font_vars())
 def fix_links(body, cur):
     def rep(m):
         u = m.group(1)

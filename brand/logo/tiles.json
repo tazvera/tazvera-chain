@@ -1,0 +1,21 @@
+{
+ "_note": "Tile files (400x400) are the mark scaled into a square. Change a colour here and run python3 brand/build.py.",
+ "tile": {
+  "transform": "translate(-49.8 -57.5) scale(0.9065)",
+  "size": 400
+ },
+ "products": {
+  "chain": {
+   "bg": "#0E3B2E",
+   "fg": "#FFFFFF"
+  },
+  "explorer": {
+   "bg": "#1A1A1A",
+   "fg": "#F06D0D"
+  },
+  "docs": {
+   "bg": "#F4F3EE",
+   "fg": "#0E3B2E"
+  }
+ }
+}
