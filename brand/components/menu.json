@@ -1,8 +1,30 @@
 {
  "_note": "How the header menu behaves. One spec for every product that has a header menu.",
- "panel": {"open": "click or Enter; also hover with 100 ms delay on desktop", "where": "under the item, left edge aligned with the item, never off screen", "width": 340, "wide_width": 720, "max_one_open": true, "close": ["Esc (focus returns to the item)", "click outside", "opening another item"]},
+ "panel": {
+  "open": "click or Enter (no hover: a panel never opens or closes by itself)",
+  "where": "under the item, left edge aligned with the item; shifted left only when it would leave the screen",
+  "width": 340,
+  "wide_width": 720,
+  "max_one_open": true,
+  "close": [
+   "Esc (focus returns to the item)",
+   "click outside",
+   "opening another item"
+  ],
+  "rows": "each row: title and one-line note at the left, arrow at the right end of the same row; the whole row is the link"
+ },
  "columns": "min(2, number of groups of cards); a panel with one group is one column",
  "section_label": "mono, 12 px, accent colour, written like 'Network/', left-aligned above its cards",
- "header": {"left": "logo + wordmark", "centre": "menu items", "right": "language switch, then the one filled call-to-action; outlined actions come before it", "mobile": "hamburger opens a sheet; each group is an accordion; the call-to-action is the last row"},
- "keyboard": {"Tab": "moves through links in order", "Enter_Space": "toggles a panel", "Esc": "closes", "arrows": "left/right move between top items"}
+ "header": {
+  "left": "logo + wordmark",
+  "centre": "menu items",
+  "right": "language switch, then the one filled call-to-action; outlined actions come before it",
+  "mobile": "hamburger opens a sheet; each group is an accordion; the call-to-action is the last row"
+ },
+ "keyboard": {
+  "Tab": "moves through links in order",
+  "Enter_Space": "toggles a panel",
+  "Esc": "closes",
+  "arrows": "left/right move between top items"
+ }
 }
