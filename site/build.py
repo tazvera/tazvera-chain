@@ -145,6 +145,9 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .chain{flex-direction:column}.chain .blk{flex:0 0 auto}
 .link-line{flex:0 0 26px;width:2px;height:26px;margin:0 auto;background:linear-gradient(180deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
 .link-line::after{right:-3px;top:auto;bottom:-4px}}
+@media(max-width:600px){.wrap{padding:0 18px}.nav{padding:8px 8px 8px 14px;gap:8px}.brand{gap:8px}.brand svg{width:32px;height:32px}.brand span{font-size:15px}
+.nav-right{gap:8px}.lang button{padding:5px 9px}.menu-btn{width:42px;height:42px}.nav-wrap{padding-top:12px}}
+@media(max-width:340px){.brand span{font-size:12px;letter-spacing:.02em}.brand svg{width:28px;height:28px}.lang button{padding:5px 6px}.menu-btn{width:38px;height:38px}.nav{padding-left:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
