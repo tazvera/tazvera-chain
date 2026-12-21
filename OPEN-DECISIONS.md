@@ -587,3 +587,33 @@ Status: **decided for the Tazvera Chain.** This identifies the native coin of th
 5. **Earlier Shardeum tokens:** the TZV and TZT tokens previously discussed for Shardeum were never published, are held by nobody, and had no money invested in them. They are therefore abandoned; the name TZV is now used for the native coin of this independent Tazvera Chain.
 6. **Explicit distinction:** this Tazvera Chain TZV is **not** the old Shardeum TZV token. It is a separate native coin of this independent chain.
 
+
+---
+
+## RWA controls checklist (received 2026-12-21) — sorted against what exists and what the owner decided
+
+Status: **not decided; nothing here is built.** A generic RWA-token checklist (transfer gate, freeze, revoke, allowlist, lock-up, attestation) was
+sent for review. It was sorted against the code and the owner's decision of 2026-12-19 (hash only on chain, no legal title, no sale/escrow/approval
+now, no new transaction kinds).
+
+**Already true on the chain (code + test):**
+- Current owner per asset; `doc_hash` stored at registration (`tests/test_asset_registry.cpp`, `tests/test_asset_transfer.cpp`).
+- Guardian recovery: M-of-N guardian votes, vote expiry (1000 blocks), 300-block delay, owner/veto cancel, guardian changes delayed 500 blocks and
+  discarded if a recovery is agreed (`GUARDIAN_RECOVERY_STATUS.md`).
+- A recovery moves the balance **and every asset** in one step; if the target cannot hold the funds, nothing moves (`tests/test_recovery_assets.cpp`).
+
+**Needs a new transaction kind or new state — only if the owner decides it:** asset-level and holder-level freeze, revoke (with reason, authority,
+appeal), allowlist/eligibility, lock-up and quantity limits, document-version and hash-algorithm fields, ownership history as chain state (today the
+history is the blocks themselves), issuer-signed attestations with expiry. Each of these changes the state root and the transaction format, so each
+needs its own decision, protocol-version bump and tests.
+
+**Stays off chain (agrees with the earlier decision):** KYC/AML and sanctions, legal title and contracts, valuation/custody/audit, PII and document
+files, dispute handling. Only a hash or a signed, expiring attestation may reach the chain.
+
+**One rule to keep when any gate is added:** guardian recovery changes the owner, so a freeze, revoke or eligibility rule must also stop a recovery to
+an ineligible address. Today there are no such gates, so there is nothing to bypass; the test for it must be written together with the first gate,
+not after. Build order if the owner decides yes: the transfer/freeze/revoke state machine first, then recovery through the same owner-change hook,
+then combined failure tests.
+
+**Not in the checklist and not decided:** the recovery-time failure cases it lists that depend on contract upgrades or an emergency-admin key do not
+apply (the chain has no upgradeable contracts and no admin key).
