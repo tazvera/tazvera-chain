@@ -35,6 +35,14 @@ for a, h in en:
     elif not re.search(r"[\u0900-\u097F]", h) and h != a and not re.fullmatch(r"[\w\-/ .]+", h): bad.append("Hindi without Devanagari: " + h)
 if 'localStorage.setItem' not in page or 'try{localStorage.setItem' not in page: bad.append("language choice is not remembered inside try/catch")
 if "EN</button>" not in page or "हिं</button>" not in page: bad.append("language switch missing")
+# 4e. the logo on the page is the owner's file (site/logo.svg): same three paths, at least 44 px wide on phones
+logo = (here / "logo.svg").read_text()
+for d in re.findall(r' d="([^"]+)"', logo):
+    if d not in page: bad.append("logo path not on the page (page logo differs from site/logo.svg)")
+if not re.search(r"\.brand svg\{width:(4[4-9]|[5-9]\d)px", page): bad.append("mark smaller than 44 px")
+for f in ("favicon.svg", "apple-touch-icon.png"):
+    if not (here / f).exists(): bad.append("missing " + f)
+if 'href="favicon.svg"' not in page: bad.append("favicon not linked")
 # 4d. fonts: all from our own folder, each with its licence, the agreed families only
 urls = re.findall(r"url\(([^)]+)\)", page)
 for u in urls:
@@ -45,7 +53,7 @@ for fam in re.findall(r'font-family:"([^"]+)"', page):
 if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
 for lic in ("unbounded", "spacegrotesk", "ibmplexmono", "mukta"):
     if not (here / "fonts" / ("OFL-%s.txt" % lic)).exists(): bad.append("licence file missing: " + lic)
-if not re.search(r"\.brand span\{font:700 19px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
+if not re.search(r"\.brand span\{font:700 22px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
 # 5. contrast
 def lum(c):
     r = [int(c[i:i+2], 16) / 255 for i in (1, 3, 5)]
