@@ -73,6 +73,19 @@ static int count_of(const std::string& text, const std::string& needle) {
     int n = 0; for (std::size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + 1)) ++n; return n;
 }
 
+// The highest chain height this node's log shows, whether it committed that height itself ("consensus: committed height=N") or took it
+// from a peer by block sync ("height is now N"). A node that starts a little late catches up by sync and never commits the early
+// heights itself, so "committed height=3" is the wrong question; "did its chain reach 3" is the right one.
+static std::uint64_t highest_height_in(const std::string& log) {
+    std::uint64_t best = 0;
+    for (const char* key : {"consensus: committed height=", "height is now "}) {
+        const std::string k(key);
+        for (std::size_t at = log.find(k); at != std::string::npos; at = log.find(k, at + 1))
+            best = std::max<std::uint64_t>(best, std::strtoull(log.c_str() + at + k.size(), nullptr, 10));
+    }
+    return best;
+}
+
 struct Cluster {
     std::string dir, exe, pin;
     std::vector<std::string> key, chain, log;
@@ -167,13 +180,13 @@ static void test_four_processes() {
         const std::string log = slurp(cl.log[i]);
         CHECK(rc[i] == 0);
         CHECK(log.find("consensus: started as validator") != std::string::npos);
-        if (log.find("consensus: committed height=3") == std::string::npos) {   // say what the node did, so a failure on a slow runner can be read
-            std::cerr << "node " << i << " never committed height 3 in 50 s; its last log lines:\n";
+        if (highest_height_in(log) < 3) {   // say what the node did, so a failure on a slow runner can be read
+            std::cerr << "node " << i << " never reached height 3 in 50 s; its last log lines:\n";
             std::istringstream tail(log); std::deque<std::string> last; std::string ln;
             while (std::getline(tail, ln)) { last.push_back(ln); if (last.size() > 30) last.pop_front(); }
             for (const auto& l : last) std::cerr << "  | " << l << "\n";
         }
-        CHECK(log.find("consensus: committed height=3") != std::string::npos);
+        CHECK(highest_height_in(log) >= 3);
         // votes of other validators reached this process over the network, both kinds
         CHECK(count_of(log, "consensus: received prevote from validator") >= 3);
         CHECK(count_of(log, "consensus: received precommit from validator") >= 3);
