@@ -2,7 +2,7 @@
 """Assemble explorer/index.html (standalone) from page.src.html and script.src.js's chains.
 Usage: python3 build.py            -> uses demo_chain.json, demo_safety_chain.json, demo_recovery_chain.json
        python3 build.py a.json b.json c.json -> plain, safety and recovery demos"""
-import json, sys, pathlib
+import json, sys, pathlib, urllib.parse
 here = pathlib.Path(__file__).parent
 def load(name):
     data = json.dumps(json.loads((here / name).read_text()), separators=(",", ":"))
@@ -13,6 +13,7 @@ c = sys.argv[3] if len(sys.argv) > 3 else "demo_recovery_chain.json"
 page = (here / "page.src.html").read_text().replace("__DEMO_JSON__", load(a)).replace("__DEMO_SAFETY_JSON__", load(b)).replace("__DEMO_RECOVERY_JSON__", load(c))
 script = (here / "script.src.js").read_text().replace("</", "<\\/")
 page = page.replace("__SCRIPT_JS__", script)
-head = '<!doctype html>\n<html lang="hi">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n</head>\n<body>\n'
+ICON = urllib.parse.quote((here / 'logo.svg').read_text().replace('\n', '').replace('  ', ''), safe="/:=,' ")
+head = '<!doctype html>\n<html lang="hi">\n<head>\n<meta charset="utf-8">\n<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">\n<link rel="icon" href="data:image/svg+xml,' + ICON + '">\n</head>\n<body>\n'
 (here / "index.html").write_text(head + page + "\n</body>\n</html>\n")
 print("wrote", here / "index.html")
