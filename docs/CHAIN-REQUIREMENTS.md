@@ -1,6 +1,22 @@
 # CHAIN REQUIREMENTS — master checklist for a real chain
 
-**State of this account: 2026-12-17, against `main` at commit `60365c5`** (PR #188, the consensus loop in `taznode --serve`). Every row below was re-checked against the code and tests at that commit, not copied from the older table. If `main` has moved on, this table is out of date by exactly the commits after `60365c5`.
+**State of this account: 2026-12-21, against `main` at commit `6e7c2a7`** (the consensus loop in `taznode --serve` landed in #188; see the list of what changed below). Every row below was re-checked against the code and tests at that commit, not copied from the older table. If `main` has moved on, this table is out of date by exactly the commits after `60365c5`.
+
+**What changed since `60365c5` (2026-12-21).** These are merged and in `main`, but the row statuses below were not
+re-measured, because a ✅ needs a named test that was actually run against this commit. Treat the rows as the
+2026-12-17 measurement plus this list:
+
+- The node runs consensus: `tools/taznode/main.cpp` opens the durable safety record, takes its validator seat from
+  `--identity`, and exchanges votes, certificates and blocks over `--serve` (#188). Row 11 and row 3 are the rows this
+  touches; both stay as measured until their tests are re-run against this commit.
+- A validator may relay another validator's vote (`src/consensus_gossip.cpp`, #177), so a partial mesh still finalizes.
+- The protocol-4 chain file carries its validator set and its genesis commitment binds it (#174, #175).
+- The explorer shows the asset registry with the current owner, and the RWA demo chain is written by the core (#191).
+- The wallet reads the chain (read-only adapter) and shows the asset kinds.
+- The chain sites exist: `site/` builds tazvera.com, `explorer/` builds explorer.tazvera.com, docs are in `docs/`.
+- `tests/test_node_consensus_tests.cpp` (four real node processes) is still flaky: #198 lengthened its waits and made it
+  print the node log tail on failure. The cause of the line 169 failure is **not** found, so consensus under restart is
+  not yet proven.
 
 Status: ✅ implemented, with proof (a file and a test that ran) · ⚠️ partial/limited · ❌ not implemented
 
