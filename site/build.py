@@ -12,7 +12,7 @@ S = M["sites"]
 site_live = lambda k: S[k].get("live", True)
 def live(items): return [i for i in items if i["live"]]
 def ext(u): return ' rel="noopener"' if u.startswith("http") else ""
-LOGO = ('<svg viewBox="0 0 576 576" aria-hidden="true" fill="#FFFFFF">'
+LOGO = ('<svg viewBox="96 111 361 346" aria-hidden="true" fill="#FFFFFF">'
  '<path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/>'
  '<path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/>'
  '<path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>')
@@ -74,7 +74,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%),var(--bg)}
 .nav-wrap{position:sticky;top:0;z-index:10;padding:18px 0 0}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:10px 12px 10px 20px}
-.brand{display:flex;align-items:center;gap:12px}.brand svg{width:36px;height:36px}.brand span{font:700 19px/1 var(--brand);letter-spacing:.06em}
+.brand{display:flex;align-items:center;gap:14px}.brand svg{width:50px;height:48px}.brand span{font:700 22px/1 var(--brand);letter-spacing:.05em}
 .menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
 .dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
 .dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
@@ -145,9 +145,9 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .chain{flex-direction:column}.chain .blk{flex:0 0 auto}
 .link-line{flex:0 0 26px;width:2px;height:26px;margin:0 auto;background:linear-gradient(180deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
 .link-line::after{right:-3px;top:auto;bottom:-4px}}
-@media(max-width:600px){.wrap{padding:0 18px}.nav{padding:8px 8px 8px 14px;gap:8px}.brand{gap:8px}.brand svg{width:32px;height:32px}.brand span{font-size:15px}
+@media(max-width:600px){.wrap{padding:0 18px}.nav{padding:8px 8px 8px 14px;gap:8px}.brand{gap:10px}.brand svg{width:44px;height:42px}.brand span{font-size:18px}
 .nav-right{gap:8px}.lang button{padding:5px 9px}.menu-btn{width:42px;height:42px}.nav-wrap{padding-top:12px}}
-@media(max-width:340px){.brand span{font-size:12px;letter-spacing:.02em}.brand svg{width:28px;height:28px}.lang button{padding:5px 6px}.menu-btn{width:38px;height:38px}.nav{padding-left:10px}}
+@media(max-width:340px){.brand span{font-size:14px;letter-spacing:.02em}.brand svg{width:36px;height:34px}.brand{gap:8px}.lang button{padding:5px 6px}.menu-btn{width:38px;height:38px}.nav{padding-left:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
@@ -194,7 +194,7 @@ page = """<!doctype html>
 <meta name="description" content="TAZVERA Chain: a Layer-1 devnet with validator consensus and on-chain asset records.">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="#050806">
 <meta property="og:title" content="TAZVERA Chain"><meta property="og:description" content="Validator consensus and on-chain asset records. Open node, wallet and explorer.">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1080 1080'%3E%3Crect width='1080' height='1080' rx='220' fill='%230E3B2E'/%3E%3Cg transform='translate(200 200) scale(1.18056)' fill='%23F4E9D8'%3E%3Cpath d='M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z'/%3E%3Cpath d='M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z'/%3E%3Cpath d='M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z'/%3E%3C/g%3E%3C/svg%3E">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <script>__JS__</script>
 <style>__CSS__</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
