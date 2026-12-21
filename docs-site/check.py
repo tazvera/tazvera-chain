@@ -15,9 +15,14 @@ for name, page in after.items():
     for h in re.findall(r'href="([^"]+)"', page):
         if re.match(r"(https?:|mailto:)", h): continue
         f, _, frag = h.partition("#")
-        if f and f not in after: bad.append("%s: broken link %s" % (name, h))
+        if f and f not in after and not (here / f).exists(): bad.append("%s: broken link %s" % (name, h))
         elif frag:
             t = after[f] if f else page
             if 'id="%s"' % frag not in t: bad.append("%s: broken anchor %s" % (name, h))
+logo = (here / "logo.svg").read_text()
+for d in re.findall(r' d="([^"]+)"', logo):
+    if d not in after["index.html"]: bad.append("page logo differs from docs-site/logo.svg")
+for f in ("favicon.svg", "apple-touch-icon.png", "logo.svg"):
+    if not (here / f).exists(): bad.append("missing " + f)
 print("\n".join(bad[:40]) or "docs-site checks passed (%d pages)" % len(after))
 sys.exit(1 if bad else 0)

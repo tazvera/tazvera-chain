@@ -24,10 +24,7 @@ def title(n):
     m = re.search(r"^#\s+(.+)$", (src / (n + ".md")).read_text(), re.M)
     return re.sub(r"[`*_]", "", m.group(1)).strip() if m else n
 TITLES = {n: title(n) for n in names}
-LOGO = ('<svg class="logo" viewBox="0 0 1080 1080" aria-hidden="true"><rect width="1080" height="1080" rx="220" fill="#0E3B2E"/><g transform="translate(200 200) scale(1.18056)" fill="#F4E9D8">'
- '<path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/>'
- '<path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/>'
- '<path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></g></svg>')
+LOGO = ('<svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg>')
 CSS = """
 @font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
 @font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
@@ -35,16 +32,16 @@ CSS = """
 @font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
 @font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
-:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
 --mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif}
-@media(prefers-color-scheme:light){:root{--bg:#F4E9D8;--bg2:#EDE0CB;--ink:#0E3B2E;--mute:#46604F;--line:#CBBFA8;--accent:#984500;--on-accent:#F4E9D8}}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E}}
 *{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
 a{color:inherit}p{margin:0 0 1em}
 header{border-bottom:1px solid var(--line);background:var(--bg)}
 .bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
-.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 16px/1 var(--brand);letter-spacing:.04em}
-.logo{width:30px;height:30px;border-radius:8px;border:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
 .bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
 .lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
 aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
@@ -84,7 +81,7 @@ def shell(ttl, body, cur):
         side += '<p class="lab">%s/</p>' % e(g) + "".join('<a href="%s"%s>%s</a>' % (slug(n), ' aria-current="page"' if n == cur else "", e(TITLES[n])) for n in ns)
     top = "".join('<a class="l" href="%s" rel="noopener">%s</a>' % (u, n) for n, u in SITES)
     return ('<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">'
-      '<title>%s · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#0E3B2E"><style>%s</style></head><body>'
+      '<title>%s · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>%s</style></head><body>'
       '<header><div class="bar"><a class="brand" href="index.html">%s<span>TAZVERA Docs</span></a>%s</div></header>'
       '<div class="lay"><aside aria-label="Docs"><a href="index.html"%s>Overview</a>%s</aside><article>%s</article></div></body></html>\n') % (
       e(ttl), CSS, LOGO, top, ' aria-current="page"' if cur is None else "", side, body)
