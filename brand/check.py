@@ -8,8 +8,8 @@ PRODUCTS = {"site": "chain", "docs-site": "docs", "explorer": None}
 for d, prod in PRODUCTS.items():
     p = root / d
     if prod:  # tile icons must equal the brand tile
-        for n in ("logo.svg", "favicon.svg"):
-            if (p / n).read_text() != lib.tile_svg(prod): bad.append("%s/%s differs from brand tile" % (d, n))
+        for n, sf in (("logo.svg", 1.0), ("favicon.svg", lib.SIZES["sizes"]["favicon-32"]["safe"])):
+            if (p / n).read_text() != lib.tile_svg(prod, sf): bad.append("%s/%s differs from brand tile" % (d, n))
     if (p / "logo.svg").read_text() != lib.tile_svg(prod or "explorer"): bad.append("%s/logo.svg differs from brand" % d)
     if prod:
         have = {f.name for f in (p / "fonts").iterdir()}
@@ -38,6 +38,12 @@ with tempfile.TemporaryDirectory() as tmp:
         lib.export_size(tmp, "chain", name)
         im = Image.open(pathlib.Path(tmp) / (name + ".png")).convert("RGB")
         if im.size != (spec["px"], spec["px"]): bad.append("%s is %s, needs %d" % (name, im.size, spec["px"]))
+        if name != "logo-400":  # every place except the master keeps a visible margin of background on all four sides
+            bgc, n = im.getpixel((0, 0)), im.size[0]
+            xs = [x for x in range(n) for y in range(n) if im.getpixel((x, y)) != bgc]
+            ys = [y for x in range(n) for y in range(n) if im.getpixel((x, y)) != bgc]
+            m = min(min(xs), min(ys), n - 1 - max(xs), n - 1 - max(ys)) / n
+            if m < 0.12: bad.append("%s: margin %.1f%% is under 12%%" % (name, m * 100))
         if spec.get("crop"):
             bg, n, far = im.getpixel((0, 0)), im.size[0], 0
             for x in range(n):

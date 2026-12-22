@@ -52,7 +52,7 @@ def sync(dest, product, fonts=True, icons=True):
             if f.name not in want: f.unlink()
         for n in want: shutil.copyfile(BRAND / "fonts" / n, dest / "fonts" / n)
     if icons:
-        (dest / "logo.svg").write_text(tile_svg(product)); (dest / "favicon.svg").write_text(tile_svg(product))
+        (dest / "logo.svg").write_text(tile_svg(product)); (dest / "favicon.svg").write_text(tile_svg(product, SIZES["sizes"]["favicon-32"]["safe"]))
         for n in SIZES["web_set"]: export_size(dest, product, n)
 
 # ---- cards (renderer used by every menu panel and section)
