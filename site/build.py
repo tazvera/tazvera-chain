@@ -70,7 +70,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
 .dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
 .dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
-.dd summary{display:flex;align-items:center;gap:8px}.chev{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6;transition:transform .15s}.dd[open] .chev{transform:rotate(225deg);margin-top:3px}
+.dd summary{display:flex;align-items:center;gap:8px}.chev{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6}.dd[open] .chev{transform:rotate(225deg);margin-top:3px}
 .dd .panel{position:absolute;left:0;top:calc(100% + 8px);width:340px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .panel a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;text-align:left}.panel a:hover,.panel a:focus-visible{background:rgba(255,255,255,.06)}
 .panel .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.panel .tx b{font-weight:700}.panel .tx>span{font-size:14px;line-height:1.4;color:var(--muted)}
