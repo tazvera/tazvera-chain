@@ -20,8 +20,8 @@ groups = [((g["label"], g["label_hi"]), live(g["items"])) for g in M["groups"]]
 groups = [(l, it) for l, it in groups if it]
 menu = []
 for label, items in groups:
-    rows = "".join('<a href="%s"%s><b>%s</b><span>%s</span></a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"]), T(i["note"], i["note_hi"])) for i in items)
-    menu.append('<details class="dd"><summary>%s</summary><div class="panel"><p class="lab">%s</p>%s</div></details>' % (T(*label), T(label[0] + "/", label[1] + "/"), rows))
+    rows = "".join('<a href="%s"%s><span class="tx"><b>%s</b><span>%s</span></span><i class="ar" aria-hidden="true">→</i></a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"]), T(i["note"], i["note_hi"])) for i in items)
+    menu.append('<details class="dd"><summary>%s<i class="chev" aria-hidden="true"></i></summary><div class="panel"><p class="lab">%s</p>%s</div></details>' % (T(*label), T(label[0] + "/", label[1] + "/"), rows))
 tops = "".join('<a class="top" href="%s"%s>%s</a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"])) for i in live(M["top_links"]))
 cta_p, cta_s = S[M["cta"]["primary"]], S[M["cta"]["secondary"]]
 OPEN = T("Open wallet", "वॉलेट खोलें")
@@ -70,10 +70,12 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
 .dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
 .dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
-.dd .panel{position:absolute;left:0;top:calc(100% + 8px);min-width:280px;background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:10px;display:flex;flex-direction:column;gap:2px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
-.panel a{display:flex;flex-direction:column;padding:9px 12px;border-radius:10px}.panel a:hover{background:rgba(255,255,255,.06)}
-.panel a b{font-weight:700}.panel a span{font-size:14px;color:var(--muted)}
-.lab{font:400 12px/1 var(--mono);color:var(--orange);letter-spacing:.06em;margin:4px 12px 8px}
+.dd summary{display:flex;align-items:center;gap:8px}.chev{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6;transition:transform .15s}.dd[open] .chev{transform:rotate(225deg);margin-top:3px}
+.dd .panel{position:absolute;left:0;top:calc(100% + 8px);width:340px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
+.panel a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;text-align:left}.panel a:hover,.panel a:focus-visible{background:rgba(255,255,255,.06)}
+.panel .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.panel .tx b{font-weight:700}.panel .tx>span{font-size:14px;line-height:1.4;color:var(--muted)}
+.panel .ar{flex:0 0 auto;margin-left:auto;font-style:normal;color:var(--orange);transition:transform .15s}.panel a:hover .ar{transform:translateX(3px)}
+.lab{font:400 12px/1 var(--mono);color:var(--orange);letter-spacing:.06em;margin:2px 12px 8px}
 .nav-right{display:flex;align-items:center;gap:12px}
 .lang{display:flex;font:400 13px var(--mono);border:1px solid var(--grey-line);border-radius:999px;padding:3px}
 .lang button{padding:5px 12px;border-radius:999px;font-family:var(--sans);font-weight:700;font-size:13px}.lang button[data-set="hi"]{font-size:15px}
@@ -130,7 +132,7 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 @media(max-width:960px){
 .menu-btn{display:flex}.nav{flex-wrap:wrap}
 .menu{display:none;flex:0 0 100%;order:5;flex-direction:column;align-items:stretch;margin:6px 0 4px}.menu.open{display:flex}
-.dd .panel{position:static;box-shadow:none;border:0;padding:0 0 6px 8px;min-width:0}
+.dd summary{justify-content:space-between;padding:12px 8px}.dd .panel{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-left:1px solid var(--orange-line);border-radius:0;padding:8px 0 6px 8px;margin:0 0 6px 8px}
 .nav-right .btn-outline{display:none}
 .hero{grid-template-columns:1fr;gap:20px;min-height:0;padding-top:36px}.visual{justify-self:center;max-width:480px;order:-1}
 .cards{grid-template-columns:1fr}.card{min-height:0}
@@ -155,7 +157,8 @@ var b=document.querySelectorAll(".lang button");for(i=0;i<b.length;i++)b[i].addE
 var mb=document.getElementById("menuBtn"),mn=document.getElementById("menu");
 mb.addEventListener("click",function(){var o=mn.classList.toggle("open");mb.setAttribute("aria-expanded",String(o))});
 var dd=document.querySelectorAll(".dd");function closeAll(except){for(var j=0;j<dd.length;j++)if(dd[j]!==except)dd[j].removeAttribute("open")}
-for(i=0;i<dd.length;i++)dd[i].addEventListener("toggle",function(){if(this.open)closeAll(this)});
+function clamp(d){var p=d.querySelector(".panel");p.style.left="";if(getComputedStyle(p).position!=="absolute")return;var r=p.getBoundingClientRect(),m=window.innerWidth-16;if(r.right>m)p.style.left=(m-r.right)+"px"}
+for(i=0;i<dd.length;i++)dd[i].addEventListener("toggle",function(){if(this.open){closeAll(this);clamp(this)}});
 document.addEventListener("click",function(e){if(!e.target.closest(".dd"))closeAll(null)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){var o=document.querySelector(".dd[open]");if(o){o.removeAttribute("open");o.querySelector("summary").focus()}}});
 var cp=document.querySelector(".copy");if(cp&&navigator.clipboard)cp.addEventListener("click",function(){navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(function(){cp.textContent="copied";setTimeout(function(){cp.textContent="copy"},1500)},function(){})});else if(cp)cp.hidden=true;
