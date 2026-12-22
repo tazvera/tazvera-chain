@@ -21,3 +21,10 @@ To change: edit a file here, then
     python3 brand/check.py        # fails if a product holds its own copy
 
 CI runs `brand/check.py` and checks that generated files are up to date. Menu content (what each item says) lives in `site/sitemap.json`, not here.
+
+## Logo sizes (one rule for every place)
+
+A logo is never copied as it is. Each place has its own size, listed in `logo/sizes.json` (favicon 16/32/48, iPhone 180, Android 192/512, adaptive icon 512 with the mark inside the 80% safe zone, profile picture 400 for round crops, master 400).
+
+- A new place needs a new line in `logo/sizes.json`, then `python3 brand/build.py` (products) or `python3 brand/build.py --export DIR [product]` (another repo, for example the wallet).
+- `brand/check.py` checks every size, and that marks for round or adaptive crops stay inside the safe circle.

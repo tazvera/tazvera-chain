@@ -30,6 +30,23 @@ for b in ("site/build.py", "docs-site/build.py", "explorer/page.src.html"):
 marks = lib.mark_paths()
 for f in list((root / "site").glob("*.py")) + list((root / "docs-site").glob("*.py")) + [root / "explorer/build.py", root / "explorer/page.src.html"]:
     if any(m[:40] in f.read_text() for m in marks): bad.append("%s holds a copy of the logo path" % f.relative_to(root))
+# icon sizes: each PNG has exactly the size its place needs; maskable marks stay inside Android's safe circle
+import tempfile
+from PIL import Image
+with tempfile.TemporaryDirectory() as tmp:
+    for name, spec in lib.SIZES["sizes"].items():
+        lib.export_size(tmp, "chain", name)
+        im = Image.open(pathlib.Path(tmp) / (name + ".png")).convert("RGB")
+        if im.size != (spec["px"], spec["px"]): bad.append("%s is %s, needs %d" % (name, im.size, spec["px"]))
+        if spec.get("crop"):
+            bg, n, far = im.getpixel((0, 0)), im.size[0], 0
+            for x in range(n):
+                for y in range(n):
+                    if im.getpixel((x, y)) != bg and ((x - n / 2) ** 2 + (y - n / 2) ** 2) ** .5 > 0.4 * n: far += 1
+            if far > 4: bad.append("%s: mark leaves the safe circle (%d px)" % (name, far))
+for d, prod in (("site", "chain"), ("docs-site", "docs")):
+    for n in lib.SIZES["web_set"]:
+        if Image.open(root / d / (n + ".png")).size != (lib.SIZES["sizes"][n]["px"],) * 2: bad.append("%s/%s.png has the wrong size" % (d, n))
 # card rules
 for kind, f in (("link", dict(title="t", note="n", url="#")),):
     lib.validate_card(kind, **f)

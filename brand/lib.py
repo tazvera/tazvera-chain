@@ -24,11 +24,23 @@ def font_files(): return sorted({f["file"] for fam in TYPE["families"].values() 
 def mark_paths(): return re.findall(r' d="([^"]+)"', (BRAND / "logo" / "mark.svg").read_text())
 def mark_svg(cls="logo", fill="currentColor"):
     return '<svg class="%s" viewBox="96 111 361 346" aria-hidden="true" fill="%s">%s</svg>' % (cls, fill, "".join('<path d="%s"/>' % d for d in mark_paths()))
-def tile_svg(product):
+SIZES = _j("logo", "sizes.json")
+def tile_svg(product, safe=1.0):
     t, c = TILES["tile"], TILES["products"][product]
+    tr = t["transform"]
+    if safe != 1.0:  # shrink the mark around the tile centre
+        h = t["size"] / 2
+        tr = "translate(%g %g) scale(%g) translate(%g %g) %s" % (h, h, safe, -h, -h, tr)
     g = "".join('\n    <path fill="%s" d="%s"/>' % (c["fg"], d) for d in mark_paths())
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d">\n  <rect width="%d" height="%d" fill="%s"/>\n  <g transform="%s">%s\n  </g>\n</svg>\n'
-            % (t["size"], t["size"], t["size"], t["size"], t["size"], t["size"], c["bg"], t["transform"], g))
+            % (t["size"], t["size"], t["size"], t["size"], t["size"], t["size"], c["bg"], tr, g))
+
+def export_size(dest, product, name):
+    """Write one PNG at exactly the size its place needs."""
+    spec = SIZES["sizes"][name]; dest = pathlib.Path(dest)
+    svg = dest / (".%s.svg" % name); svg.write_text(tile_svg(product, spec["safe"]))
+    subprocess.run(["rsvg-convert", "-w", str(spec["px"]), "-h", str(spec["px"]), str(svg), "-o", str(dest / (name + ".png"))], check=True)
+    svg.unlink()
 
 # ---- writing into a product folder
 def sync(dest, product, fonts=True, icons=True):
@@ -41,8 +53,7 @@ def sync(dest, product, fonts=True, icons=True):
         for n in want: shutil.copyfile(BRAND / "fonts" / n, dest / "fonts" / n)
     if icons:
         (dest / "logo.svg").write_text(tile_svg(product)); (dest / "favicon.svg").write_text(tile_svg(product))
-        png = dest / "apple-touch-icon.png"
-        subprocess.run(["rsvg-convert", "-w", "180", "-h", "180", str(dest / "logo.svg"), "-o", str(png)], check=True)
+        for n in SIZES["web_set"]: export_size(dest, product, n)
 
 # ---- cards (renderer used by every menu panel and section)
 def card_css():
