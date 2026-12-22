@@ -31,7 +31,9 @@ jobs:
       - name: Explorer agrees with the core
         run: node explorer/check_demos.js gen
       - name: Brand folder is the single source
-        run: python3 brand/check.py
+        run: |
+          python3 -c "import PIL" 2>/dev/null && which rsvg-convert >/dev/null || sudo apt-get install -y --no-install-recommends python3-pil librsvg2-bin
+          python3 brand/check.py
       - name: Website page is up to date and its checks pass
         run: |
           python3 site/check.py

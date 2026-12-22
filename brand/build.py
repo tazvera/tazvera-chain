@@ -5,6 +5,12 @@ import pathlib, sys
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 import lib
 root = pathlib.Path(__file__).parent.parent
+if len(sys.argv) >= 3 and sys.argv[1] == "--export":
+    # python3 brand/build.py --export DIR [product=chain]: write the wallet's icon set (exact sizes) into another repo
+    out = pathlib.Path(sys.argv[2]); prod = sys.argv[3] if len(sys.argv) > 3 else "chain"
+    (out / "logo.svg").write_text(lib.tile_svg(prod))
+    for n in lib.SIZES["wallet_set"]: lib.export_size(out, prod, n)
+    print("exported", lib.SIZES["wallet_set"], "to", out); sys.exit(0)
 lib.sync(root / "site", "chain")
 lib.sync(root / "docs-site", "docs")
 (root / "explorer" / "logo.svg").write_text(lib.tile_svg("explorer"))
