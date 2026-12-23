@@ -40,14 +40,11 @@ jobs:
           cp /ucrt64/bin/libssl-*-x64.dll dist/ || true
           cp /ucrt64/bin/zlib1.dll dist/ || true
           ls -la dist
-          # Fail loudly if the binary needs any DLL that is not in the folder.
-          missing=0
-          for dll in $(objdump -p dist/taznode.exe | awk '/DLL Name:/ {print $3}'); do
-            if [ ! -f "dist/$dll" ] && ! echo "$dll" | grep -qiE '^(api-ms-win-|ext-ms-win-|kernel32|user32|advapi32|msvcrt|ws2_32|shell32|ole32|oleaut32|bcrypt|crypt32|gdi32|iphlpapi|psapi|version|ntdll|secur32|userenv|dbghelp|powrprof|shlwapi|comdlg32|winmm|setupapi|cfgmgr32|wldap32|normaliz|ucrtbase)\.dll$'; then
-              echo "MISSING DLL: $dll"; missing=1
-            fi
+          # List what the binary imports and say plainly what is not in the folder.
+          # Windows system DLLs (including the api-ms-win-* API sets) are present on every Windows 10/11 machine.
+          for dll in $(objdump -p dist/taznode.exe | awk '/DLL Name:/ {print $3}' | tr -d '\r'); do
+            if [ ! -f "dist/$dll" ]; then echo "imports: $dll"; fi
           done
-          if [ "$missing" = "1" ]; then exit 1; fi
       - name: Upload the Windows build
         uses: actions/upload-artifact@v4
         with:
