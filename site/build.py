@@ -69,8 +69,8 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .brand{display:flex;align-items:center;gap:14px}.brand svg{width:50px;height:48px}.brand span{font:700 22px/1 var(--brand);letter-spacing:.05em}
 .menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
 .dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
-.dd summary::-webkit-details-marker{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
-.dd summary{display:flex;align-items:center;gap:8px}.chev{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6;transition:transform .15s}.dd[open] .chev{transform:rotate(225deg);margin-top:3px}
+.dd summary,.top{-webkit-user-select:none;user-select:none}.dd summary::-webkit-details-marker{display:none}.menu .menu-cta{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
+.dd summary{display:flex;align-items:center;gap:8px}.chev{width:7px;height:7px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);margin-top:-3px;opacity:.6}.dd[open] .chev{transform:rotate(225deg);margin-top:3px}
 .dd .panel{position:absolute;left:0;top:calc(100% + 8px);width:340px;max-width:calc(100vw - 32px);background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:4px;z-index:12;box-shadow:0 24px 60px rgba(0,0,0,.6)}
 .panel a{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;text-align:left}.panel a:hover,.panel a:focus-visible{background:rgba(255,255,255,.06)}
 .panel .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.panel .tx b{font-weight:700}.panel .tx>span{font-size:14px;line-height:1.4;color:var(--muted)}
@@ -133,7 +133,7 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .menu-btn{display:flex}.nav{flex-wrap:wrap}
 .menu{display:none;flex:0 0 100%;order:5;flex-direction:column;align-items:stretch;margin:6px 0 4px}.menu.open{display:flex}
 .dd summary{justify-content:space-between;padding:12px 8px}.dd .panel{position:static;width:auto;max-width:none;box-shadow:none;border:0;border-left:1px solid var(--orange-line);border-radius:0;padding:8px 0 6px 8px;margin:0 0 6px 8px}
-.nav-right .btn-outline{display:none}
+.nav-right .btn-outline{display:none}.menu .menu-cta{display:flex;justify-content:center;margin:10px 8px 6px}
 .hero{grid-template-columns:1fr;gap:20px;min-height:0;padding-top:36px}.visual{justify-self:center;max-width:480px;order:-1}
 .cards{grid-template-columns:1fr}.card{min-height:0}
 .chain{flex-direction:column}.chain .blk{flex:0 0 auto}
@@ -203,7 +203,7 @@ page = """<!doctype html>
 <div class="wrap">
 <header class="nav-wrap"><nav class="nav" aria-label="Main">
 <a href="#top" class="brand" id="top" aria-label="TAZVERA Chain home">__LOGO__<span>TAZVERA</span></a>
-<div class="menu" id="menu">__MENU____TOPS__</div>
+<div class="menu" id="menu">__MENU____TOPS__<a class="btn-primary menu-cta" href="__WALLET__" rel="noopener">__OPEN__</a></div>
 <div class="nav-right"><div class="lang" role="group" aria-label="Language"><button type="button" data-set="en" aria-pressed="true">EN</button><button type="button" data-set="hi" aria-pressed="false">हिं</button></div>
 <a class="btn-outline" href="__WALLET__" rel="noopener">__OPEN__</a>
 <button type="button" class="menu-btn" id="menuBtn" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span><span></span><span></span></button></div>
