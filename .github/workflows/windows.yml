@@ -29,3 +29,21 @@ jobs:
         run: cmake --build build-win --parallel 2
       - name: Test
         run: ctest --test-dir build-win --output-on-failure --timeout 120
+      - name: Package the Windows binary with the DLLs it needs
+        run: |
+          mkdir -p dist
+          cp build-win/taznode.exe dist/
+          cp /ucrt64/bin/libstdc++-6.dll dist/ || true
+          cp /ucrt64/bin/libgcc_s_seh-1.dll dist/ || true
+          cp /ucrt64/bin/libwinpthread-1.dll dist/ || true
+          cp /ucrt64/bin/libcrypto-3-x64.dll dist/ || true
+          cp /ucrt64/bin/libssl-3-x64.dll dist/ || true
+          cp /ucrt64/bin/zlib1.dll dist/ || true
+          ls -la dist
+          # Fail loudly if the binary needs a DLL that is not in the folder.
+          ldd dist/taznode.exe | grep -i "not found" && exit 1 || true
+      - name: Upload the Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: taznode-windows-x64
+          path: dist/
