@@ -43,7 +43,7 @@ jobs:
           # Fail loudly if the binary needs any DLL that is not in the folder.
           missing=0
           for dll in $(objdump -p dist/taznode.exe | awk '/DLL Name:/ {print $3}'); do
-            if [ ! -f "dist/$dll" ] && ! echo "$dll" | grep -qiE '^(kernel32|user32|advapi32|msvcrt|ws2_32|shell32|ole32|oleaut32|bcrypt|crypt32|gdi32|iphlpapi|psapi|version|ntdll|secur32|userenv|dbghelp|powrprof|shlwapi|comdlg32|winmm|setupapi|cfgmgr32|wldap32|normaliz|ucrtbase)\.dll$'; then
+            if [ ! -f "dist/$dll" ] && ! echo "$dll" | grep -qiE '^(api-ms-win-|ext-ms-win-|kernel32|user32|advapi32|msvcrt|ws2_32|shell32|ole32|oleaut32|bcrypt|crypt32|gdi32|iphlpapi|psapi|version|ntdll|secur32|userenv|dbghelp|powrprof|shlwapi|comdlg32|winmm|setupapi|cfgmgr32|wldap32|normaliz|ucrtbase)\.dll$'; then
               echo "MISSING DLL: $dll"; missing=1
             fi
           done
