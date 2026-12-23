@@ -128,6 +128,13 @@ a.card:hover{border-color:var(--orange)}
 .copy{position:absolute;top:12px;right:12px;font:400 12px var(--mono);border:1px solid var(--grey-line);border-radius:8px;padding:6px 12px;color:var(--muted)}.copy:hover{color:var(--white);border-color:rgba(255,255,255,.4)}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid a{display:block;padding:4px 12px;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
+.fine a{text-decoration:underline;text-underline-offset:3px}.fine a:hover{color:var(--white)}
+.legal{max-width:820px;margin:0 auto;padding:56px 0 24px}.legal h1{font:700 clamp(30px,5vw,44px)/1.15 var(--sans);letter-spacing:-.5px;margin:0 0 8px}
+.legal .up{font:400 13px var(--mono);color:var(--muted);margin:0 0 28px}
+.legal .sum{background:var(--surface);border:1px solid var(--orange-line);border-radius:14px;padding:20px 22px;margin:0 0 28px}.legal .sum h2{font:700 18px var(--sans);color:var(--orange);margin:0 0 10px}
+.legal .sum ul{margin:0;padding-left:20px}.legal .sum li{margin:6px 0}
+.legal h2{font:700 22px var(--sans);text-transform:none;letter-spacing:0;margin:34px 0 8px}.legal p,.legal li{font-size:16.5px;line-height:1.65;color:var(--white)}.legal ul{padding-left:22px}
+.legal .note{border-top:1px solid var(--grey-line);margin:36px 0 0;padding-top:18px;font-size:14px;color:var(--muted)}
 .fine{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--muted)}
 @media(max-width:960px){
 .menu-btn{display:flex}.nav{flex-wrap:wrap}
@@ -162,7 +169,7 @@ for(i=0;i<dd.length;i++)dd[i].addEventListener("toggle",function(){if(this.open)
 document.addEventListener("click",function(e){if(!e.target.closest(".dd"))closeAll(null)});
 document.addEventListener("keydown",function(e){if(e.key==="Escape"){var o=document.querySelector(".dd[open]");if(o){o.removeAttribute("open");o.querySelector("summary").focus()}}});
 var cp=document.querySelector(".copy");if(cp&&navigator.clipboard)cp.addEventListener("click",function(){navigator.clipboard.writeText(document.getElementById("cmd").textContent).then(function(){cp.textContent="copied";setTimeout(function(){cp.textContent="copy"},1500)},function(){})});else if(cp)cp.hidden=true;
-var host=document.getElementById("scene"),cv=document.createElement("canvas");cv.style.cssText="display:block;width:100%;height:100%";host.appendChild(cv);
+var host=document.getElementById("scene");if(host){var cv=document.createElement("canvas");cv.style.cssText="display:block;width:100%;height:100%";host.appendChild(cv);
 var ctx=cv.getContext("2d"),G="76,242,126",reduce=matchMedia("(prefers-reduced-motion: reduce)").matches,W=0,H=0,vis=true;
 function resize(){var dpr=Math.min(devicePixelRatio||1,2),r=host.getBoundingClientRect();W=r.width;H=r.height;if(!W||!H)return;cv.width=W*dpr;cv.height=H*dpr;ctx.setTransform(dpr,0,0,dpr,0,0)}
 new ResizeObserver(resize).observe(host);resize();
@@ -186,7 +193,7 @@ S.map(function(_,i){return i}).sort(function(a,b){return S[a].d-S[b].d}).forEach
 fl.forEach(function(f){var a=f.a+t*f.sp*sp,u=proj(Math.cos(a)*f.r,Math.sin(a*.7)*.45,Math.sin(a)*f.r,ry,rx),x=cx+u.x*R,y=cy+u.y*R,al=.35+.65*((u.z+1.6)/3.2);if(f.k==="cube")drawCube(x,y,R*f.s*1.6,t*f.spin*sp,.5+t*.2*sp,al);else drawDoc(x,y,R*.3,R*.38,al)});
 requestAnimationFrame(frame)}
 requestAnimationFrame(frame);document.addEventListener("visibilitychange",function(){if(!document.hidden)requestAnimationFrame(frame)});
-});})();"""
+}});})();"""
 
 page = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8">
@@ -247,7 +254,7 @@ page = """<!doctype html>
 <div class="cards">__ECO__</div></section>
 </main>
 <footer><div class="fgrid">__FOOT__</div>
-<div class="fine"><span>© 2026 TAZVERA</span><span>__FINE__</span></div></footer>
+<div class="fine"><span>© 2026 TAZVERA · <a href="privacy.html">__PRIV__</a> · <a href="terms.html">__TERMS__</a></span><span>__FINE__</span></div></footer>
 </div></body></html>
 """
 R = {
@@ -274,9 +281,31 @@ R = {
  "__NODEP__": T("Build from source and create a test key. No release binary is published yet.", "सोर्स से बनाइए और एक टेस्ट की बनाइए। अभी कोई तैयार बाइनरी जारी नहीं हुई है।"),
  "__CMD__": e(CMD),
  "__NET__": T("Network", "नेटवर्क"), "__NETH__": T("Wallet, explorer, docs", "वॉलेट, एक्सप्लोरर, डॉक्स"), "__ECO__": eco,
- "__FOOT__": foot, "__FINE__": T("Devnet prototype · MIT licence", "डेवनेट प्रोटोटाइप · MIT लाइसेंस"),
+ "__PRIV__": T("Privacy", "गोपनीयता"), "__TERMS__": T("Terms", "शर्तें"), "__FOOT__": foot, "__FINE__": T("Devnet prototype · MIT licence", "डेवनेट प्रोटोटाइप · MIT लाइसेंस"),
 }
 for k, v in R.items(): page = page.replace(k, v)
 assert "__" not in page.replace("__", "", 0).split("<style>")[0] or True
 (here / "index.html").write_text(page)
+
+# ---- legal pages: the text is copied word for word from the wallet repo (web/privacy.html, web/terms.html); only the frame is new
+LEGAL = [("privacy", "Privacy Policy", "गोपनीयता नीति", "Privacy Policy for the Tazvera wallet app."),
+         ("terms", "Terms of Use", "उपयोग की शर्तें", "Terms of Use for the Tazvera wallet app.")]
+def legal_page(slug, en, hi, desc):
+    body = (here / "legal" / (slug + ".main.html")).read_text().replace("<span data-en>", '<span lang="en">').replace("<span data-hi>", '<span lang="hi">')
+    pg = page
+    pg = pg.replace("<title>TAZVERA Chain</title>", "<title>%s · TAZVERA</title>" % en, 1)
+    pg = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="%s">' % e(desc), pg, count=1)
+    pg = re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="%s · TAZVERA">' % en, pg, count=1)
+    pg = re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="%s">' % e(desc), pg, count=1)
+    a, b = pg.index('<main id="main">'), pg.index("</main>") + len("</main>")
+    pg = pg[:a] + '<main id="main" class="legal">' + body + "</main>" + pg[b:]
+    head, rest = pg.split("<main", 1)
+    head = head.replace('href="#top"', 'href="/"').replace('href="#chain"', 'href="/#chain"')
+    return head + "<main" + rest
+import re
+for slug, en, hi, desc in LEGAL:
+    (here / (slug + ".html")).write_text(legal_page(slug, en, hi, desc))
+    print("wrote", here / (slug + ".html"))
+(here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("<url><loc>https://tazvera.com/%s</loc></url>\n" % p for p in ("", "privacy.html", "terms.html")) + "</urlset>\n")
+(here / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: https://tazvera.com/sitemap.xml\n")
 print("wrote", here / "index.html")

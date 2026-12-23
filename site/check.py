@@ -6,8 +6,12 @@ M = json.loads((here / "sitemap.json").read_text())
 page = (here / "index.html").read_text()
 bad = []
 # 1. page is current
+GEN = ("privacy.html", "terms.html", "sitemap.xml", "robots.txt")
+before = {n: (here / n).read_text() if (here / n).exists() else "" for n in GEN}
 subprocess.run([sys.executable, str(here / "build.py")], check=True, stdout=subprocess.DEVNULL)
 if (here / "index.html").read_text() != page: bad.append("index.html is not up to date: run site/build.py")
+for n in GEN:
+    if (here / n).read_text() != before[n]: bad.append(n + " is not up to date: run site/build.py")
 hrefs = set(re.findall(r'href="([^"]+)"', page))
 # 2. every live entry is drawn, every non-live one is not
 for g in M["groups"]:
@@ -20,6 +24,7 @@ for i in M["top_links"]:
 for h in hrefs:
     if h.startswith("#") and f'id="{h[1:]}"' not in page: bad.append("dead anchor " + h)
     if h.startswith("/") and h != "/": bad.append("local page that does not exist: " + h)
+    if re.fullmatch(r"[\w-]+\.html", h) and not (here / h).exists(): bad.append("linked page missing: " + h)
 # 4. each site links to the others (and back): all four sites appear in the footer/menu/cards
 for k, s in M["sites"].items():
     if k != "chain" and s.get("live", True) and s["url"] not in hrefs: bad.append("no link to " + k)
@@ -69,5 +74,36 @@ for fg, bg in (("white", "bg"), ("white", "surface"), ("muted", "bg"), ("muted",
     r = ratio(tok[fg], tok[bg])
     if r < 4.5: bad.append(f"{fg} on {bg} = {r:.2f}")
     print(f"{fg:7} on {bg:8} {r:5.2f}")
+# 4d. vercel.json: valid, old public addresses keep working (the wallet app links to /privacy.html and /terms.html, old links to /chain/)
+try:
+    vj = json.loads((here / "vercel.json").read_text())
+    src = {r["source"] for r in vj.get("redirects", [])}
+    for need in ("/chain/", "/privacy", "/terms"):
+        if need not in src: bad.append("vercel.json has no redirect for " + need)
+    if not any(h["source"] == "/(.*)" and any(x["key"] == "X-Content-Type-Options" for x in h["headers"]) for h in vj.get("headers", [])): bad.append("vercel.json lacks the security headers")
+except Exception as ex: bad.append("vercel.json: %s" % ex)
+# 5. legal pages. The wording belongs to the owner: site/legal/*.main.html is the text copied word for word from the wallet repo.
+#    Changing it on purpose means changing its hash here in the same commit, so nobody edits it by accident.
+import hashlib
+LEGAL_SHA = {"privacy": "34ee6f6aef9a54d015bbbdb84ac9d30930a0de1f50afe099ffadb0bf4b3877ae",
+             "terms": "e436846173de201c3311ea83b9d1dd3c575317dc77f5d5812ab052891437ec9d"}
+def plain(h): return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", " ", h)).strip()
+for slug, sha in LEGAL_SHA.items():
+    srcf = here / "legal" / (slug + ".main.html"); pgf = here / (slug + ".html")
+    if hashlib.sha256(srcf.read_bytes()).hexdigest() != sha: bad.append("%s: legal wording changed (update its hash in check.py only if the owner approved)" % slug)
+    if not pgf.exists(): bad.append(slug + ".html missing"); continue
+    pg = pgf.read_text(); m = re.search(r'<main id="main" class="legal">(.*?)</main>', pg, re.S)
+    if not m: bad.append(slug + ".html has no legal main"); continue
+    if plain(m.group(1)) != plain(srcf.read_text()): bad.append(slug + ".html text differs from site/legal source")
+    if m.group(1).count('lang="en"') != m.group(1).count('lang="hi"') or not m.group(1).count('lang="en"'): bad.append(slug + ": English and Hindi spans are not paired")
+    if "data-en" in pg or "data-hi" in pg: bad.append(slug + ": old data-en/data-hi left")
+    if "contact@tazvera.com" not in pg or "Last updated" not in pg: bad.append(slug + ": contact or date missing")
+    sc = re.findall(r"<script\b([^>]*)>", pg, re.I)
+    if len(sc) != 1 or "src" in sc[0].lower(): bad.append(slug + ": expected exactly one inline script")
+    if 'href="%s.html"' % slug not in page: bad.append(slug + ".html is not linked from the home page footer")
+sm = (here / "sitemap.xml").read_text()
+for u in ("https://tazvera.com/", "https://tazvera.com/privacy.html", "https://tazvera.com/terms.html"):
+    if "<loc>%s</loc>" % u not in sm: bad.append("sitemap.xml lacks " + u)
+if "Sitemap: https://tazvera.com/sitemap.xml" not in (here / "robots.txt").read_text(): bad.append("robots.txt does not point to the sitemap")
 print("\n".join(bad) or "site checks passed")
 sys.exit(1 if bad else 0)

@@ -37,7 +37,7 @@ jobs:
       - name: Website page is up to date and its checks pass
         run: |
           python3 site/check.py
-          git diff --exit-code -- site/index.html
+          git diff --exit-code -- site/index.html site/privacy.html site/terms.html site/sitemap.xml site/robots.txt
       - name: Docs site is up to date and its links resolve
         run: |
           python3 -m pip --version >/dev/null && python3 -c "import markdown" 2>/dev/null || sudo apt-get install -y --no-install-recommends python3-markdown

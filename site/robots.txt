@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://tazvera.com/sitemap.xml
