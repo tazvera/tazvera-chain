@@ -45,7 +45,7 @@ def card(site, text, text_hi):
     s = S[site]
     return ('<a class="card" href="%s" rel="noopener"><h3>%s</h3><p>%s</p><div class="foot">%s →</div></a>' %
             (e(s["url"]), T(s["name"], s["name_hi"]), T(text, text_hi), e(s["url"].split("//")[1].rstrip("/"))))
-eco = card("wallet", "Hold keys, send, and see the assets you own on the devnet.", "कुंजियाँ रखें, भेजें, और डेवनेट पर अपने एसेट देखें।")
+eco = card("wallet", "Hold your keys and send on Shardeum, Ethereum, BNB Chain and more. In Hindi and English.", "अपनी चाबी रखें और Shardeum, Ethereum, BNB Chain जैसे नेटवर्क पर भेजें। हिंदी और English में।")
 eco += card("explorer", "Open a chain file and check blocks, validators and assets.", "चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।")
 if site_live("docs"): eco += card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।")
 
@@ -136,6 +136,10 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .legal h2{font:700 22px var(--sans);text-transform:none;letter-spacing:0;margin:34px 0 8px}.legal p,.legal li{font-size:16.5px;line-height:1.65;color:var(--white)}.legal ul{padding-left:22px}
 .legal .note{border-top:1px solid var(--grey-line);margin:36px 0 0;padding-top:18px;font-size:14px;color:var(--muted)}
 .fine{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--muted)}
+.wl-hero{padding:72px 0 28px;max-width:1000px}.wl-hero .sub{max-width:640px}.wl-hero h1{margin:26px 0 20px}
+.wl-cards{padding-top:20px}.wl-box{margin-top:24px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:24px 28px}
+.wl-box h2{font-size:15px;color:var(--orange);margin-bottom:12px}.wl-box ul{padding-left:20px}.wl-box li{margin:8px 0;color:var(--white);font-size:16.5px;line-height:1.6}
+.wl .note{max-width:760px}
 @media(max-width:960px){
 .menu-btn{display:flex}.nav{flex-wrap:wrap}
 .menu{display:none;flex:0 0 100%;order:5;flex-direction:column;align-items:stretch;margin:6px 0 4px}.menu.open{display:flex}
@@ -290,22 +294,60 @@ assert "__" not in page.replace("__", "", 0).split("<style>")[0] or True
 # ---- legal pages: the text is copied word for word from the wallet repo (web/privacy.html, web/terms.html); only the frame is new
 LEGAL = [("privacy", "Privacy Policy", "गोपनीयता नीति", "Privacy Policy for the Tazvera wallet app."),
          ("terms", "Terms of Use", "उपयोग की शर्तें", "Terms of Use for the Tazvera wallet app.")]
-def legal_page(slug, en, hi, desc):
-    body = (here / "legal" / (slug + ".main.html")).read_text().replace("<span data-en>", '<span lang="en">').replace("<span data-hi>", '<span lang="hi">')
+import re
+def framed(en, desc, cls, body):
+    """The site frame (menu, language switch, footer) around another main block."""
     pg = page
     pg = pg.replace("<title>TAZVERA Chain</title>", "<title>%s · TAZVERA</title>" % en, 1)
     pg = re.sub(r'<meta name="description" content="[^"]*">', '<meta name="description" content="%s">' % e(desc), pg, count=1)
     pg = re.sub(r'<meta property="og:title" content="[^"]*">', '<meta property="og:title" content="%s · TAZVERA">' % en, pg, count=1)
     pg = re.sub(r'<meta property="og:description" content="[^"]*">', '<meta property="og:description" content="%s">' % e(desc), pg, count=1)
     a, b = pg.index('<main id="main">'), pg.index("</main>") + len("</main>")
-    pg = pg[:a] + '<main id="main" class="legal">' + body + "</main>" + pg[b:]
+    pg = pg[:a] + '<main id="main" class="%s">' % cls + body + "</main>" + pg[b:]
     head, rest = pg.split("<main", 1)
     head = head.replace('href="#top"', 'href="/"').replace('href="#chain"', 'href="/#chain"')
     return head + "<main" + rest
-import re
+def legal_page(slug, en, hi, desc):
+    body = (here / "legal" / (slug + ".main.html")).read_text().replace("<span data-en>", '<span lang="en">').replace("<span data-hi>", '<span lang="hi">')
+    return framed(en, desc, "legal", body)
 for slug, en, hi, desc in LEGAL:
     (here / (slug + ".html")).write_text(legal_page(slug, en, hi, desc))
     print("wrote", here / (slug + ".html"))
-(here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("<url><loc>https://tazvera.com/%s</loc></url>\n" % p for p in ("", "privacy.html", "terms.html")) + "</urlset>\n")
+
+# ---- wallet page. Every sentence below is taken from the wallet's own texts (app/js/01-i18n.js) or its network list
+#      (app/browser/networks/networks.js) in tazvera-wallet. Languages: English and Hindi only. No Android download is claimed.
+def ico(p): return '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">%s</svg>' % p
+W_KEY = ico('<rect x="12" y="20" width="24" height="20" rx="4"/><path d="M17 20v-5a7 7 0 0 1 14 0v5"/><circle cx="24" cy="30" r="2.5"/>')
+W_WORDS = ico('<rect x="8" y="10" width="32" height="28" rx="4"/><path d="M15 19h18M15 25h18M15 31h10"/>')
+W_NET = ico('<circle cx="24" cy="24" r="16"/><path d="M8 24h32M24 8c-6 6-6 26 0 32M24 8c6 6 6 26 0 32"/>')
+def wallet_main():
+    return """<section class="wl-hero"><span class="badge"><span class="dot-orange"></span>%s</span>
+<h1>%s</h1><p class="sub">%s</p>
+<div class="cta"><a class="btn-primary" href="%s" rel="noopener"><span class="dot-orange"></span>%s</a><a class="btn-secondary" href="https://github.com/tazvera/tazvera-wallet" rel="noopener">%s</a></div></section>
+<section class="s wl-cards"><div class="cards">
+<article class="card">%s<h3>%s</h3><p>%s</p><div class="foot">01 // KEYS</div></article>
+<article class="card">%s<h3>%s</h3><p>%s</p><div class="foot">02 // BACKUP</div></article>
+<article class="card">%s<h3>%s</h3><p>%s</p><div class="foot">03 // NETWORKS</div></article>
+</div>
+<div class="wl-box"><h2>%s</h2><ul><li>%s</li><li>%s</li><li>%s</li></ul></div>
+<p class="note">%s</p></section>""" % (
+        T("Wallet", "वॉलेट"), T("Your keys. Your crypto.", "आपकी चाबी। आपका क्रिप्टो।"),
+        T("A simple wallet for everyday crypto payments, in Hindi and English. Your keys stay on your phone.", "रोज़ के क्रिप्टो भुगतान के लिए सरल वॉलेट, हिंदी और English में। आपकी चाबी आपके फ़ोन में रहती है।"),
+        e(S["wallet"]["url"]), OPEN, T("Source code", "सोर्स कोड"),
+        W_KEY, T("Keys stay on your phone", "चाबी फ़ोन में रहती है"),
+        T("Your keys are stored only on your phone, encrypted and locked by your PIN. They are not sent to Tazvera's servers.", "आपकी चाबियाँ सिर्फ़ आपके फ़ोन में रहती हैं, एन्क्रिप्टेड और आपके PIN से बंद। ये Tazvera के सर्वर पर नहीं भेजी जातीं।"),
+        W_WORDS, T("12 words and a PIN", "12 शब्द और PIN"),
+        T("The 12 words are the master key of your wallet. Write them on paper and never share them, not even with Tazvera. A forgotten PIN cannot be recovered; the 12 words bring the wallet back.", "12 शब्द आपके वॉलेट की असली चाबी हैं। काग़ज़ पर लिखिए और किसी को मत दिखाइए, Tazvera को भी नहीं। भूला हुआ PIN वापस नहीं मिलता; 12 शब्दों से वॉलेट वापस आता है।"),
+        W_NET, T("Many networks", "कई नेटवर्क"),
+        T("Shardeum, Ethereum, BNB Smart Chain, Polygon, Solana, Bitcoin, Tron and more, with test networks for practice.", "Shardeum, Ethereum, BNB Smart Chain, Polygon, Solana, Bitcoin, Tron और अन्य, अभ्यास के लिए टेस्ट नेटवर्क के साथ।"),
+        T("Stay safe", "सुरक्षित रहें"),
+        T("Tazvera never asks for your 12 words, PIN or money in DMs.", "Tazvera कभी DM में 12 शब्द, PIN या पैसा नहीं माँगता।"),
+        T("Send only coins of the same network to an address. Check the network first.", "किसी पते पर सिर्फ़ उसी नेटवर्क के सिक्के भेजें। पहले नेटवर्क जाँचिए।"),
+        T("Test networks use free coins with no value. Shardeum Mainnet is the live network, so start with a small amount.", "टेस्ट नेटवर्क पर मुफ़्त सिक्के होते हैं, जिनकी कोई क़ीमत नहीं। Shardeum Mainnet लाइव नेटवर्क है, इसलिए छोटी रकम से शुरू कीजिए।"),
+        T("The wallet works on the networks above. TAZVERA Chain, the devnet prototype on the home page, is a separate project.", "वॉलेट ऊपर के नेटवर्क पर चलता है। TAZVERA Chain, होम पेज का डेवनेट प्रोटोटाइप, एक अलग प्रोजेक्ट है।"))
+WALLET_DESC = "Tazvera wallet: a simple crypto wallet in Hindi and English. Your keys stay on your phone."
+(here / "wallet.html").write_text(framed("Wallet", WALLET_DESC, "wl", wallet_main()))
+print("wrote", here / "wallet.html")
+(here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("<url><loc>https://tazvera.com/%s</loc></url>\n" % p for p in ("", "wallet.html", "privacy.html", "terms.html")) + "</urlset>\n")
 (here / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: https://tazvera.com/sitemap.xml\n")
 print("wrote", here / "index.html")
