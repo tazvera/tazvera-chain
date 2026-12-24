@@ -74,6 +74,14 @@
      "note_hi": "ब्राउज़र में खोलें"
     },
     {
+     "title": "About the wallet",
+     "note": "Keys, backup and networks",
+     "url": "/wallet",
+     "live": true,
+     "title_hi": "वॉलेट के बारे में",
+     "note_hi": "चाबी, बैकअप और नेटवर्क"
+    },
+    {
      "title": "Wallet source",
      "note": "tazvera-wallet",
      "url": "https://github.com/tazvera/tazvera-wallet",
@@ -84,7 +92,7 @@
     {
      "title": "Android app",
      "note": "APK download",
-     "url": "/wallet",
+     "url": "/wallet#android",
      "live": false,
      "title_hi": "एंड्रॉइड ऐप",
      "note_hi": "APK डाउनलोड"

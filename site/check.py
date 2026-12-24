@@ -6,7 +6,7 @@ M = json.loads((here / "sitemap.json").read_text())
 page = (here / "index.html").read_text()
 bad = []
 # 1. page is current
-GEN = ("privacy.html", "terms.html", "sitemap.xml", "robots.txt")
+GEN = ("privacy.html", "terms.html", "wallet.html", "sitemap.xml", "robots.txt")
 before = {n: (here / n).read_text() if (here / n).exists() else "" for n in GEN}
 subprocess.run([sys.executable, str(here / "build.py")], check=True, stdout=subprocess.DEVNULL)
 if (here / "index.html").read_text() != page: bad.append("index.html is not up to date: run site/build.py")
@@ -23,7 +23,10 @@ for i in M["top_links"]:
 # 3. local links must point at a real id
 for h in hrefs:
     if h.startswith("#") and f'id="{h[1:]}"' not in page: bad.append("dead anchor " + h)
-    if h.startswith("/") and h != "/": bad.append("local page that does not exist: " + h)
+    if h.startswith("/") and h != "/":
+        slug = h.split("#")[0].strip("/")
+        redirected = any(r["source"] == "/" + slug and r["destination"] == "/" + slug + ".html" for r in json.loads((here / "vercel.json").read_text())["redirects"])
+        if not ((here / (slug + ".html")).exists() and redirected): bad.append("local page that does not exist: " + h)
     if re.fullmatch(r"[\w-]+\.html", h) and not (here / h).exists(): bad.append("linked page missing: " + h)
 # 4. each site links to the others (and back): all four sites appear in the footer/menu/cards
 for k, s in M["sites"].items():
@@ -78,7 +81,7 @@ for fg, bg in (("white", "bg"), ("white", "surface"), ("muted", "bg"), ("muted",
 try:
     vj = json.loads((here / "vercel.json").read_text())
     src = {r["source"] for r in vj.get("redirects", [])}
-    for need in ("/chain/", "/privacy", "/terms"):
+    for need in ("/chain/", "/privacy", "/terms", "/wallet"):
         if need not in src: bad.append("vercel.json has no redirect for " + need)
     if not any(h["source"] == "/(.*)" and any(x["key"] == "X-Content-Type-Options" for x in h["headers"]) for h in vj.get("headers", [])): bad.append("vercel.json lacks the security headers")
 except Exception as ex: bad.append("vercel.json: %s" % ex)
@@ -101,8 +104,23 @@ for slug, sha in LEGAL_SHA.items():
     sc = re.findall(r"<script\b([^>]*)>", pg, re.I)
     if len(sc) != 1 or "src" in sc[0].lower(): bad.append(slug + ": expected exactly one inline script")
     if 'href="%s.html"' % slug not in page: bad.append(slug + ".html is not linked from the home page footer")
+# 6. wallet page: same frame, paired English/Hindi, one script, only claims the wallet can back up
+wp = (here / "wallet.html").read_text()
+wm = re.search(r'<main id="main" class="wl">(.*?)</main>', wp, re.S)
+if not wm: bad.append("wallet.html has no wallet main")
+else:
+    wt = wm.group(1)
+    if wt.count('lang="en"') != wt.count('lang="hi"') or not wt.count('lang="en"'): bad.append("wallet.html: English and Hindi spans are not paired")
+    for h in re.findall(r'<span lang="hi">(.*?)</span>', wt):
+        if not re.search(r"[\u0900-\u097F]", h): bad.append("wallet.html: Hindi without Devanagari: " + h)
+    if "https://app.tazvera.com/" not in wt: bad.append("wallet.html does not link to the wallet app")
+    # the wallet has English and Hindi only, no Android download is live, WalletConnect is not live, no money promises
+    for phrase in ("your language", "Marathi", "Gujarati", "Tamil", "Telugu", "Kannada", "Malayalam", "Bengali", "APK", "WalletConnect", "real money", "quantum", "guarantee", "insured", "audited"):
+        if phrase.lower() in plain(wt).lower(): bad.append("wallet.html makes a claim the wallet cannot back up: " + phrase)
+wsc = re.findall(r"<script\b([^>]*)>", wp, re.I)
+if len(wsc) != 1 or "src" in wsc[0].lower(): bad.append("wallet.html: expected exactly one inline script")
 sm = (here / "sitemap.xml").read_text()
-for u in ("https://tazvera.com/", "https://tazvera.com/privacy.html", "https://tazvera.com/terms.html"):
+for u in ("https://tazvera.com/", "https://tazvera.com/wallet.html", "https://tazvera.com/privacy.html", "https://tazvera.com/terms.html"):
     if "<loc>%s</loc>" % u not in sm: bad.append("sitemap.xml lacks " + u)
 if "Sitemap: https://tazvera.com/sitemap.xml" not in (here / "robots.txt").read_text(): bad.append("robots.txt does not point to the sitemap")
 print("\n".join(bad) or "site checks passed")
