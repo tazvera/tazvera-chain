@@ -4,7 +4,9 @@
     { "source": "/chain/", "destination": "/", "permanent": true },
     { "source": "/privacy", "destination": "/privacy.html", "permanent": true },
     { "source": "/terms", "destination": "/terms.html", "permanent": true },
-    { "source": "/wallet", "destination": "/wallet.html", "permanent": true }
+    { "source": "/wallet", "destination": "/wallet.html", "permanent": true },
+    { "source": "/ai", "destination": "https://github.com/tazvera/Tazvera-AI-Companion", "permanent": false },
+    { "source": "/ai/", "destination": "https://github.com/tazvera/Tazvera-AI-Companion", "permanent": false }
   ],
   "headers": [
     {

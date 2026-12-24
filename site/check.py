@@ -81,7 +81,7 @@ for fg, bg in (("white", "bg"), ("white", "surface"), ("muted", "bg"), ("muted",
 try:
     vj = json.loads((here / "vercel.json").read_text())
     src = {r["source"] for r in vj.get("redirects", [])}
-    for need in ("/chain/", "/privacy", "/terms", "/wallet"):
+    for need in ("/chain/", "/privacy", "/terms", "/wallet", "/ai", "/ai/"):
         if need not in src: bad.append("vercel.json has no redirect for " + need)
     if not any(h["source"] == "/(.*)" and any(x["key"] == "X-Content-Type-Options" for x in h["headers"]) for h in vj.get("headers", [])): bad.append("vercel.json lacks the security headers")
 except Exception as ex: bad.append("vercel.json: %s" % ex)
