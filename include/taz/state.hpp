@@ -1,6 +1,7 @@
 #pragma once
 #include "taz/tx.hpp"
 #include <map>
+#include <set>
 
 namespace taz {
 // An account's own protection rules. All zero = no protection (the default).
@@ -86,6 +87,7 @@ public:
     const AssetRecord* find_asset(const Hash32& asset_id) const;
     std::size_t asset_count() const noexcept { return assets_.size(); }
     const std::map<Hash32, AssetRecord>& assets() const noexcept { return assets_; }
+    bool is_retired(const Address& address) const { return retired_.contains(address); }
     // Must be called once at the start of every block, before its transactions.
     BlockEvents begin_block(std::uint64_t height);
     ApplyResult apply(const Transaction& tx, std::uint64_t current_height);
@@ -94,6 +96,7 @@ private:
     std::map<Address, Account> accounts_;   // std::map = the same canonical order on every node
     std::map<Hash32, HeldTransfer> held_;   // keyed by the txid of the held transfer
     std::map<Hash32, AssetRecord> assets_;  // asset_id -> record; part of the state root once non-empty
+    std::set<Address> retired_;             // addresses emptied by a recovery; closed for good
     Amount burned_{0};
 };
 }

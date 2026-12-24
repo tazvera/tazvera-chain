@@ -170,7 +170,15 @@ static void t6b_after_the_recovery_the_old_key_has_nothing() {
     CHECK(s.find_asset(id)->owner == n.addr);
     s.set_balance(o.addr, START);                                     // the recovery moved all the money away; give the old key some, to pay the fee
     const auto r = s.apply(give(o, id, y.addr, 2), ready);
-    CHECK(!r.ok && r.error == "only the owner may transfer this asset");
+    CHECK(!r.ok && r.error == "this address was retired by a recovery");
+    // money sent to the old address later must be refused, and the state must not change
+    const Hash32 root = s.state_root();
+    Transaction t = base(y, 0); t.to = o.addr; t.amount = 1; resign(t, y);
+    s.set_balance(y.addr, START);
+    const Hash32 funded = s.state_root();
+    const auto back = s.apply(t, ready);
+    CHECK(!back.ok && back.error == "receiver address was retired by a recovery");
+    CHECK(s.is_retired(o.addr) && s.state_root() == funded && funded != root);
 }
 
 // t7: only the owner changes
