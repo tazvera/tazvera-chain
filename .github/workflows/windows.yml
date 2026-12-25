@@ -36,12 +36,26 @@ jobs:
           cp /ucrt64/bin/libstdc++-6.dll dist/ || true
           cp /ucrt64/bin/libgcc_s_seh-1.dll dist/ || true
           cp /ucrt64/bin/libwinpthread-1.dll dist/ || true
-          cp /ucrt64/bin/libcrypto-3-x64.dll dist/ || true
-          cp /ucrt64/bin/libssl-3-x64.dll dist/ || true
+          cp /ucrt64/bin/libcrypto-*-x64.dll dist/ || true
+          cp /ucrt64/bin/libssl-*-x64.dll dist/ || true
           cp /ucrt64/bin/zlib1.dll dist/ || true
           ls -la dist
-          # Fail loudly if the binary needs a DLL that is not in the folder.
-          ldd dist/taznode.exe | grep -i "not found" && exit 1 || true
+          # Every DLL that taznode.exe and the DLLs next to it import must be in dist/ or be a Windows system DLL.
+          # This looks at the imports of each file in dist/ (so DLLs needed by libcrypto are checked too) and fails the job
+          # on the first unresolved name. objdump reads the files themselves; ldd resolved them from the build machine's PATH
+          # and so never reported a missing DLL.
+          SYS="$(cygpath -u "$SYSTEMROOT")/System32"
+          missing=0
+          for f in dist/*.exe dist/*.dll; do
+            for dll in $(objdump -p "$f" | awk '/DLL Name:/ {print $3}' | tr -d '\r'); do
+              case "$dll" in api-ms-win-*|ext-ms-win-*) continue ;; esac   # Windows API sets: part of every Windows 10/11
+              if [ -f "dist/$dll" ] || [ -f "$SYS/$dll" ]; then continue; fi
+              echo "MISSING: $f imports $dll, which is neither in dist/ nor a Windows system DLL"
+              missing=1
+            done
+          done
+          if [ "$missing" != 0 ]; then exit 1; fi
+          echo "all imported DLLs are in dist/ or are Windows system DLLs"
       - name: Upload the Windows build
         uses: actions/upload-artifact@v4
         with:
