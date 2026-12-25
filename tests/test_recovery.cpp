@@ -575,11 +575,33 @@ static void test_random_run() {
     std::cout << "random run: " << blocks_ok << " blocks, recoveries scheduled " << scheduled << ", ended " << executed << ", cancels " << cancelled << ", guardian settings " << swaps << ", veto cancels tried " << vetos << "\n";
 }
 
+// a recovered address is closed: held money going to it returns to the sender, and it can be neither used nor targeted
+static void test_retired_address() {
+    World w(2); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &g1 = w.g[1], &y = w.y;
+    CHECK(put(c, {safety(y, 0, 1000, 5, nx(c, y))}));
+    CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0)), vote(g1, o.addr, w.n.addr, nx(c, g1))}));
+    const std::uint64_t ready = c.state().find(o.addr)->recovery.ready_height;
+    empty_until(c, ready - 2);
+    CHECK(put(c, {transfer(y, o.addr, 5000, nx(c, y))}));   // held; it comes due after the recovery has run
+    CHECK(c.state().held_total() == 5000);
+    const Amount y_after_send = c.state().balance(y.addr);
+    empty_until(c, ready + 6);
+    CHECK(c.state().is_retired(o.addr));
+    CHECK(c.state().held_total() == 0 && c.state().balance(o.addr) == 0);
+    CHECK(c.state().balance(y.addr) == y_after_send + 5000);
+    CHECK(!put(c, {transfer(y, o.addr, 1, nx(c, y))}));      // nothing new can be sent there
+    CHECK(!put(c, {rcancel(o, nx(c, o))}));                  // the old key can do nothing
+    CHECK(put(c, {setg(y, {g0.addr}, 1, nx(c, y))}));
+    empty_until(c, c.height() + SAFETY_DELAY_BLOCKS + 1);
+    CHECK(!put(c, {vote(g0, y.addr, o.addr, nx(c, g0))}));   // a retired address cannot be a new owner
+    conserved(c, w.total);
+}
+
 int main() {
     test_shape_rules(); test_happy_path(); test_single_guardian_and_all_guardians(); test_owner_cancel();
     test_guardian_changes_are_delayed(); test_thief_cannot_outrun_guardians(); test_overflow_and_empty_edges();
     test_held_funds_and_statements(); test_state_roots_and_export(); test_signatures_cover_fields();
-    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_random_run();
+    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_random_run();
     if (failures) { std::cerr << failures << " test(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "Recovery tests passed. This is not a security audit.\n"; return EXIT_SUCCESS;
 }
