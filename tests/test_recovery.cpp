@@ -615,11 +615,30 @@ static void test_recovery_cancels_outgoing_holds() {
     conserved(c, w.total);
 }
 
+static Transaction accept_veto(const Key& v, const Address& account, std::uint64_t n) {
+    Transaction tx = base(v, n); tx.kind = TxKind::AcceptVeto; tx.to = account; resign(tx, v); return tx;
+}
+// a named veto key has no power until it has signed for itself
+static void test_veto_must_accept() {
+    World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &x = w.x, &y = w.y;
+    CHECK(put(c, {setg_veto(o, {g0.addr}, 1, y.addr, nx(c, o))}));
+    CHECK(c.state().find(o.addr)->guardians.veto == Address{} && c.state().find(o.addr)->veto_offer == y.addr);
+    CHECK(!put(c, {vcancel(y, o.addr, nx(c, y))}));              // not accepted yet: no power
+    CHECK(!put(c, {accept_veto(x, o.addr, nx(c, x))}));          // somebody else cannot accept
+    CHECK(put(c, {accept_veto(y, o.addr, nx(c, y))}));
+    CHECK(c.state().find(o.addr)->guardians.veto == y.addr && c.state().find(o.addr)->veto_offer == Address{});
+    CHECK(!put(c, {accept_veto(y, o.addr, nx(c, y))}));          // only once
+    CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0))}));
+    CHECK(!put(c, {rcancel(o, nx(c, o))}));                      // now only the veto key acts
+    CHECK(put(c, {vcancel(y, o.addr, nx(c, y))}));
+    conserved(c, w.total);
+}
+
 int main() {
     test_shape_rules(); test_happy_path(); test_single_guardian_and_all_guardians(); test_owner_cancel();
     test_guardian_changes_are_delayed(); test_thief_cannot_outrun_guardians(); test_overflow_and_empty_edges();
     test_held_funds_and_statements(); test_state_roots_and_export(); test_signatures_cover_fields();
-    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_recovery_cancels_outgoing_holds(); test_random_run();
+    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_recovery_cancels_outgoing_holds(); test_random_run(); test_veto_must_accept();
     if (failures) { std::cerr << failures << " test(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "Recovery tests passed. This is not a security audit.\n"; return EXIT_SUCCESS;
 }

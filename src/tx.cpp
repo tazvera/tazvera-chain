@@ -45,6 +45,7 @@ std::vector<std::uint8_t> Transaction::signable_bytes() const {
         case TxKind::RecoveryVote:
             out.insert(out.end(), to.begin(), to.end()); out.insert(out.end(), new_owner.begin(), new_owner.end()); break;
         case TxKind::RecoveryCancel: out.insert(out.end(), to.begin(), to.end()); break; // which account is being protected
+        case TxKind::AcceptVeto: out.insert(out.end(), to.begin(), to.end()); break;
         case TxKind::Transfer: break; // (signed above in the v1 layout)
         case TxKind::RegisterAsset:   // the owner, the kind and the document hash are all signed
             out.insert(out.end(), owner.begin(), owner.end());
@@ -133,6 +134,10 @@ std::optional<std::string> validate_tx_shape(const Transaction& tx) {
         case TxKind::RecoveryCancel:
             if (tx.amount != 0 || !no_ref || !no_new_owner || !no_guardians || !no_safety_fields) return "unused fields must be zero in a recovery cancel";
             if (tx.to == tx.from) return "leave the account empty to cancel your own recovery";
+            return std::nullopt;
+        case TxKind::AcceptVeto:
+            if (tx.amount != 0 || !no_ref || !no_new_owner || !no_guardians || !no_safety_fields) return "unused fields must be zero in a veto acceptance";
+            if (no_to || tx.to == tx.from) return "a veto acceptance must name the other account";
             return std::nullopt;
         case TxKind::RegisterAsset:
             if (tx.amount != 0 || !no_to || !no_ref || !no_safety_fields || !no_new_owner || !no_guardians) return "unused fields must be zero in an asset registration";
