@@ -25,6 +25,7 @@ static Transaction setg(const Key& f, std::vector<Address> l, std::uint64_t thr,
 static Transaction vote(const Key& g, const Address& who, const Address& to, std::uint64_t n) {
     Transaction tx = base(g, n); tx.kind = TxKind::RecoveryVote; tx.to = who; tx.new_owner = to; resign(tx, g); return tx;
 }
+static Transaction accept_veto(const Key& v, const Address& who, std::uint64_t n) { Transaction tx = base(v, n); tx.kind = TxKind::AcceptVeto; tx.to = who; resign(tx, v); return tx; }
 static Transaction vcancel(const Key& v, const Address& who, std::uint64_t n) { Transaction tx = base(v, n); tx.kind = TxKind::RecoveryCancel; tx.to = who; resign(tx, v); return tx; }
 
 static std::int64_t g_ts = 100;
@@ -117,6 +118,7 @@ static void test_veto_postpones_only_once() {
     World w; Chain& c = w.c;
     CHECK(put(c, {setg(w.o, {w.g[0].addr, w.g[1].addr, w.g[2].addr}, 2, w.x.addr, nx(c, w.o))}));
     empty_until(c, c.state().find(w.o.addr)->pending_guardians.ready_height);
+    CHECK(put(c, {accept_veto(w.x, w.o.addr, nx(c, w.x))}));
     CHECK(c.state().find(w.o.addr)->guardians.veto == w.x.addr);                                          // veto is live (guardians were asleep)
     CHECK(put(c, {vote(w.g[0], w.o.addr, w.n.addr, nx(c, w.g[0])), vote(w.g[1], w.o.addr, w.n.addr, nx(c, w.g[1]))}));
     const auto r1 = c.state().find(w.o.addr)->recovery.ready_height;
@@ -183,6 +185,7 @@ static void test_restart_mid_recovery() {
     World w; Chain& c = w.c;
     CHECK(put(c, {setg(w.o, {w.g[0].addr, w.g[1].addr, w.g[2].addr}, 2, w.x.addr, nx(c, w.o))}));
     empty_until(c, c.state().find(w.o.addr)->pending_guardians.ready_height);
+    CHECK(put(c, {accept_veto(w.x, w.o.addr, nx(c, w.x))}));
     CHECK(put(c, {vote(w.g[0], w.o.addr, w.n.addr, nx(c, w.g[0])), vote(w.g[1], w.o.addr, w.n.addr, nx(c, w.g[1]))}));
     CHECK(put(c, {vcancel(w.x, w.o.addr, nx(c, w.x))}));                                                  // veto_postponed = true is in state now
     fs::path d = fs::temp_directory_path() / ("taz82_" + std::to_string(std::rand())); fs::create_directories(d);

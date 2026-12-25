@@ -41,6 +41,9 @@ Transaction set_guardians_veto(const Key& k, std::vector<Address> list, std::uin
 Transaction veto_cancel(const Key& veto_key, const Address& account, std::uint64_t nonce) {
     Transaction tx; tx.kind = TxKind::RecoveryCancel; tx.to = account; tx.nonce = nonce; signit(veto_key, tx); return tx;
 }
+Transaction accept_veto(const Key& veto_key, const Address& account, std::uint64_t nonce) {
+    Transaction tx; tx.kind = TxKind::AcceptVeto; tx.to = account; tx.nonce = nonce; signit(veto_key, tx); return tx;
+}
 Transaction cancel_recovery(const Key& k, std::uint64_t nonce) {
     Transaction tx; tx.kind = TxKind::RecoveryCancel; tx.nonce = nonce; signit(k, tx); return tx;
 }
@@ -60,11 +63,12 @@ int main(int argc, char** argv) {
                                  transfer(alice, dave.addr, 2000000, 2), transfer(alice, vault.addr, 1000000, 3)}, next()).ok;
         // 2: Alice registers 2-of-3 guardians + independent veto key (takes effect after SAFETY_DELAY).
         ok = ok && chain.append_block({set_guardians_veto(alice, {bob.addr, charlie.addr, dave.addr}, 2, vault.addr, 4)}, next()).ok;
+        ok = ok && chain.append_block({accept_veto(vault, alice.addr, 0)}, next()).ok; // the vault key proves it exists
         for (std::uint64_t i = 0; ok && i < SAFETY_DELAY_BLOCKS; ++i) ok = chain.append_block({}, next()).ok;
         // 3: Hostile first attempt starts (one vote only). Veto clears votes while recovery is not yet active.
         //    Under R2, a veto against an *active* recovery only postpones once; clearing early votes is a full cancel.
         ok = ok && chain.append_block({vote(bob, alice.addr, eve.addr, 0)}, next()).ok;
-        ok = ok && chain.append_block({veto_cancel(vault, alice.addr, 0)}, next()).ok;
+        ok = ok && chain.append_block({veto_cancel(vault, alice.addr, 1)}, next()).ok;
         // 4: Alice has lost her everyday key. Two guardians vote for her new key; nobody vetoes.
         ok = ok && chain.append_block({vote(dave, alice.addr, alice2.addr, 0)}, next()).ok;
         ok = ok && chain.append_block({vote(bob, alice.addr, alice2.addr, 1)}, next()).ok;

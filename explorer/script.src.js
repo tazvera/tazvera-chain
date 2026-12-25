@@ -69,7 +69,7 @@ function parseChain(text) {
       producer: hxOr(b.producer, 20, ZERO20, "producer"),   // v9: absent on chains that do not use producer signatures
       producerKey: hxOr(b.producer_pubkey, 32, ZERO32, "producer_pubkey"),
       producerSig: hxOr(b.producer_signature, 64, ZERO64, "producer_signature"),
-      txs: b.transactions.map((t) => { need(t && typeof t === "object", "लेन-देन का ढाँचा गलत है"); const kind = decOr(t.kind, 0n, "kind"); need(kind <= 7n, "अज्ञात लेन-देन प्रकार"); need(t.guardians === undefined || (Array.isArray(t.guardians) && t.guardians.length <= 100), "guardians सूची गलत है"); return {
+      txs: b.transactions.map((t) => { need(t && typeof t === "object", "लेन-देन का ढाँचा गलत है"); const kind = decOr(t.kind, 0n, "kind"); need(kind <= 8n, "अज्ञात लेन-देन प्रकार"); need(t.guardians === undefined || (Array.isArray(t.guardians) && t.guardians.length <= 100), "guardians सूची गलत है"); return {
         txid: hx(t.txid, 32, "txid"), version: Number(dec(t.protocol_version, "tx version")), chainId: str(t.chain_id, "tx chain_id"), kind: Number(kind),
         from: hx(t.from, 20, "from"), to: hx(t.to, 20, "to"), amount: dec(t.amount, "amount"), fee: dec(t.fee, "fee"),
         nonce: dec(t.nonce, "nonce"), expiry: dec(t.expiry_height, "expiry"),
@@ -102,7 +102,7 @@ function txSignable(t) {
     t.kind === 1 ? cat(u64(t.limit), u64(t.thr), u64(t.hold))
     : t.kind === 2 ? hexToBytes(t.ref)
     : t.kind === 3 ? cat(u64(BigInt(t.guardians.length)), ...t.guardians.map(hexToBytes), u64(t.gthr), hexToBytes(t.veto))
-    : t.kind === 4 ? cat(hexToBytes(t.to), hexToBytes(t.newOwner)) : t.kind === 5 ? hexToBytes(t.to)
+    : t.kind === 4 ? cat(hexToBytes(t.to), hexToBytes(t.newOwner)) : (t.kind === 5 || t.kind === 8) ? hexToBytes(t.to)
     : t.kind === 6 ? cat(hexToBytes(t.owner), u8(t.assetKind), hexToBytes(t.docHash))
     : t.kind === 7 ? cat(hexToBytes(t.ref), hexToBytes(t.to), hexToBytes(t.owner)) : new Uint8Array(0));
 }
@@ -115,7 +115,13 @@ const noPg = () => ({ active: false, list: [], thr: 0n, veto: ZERO20, ready: 0n 
 const noG0 = () => ({ list: [], thr: 0n, veto: ZERO20 });
 const gDefault = (g) => g.list.length === 0 && g.thr === 0n && g.veto === ZERO20;
 const newAcc = () => ({ bal: 0n, nonce: 0n, limit: 0n, thr: 0n, hold: 0n, widx: 0n, wspent: 0n, pend: { active: false, limit: 0n, thr: 0n, hold: 0n, ready: 0n },
-  g: { list: [], thr: 0n, veto: ZERO20 }, pg: noPg(), votes: new Map(), rec: noRec() });
+  g: { list: [], thr: 0n, veto: ZERO20 }, pg: noPg(), votes: new Map(), rec: noRec(), offer: ZERO20 });
+// a new veto key has no power until it has signed an AcceptVeto
+function installGuard(a, list, thr, veto) {
+  const waits = veto !== ZERO20 && veto !== a.g.veto;
+  a.offer = waits ? veto : ZERO20;
+  a.g = { list: [...list], thr, veto: waits ? ZERO20 : veto };
+}
 const cloneAcc = (a) => (a ? { ...a, pend: { ...a.pend }, g: { list: [...a.g.list], thr: a.g.thr, veto: a.g.veto }, pg: { ...a.pg, list: [...a.pg.list] }, votes: new Map(a.votes), rec: { ...a.rec } } : newAcc());
 const hasSafetyExt = (a) => a.limit !== 0n || a.thr !== 0n || a.hold !== 0n || a.wspent !== 0n || a.pend.active;
 const hasGuardExt = (a) => !gDefault(a.g) || a.pg.active || a.votes.size > 0 || a.rec.active;
@@ -138,7 +144,7 @@ function beginBlock(S, h) {
   for (const [id, x] of due) {
     S.held.delete(id);
     const rc = S.acc.get(x.to); const have = rc ? rc.bal : 0n;
-    if (x.amount > U64MAX - have) { const sd = cloneAcc(S.acc.get(x.from)); sd.bal += x.amount; S.acc.set(x.from, sd); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: true }); }
+    if (S.retired.has(x.to) || x.amount > U64MAX - have) { const sd = cloneAcc(S.acc.get(x.from)); sd.bal += x.amount; S.acc.set(x.from, sd); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: true }); }
     else { const r = cloneAcc(rc); r.bal = have + x.amount; S.acc.set(x.to, r); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: false }); }
   }
   for (const a of S.acc.values()) {
@@ -149,7 +155,7 @@ function beginBlock(S, h) {
     if (a.pg.active && a.pg.ready <= h) {
       // v8.2: a guardian/veto change that comes due while a recovery has already reached its threshold is DISCARDED
       if (a.rec.active) a.pg = noPg();
-      else { a.g = { list: a.pg.list, thr: a.pg.thr, veto: a.pg.veto }; a.pg = noPg(); a.votes = new Map(); }
+      else { installGuard(a, a.pg.list, a.pg.thr, a.pg.veto); a.pg = noPg(); a.votes = new Map(); }
     }
   }
   // v9.3: drop every guardian vote that has expired (mirror of State::begin_block step 2b)
@@ -157,13 +163,17 @@ function beginBlock(S, h) {
   const due2 = [...S.acc.entries()].filter(([, a]) => a.rec.active && a.rec.ready <= h).map(([k, a]) => [a.rec.ready, k])
     .sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0));
   for (const [, addr] of due2) {
-    const old = S.acc.get(addr); const target = old.rec.target; const amount = old.bal;
+    const old = S.acc.get(addr); const target = old.rec.target;
+    let heldOut = 0n; for (const x of S.held.values()) if (x.from === addr) heldOut += x.amount;
+    const amount = old.bal + heldOut;
     const tacc = S.acc.get(target); const have = tacc ? tacc.bal : 0n;
     const ev = { from: addr, to: target, amount, moved: false };
     old.rec = noRec(); old.votes = new Map();
-    if (amount <= U64MAX - have) {
+    if (!S.retired.has(target) && amount <= U64MAX - have) {
+      for (const [id, x] of [...S.held]) if (x.from === addr) { S.held.delete(id); events.push({ id, from: addr, to: x.to, amount: x.amount, refunded: true }); }
+      S.retired.add(addr);
       if (amount !== 0n) { old.bal = 0n; const r = cloneAcc(tacc); r.bal = have + amount; S.acc.set(target, r); }
-      old.g = noG0(); old.pg = noPg();
+      old.g = noG0(); old.pg = noPg(); old.offer = ZERO20;
       for (const asset of S.assets.values()) if (asset.owner === addr) asset.owner = target;
       ev.moved = true;
     }
@@ -209,6 +219,9 @@ function applyTx(S, c, t, h) {
     if (t.to === t.from) return "खाता अपनी ही वापसी पर वोट नहीं दे सकता";
     if (noNew) return "वोट में नया पता लिखना ज़रूरी है";
     if (t.newOwner === t.to) return "नया पता पुराने से अलग होना चाहिए";
+  } else if (t.kind === 8) {
+    if (t.amount !== 0n || !noRef || !noNew || !noG || !noSafety) return "veto स्वीकार में अनावश्यक फ़ील्ड भरे हैं";
+    if (noTo || t.to === t.from) return "veto स्वीकार में दूसरे खाते का पता ज़रूरी है";
   } else if (t.kind === 6) {
     if (t.amount !== 0n || !noTo || !noRef || !noSafety || !noNew || !noG) return "asset registration में अनावश्यक फ़ील्ड भरे हैं";
     if (t.owner !== t.from) return "asset का owner भेजने वाले से मेल नहीं खाता";
@@ -223,6 +236,9 @@ function applyTx(S, c, t, h) {
     if (t.to === t.from) return "अपनी वापसी रद्द करने के लिए खाता खाली छोड़िए";
   }
   if (t.expiry !== 0n && h > t.expiry) return "लेन-देन की अवधि समाप्त";
+  if (S.retired.has(t.from)) return "यह पता वापसी के बाद बंद हो चुका है";
+  if ((t.kind === 0 || t.kind === 7) && S.retired.has(t.to)) return "पाने वाले का पता वापसी के बाद बंद हो चुका है";
+  if (t.kind === 4 && S.retired.has(t.newOwner)) return "नया पता वापसी के बाद बंद हो चुका है";
   const snd = cloneAcc(S.acc.get(t.from));
   if (t.nonce !== snd.nonce) return "nonce गलत";
   if (snd.nonce === U64MAX) return "nonce सीमा पर है";
@@ -257,8 +273,8 @@ function applyTx(S, c, t, h) {
   } else if (t.kind === 3) {
     if (snd.rec.active) return "पहले चल रही वापसी रद्द कीजिए";
     snd.bal -= t.fee; snd.nonce += 1n;
-    const same = snd.g.thr === t.gthr && snd.g.veto === t.veto && snd.g.list.length === t.guardians.length && snd.g.list.every((v, i) => v === t.guardians[i]);
-    if (gDefault(snd.g)) { snd.g = { list: [...t.guardians], thr: t.gthr, veto: t.veto }; snd.pg = noPg(); }
+    const same = snd.g.thr === t.gthr && (snd.offer !== ZERO20 ? snd.offer : snd.g.veto) === t.veto && snd.g.list.length === t.guardians.length && snd.g.list.every((v, i) => v === t.guardians[i]);
+    if (gDefault(snd.g)) { installGuard(snd, t.guardians, t.gthr, t.veto); snd.pg = noPg(); }
     else if (same) snd.pg = noPg();
     else snd.pg = { active: true, list: [...t.guardians], thr: t.gthr, veto: t.veto, ready: h + c.safetyDelay };
   } else if (t.kind === 4) {
@@ -284,6 +300,15 @@ function applyTx(S, c, t, h) {
     if (snd.rec.active) return "asset transfer is blocked while a recovery is pending";
     snd.bal -= t.fee; snd.nonce += 1n;
     asset.owner = t.to;
+  } else if (t.kind === 8) {
+    const pr = S.acc.get(t.to);
+    if (!pr || pr.offer !== t.from) return "इस खाते ने आपको veto चाबी नहीं दी है";
+    if (pr.rec.active) return "वापसी के इंतज़ार में veto चाबी स्वीकार नहीं हो सकती";
+    const prot = cloneAcc(pr);
+    snd.bal -= t.fee; snd.nonce += 1n;
+    prot.g.veto = t.from; prot.offer = ZERO20;
+    S.acc.set(t.from, snd); S.acc.set(t.to, prot); S.burned += t.fee;
+    return { held, target };
   } else if (t.to === ZERO20) {
     if (snd.g.veto !== ZERO20) return "इस खाते की veto चाबी है: सिर्फ़ वही रद्द कर सकती है";
     if (!snd.rec.active && snd.votes.size === 0) return "रद्द करने के लिए कोई वापसी नहीं है";
@@ -342,6 +367,11 @@ async function stateRoot(S) {
       parts.push(hexToBytes(id), hexToBytes(a.owner), u8(a.assetKind), hexToBytes(a.docHash), u64(a.createdAt));
     }
   }
+  const offers = [...S.acc.keys()].sort().filter((k) => S.acc.get(k).offer !== ZERO20);
+  if (offers.length) {
+    parts.push(enc.encode("VETOOFFER"), u64(BigInt(offers.length)));
+    for (const k of offers) parts.push(hexToBytes(k), hexToBytes(S.acc.get(k).offer));
+  }
   return toHex(await sha(cat(...parts)));
 }
 
@@ -375,7 +405,7 @@ async function verifyChain(c) {
   const fail = (h, msg) => { if (fails.length < 40) fails.push((h === null ? "" : "ब्लॉक #" + h + ": ") + msg); };
   const tick = (k, good, h, msg) => { cats[k].n++; if (good) cats[k].ok++; else fail(h, msg); return good; };
 
-  const S = { acc: new Map(), held: new Map(), assets: new Map(), burned: 0n };
+  const S = { acc: new Map(), held: new Map(), assets: new Map(), retired: new Set(), burned: 0n };
   const history = new Map(); let stateBroken = false;
   const genesisAddresses = new Set();
   const addHist = (addr, e) => { if (!history.has(addr)) history.set(addr, []); history.get(addr).push(e); };
@@ -432,6 +462,7 @@ async function verifyChain(c) {
       } else if (t.kind === 1) addHist(t.from, { height: b.height, kind: "safety", other: ZERO20, amount: 0n, fee: t.fee, txid: t.txid, limit: t.limit, thr: t.thr, hold: t.hold });
       else if (t.kind === 2) addHist(t.from, { height: b.height, kind: "cancelled", other: r.target.to, amount: r.target.amount, fee: t.fee, txid: t.txid });
       else if (t.kind === 3) addHist(t.from, { height: b.height, kind: "guardians", other: ZERO20, amount: 0n, fee: t.fee, txid: t.txid, n: t.guardians.length, thr: t.gthr });
+      else if (t.kind === 8) addHist(t.from, { height: b.height, kind: "vetoAccepted", other: t.to, amount: 0n, fee: t.fee, txid: t.txid });
       else if (t.kind === 4) addHist(t.from, { height: b.height, kind: "voted", other: t.to, amount: 0n, fee: t.fee, txid: t.txid, newOwner: t.newOwner });
       else if (t.kind === 7) addHist(t.from, { height: b.height, kind: "assetSent", other: t.to, amount: 0n, fee: t.fee, txid: t.txid, assetId: t.ref });
       else { addHist(t.from, { height: b.height, kind: "recCancelled", other: t.to, amount: 0n, fee: t.fee, txid: t.txid });
@@ -543,8 +574,8 @@ function renderAccounts(c, r) {
   box.append(el("p", "note", "जले हुए (burn) कुल: " + fmt(r.S.burned) + " utzv"));
 }
 
-const KIND_TEXT = { sent: "भेजा", received: "मिला", heldOut: "भेजा (रुका हुआ)", releasedIn: "मिला (रुकावट के बाद)", cancelled: "रुका हुआ ट्रांसफ़र रद्द, पैसा लौटा", refunded: "रुका हुआ ट्रांसफ़र वापस लौटा", safety: "सुरक्षा नियम बदले", guardians: "भरोसेमंद लोग (guardian) तय/बदले", voted: "किसी के खाते की वापसी पर वोट दिया", recCancelled: "वापसी रद्द की", recMoved: "वापसी: खाते की रकम नए पते पर गई", recArrived: "वापसी: पुराने खाते से रकम आई", recDropped: "वापसी हुई पर रकम नहीं हिली (नया पता रकम नहीं रख सकता)" };
-const NOAMT = new Set(["safety", "guardians", "voted", "recCancelled"]);
+const KIND_TEXT = { sent: "भेजा", received: "मिला", heldOut: "भेजा (रुका हुआ)", releasedIn: "मिला (रुकावट के बाद)", cancelled: "रुका हुआ ट्रांसफ़र रद्द, पैसा लौटा", refunded: "रुका हुआ ट्रांसफ़र वापस लौटा", safety: "सुरक्षा नियम बदले", guardians: "भरोसेमंद लोग (guardian) तय/बदले", voted: "किसी के खाते की वापसी पर वोट दिया", recCancelled: "वापसी रद्द की", vetoAccepted: "veto चाबी स्वीकार की", recMoved: "वापसी: खाते की रकम नए पते पर गई", recArrived: "वापसी: पुराने खाते से रकम आई", recDropped: "वापसी हुई पर रकम नहीं हिली (नया पता रकम नहीं रख सकता)" };
+const NOAMT = new Set(["safety", "guardians", "voted", "recCancelled", "vetoAccepted"]);
 function guardText(g) { return (g.list.length ? g.thr + " / " + g.list.length + " भरोसेमंद लोग चाहिए" : "कोई guardian नहीं") + (g.veto !== ZERO20 ? " · veto चाबी: " + g.veto : ""); }
 function showStatement(raw) {
   const out = $("stmt-out"); out.replaceChildren();
@@ -615,6 +646,7 @@ function blockCard(b) {
     else {
       if (t.kind === 3) dd.append(el("div", "", t.guardians.length ? t.gthr + " / " + t.guardians.length + " चाहिए: " + t.guardians.map((g) => short(g, 6)).join(", ") : "सभी guardian हटाना"));
       if (t.kind === 4) { dd.append(el("div", "mono", "खाता: " + t.to)); dd.append(el("div", "mono", "नया पता: " + t.newOwner)); }
+      if (t.kind === 8) dd.append(el("div", "mono", "veto स्वीकार, खाता: " + t.to));
       if (t.kind === 6) {
         const kinds = { 1: "ज़मीन", 2: "वाहन", 3: "इनवॉइस", 4: "अन्य" };
         dd.append(el("div", "mono", "मालिक (owner): " + t.owner));

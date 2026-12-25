@@ -48,3 +48,8 @@ Both are written down here so nobody builds the second one by accident on top of
 2. Decide on purpose whether key rotation is wanted at all. It is a protocol migration (see the design paper), much larger
    than fund migration, and fund migration already protects the main case (lost or stolen key).
 3. Only then touch the papers: bring their wording in line with the model that is chosen.
+
+## Veto key acceptance (new, consensus rule change)
+A newly named veto key has no power until it sends `AcceptVeto` (kind 8), signed by itself. Until then the account's own
+key can cancel a recovery, so a stolen owner key still can. Acceptance is refused while a recovery is waiting. The veto
+address needs enough balance for the fee. taznode has no command for sending `AcceptVeto` yet.
