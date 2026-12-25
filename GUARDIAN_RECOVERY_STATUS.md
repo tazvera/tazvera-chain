@@ -22,9 +22,10 @@ Both are written down here so nobody builds the second one by accident on top of
 
 ## What the papers ask for and the chain does NOT have
 
-1. **Stable account ID and key rotation.** Not implemented, and not needed for fund migration. The honest cost of the
-   current model: the recovered funds sit at a **new address**, and **anything sent to the old address later stays
-   with the old key** (a thief's key if it was stolen). Recipients must be told the new address.
+1. **Stable account ID and key rotation.** Not implemented, and not needed for fund migration. The recovered funds sit at
+   a **new address**. The old address is **retired**: new transfers to it are refused, held money due to it goes back to
+   the sender, and its key can no longer sign anything. Recipients must be told the new address. This is a consensus rule
+   change: every node must run it, and the protocol version has **not** been raised yet.
 2. ~~Request expiry.~~ **Done in v9.3 (protocol 3):** a vote counts for `VOTE_EXPIRY_BLOCKS` = 1000 blocks and is then
    dropped; its height is in the state root. (The papers' separate expiry height on the whole request is not needed
    for fund migration: the 300-block delay already bounds an agreed recovery.)
@@ -37,7 +38,8 @@ Both are written down here so nobody builds the second one by accident on top of
 
 - Any `threshold` guardians acting together can move the balance after the delay; the owner's protection during the
   delay is the owner key (no veto set) or the veto key.
-- Funds that are held (waiting inside held transfers) are not touched by a recovery.
+- When a recovery runs, the old address's waiting held transfers are cancelled and their money moves to the new address.
+  A held transfer that comes due at or before that block is still delivered.
 - Prototype only: no real funds, no external security review.
 
 ## Suggested next steps, smallest first

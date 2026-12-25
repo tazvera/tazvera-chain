@@ -64,7 +64,7 @@ BlockEvents State::begin_block(std::uint64_t height) {
         HeldEvent ev{id, h.from, h.to, h.amount, false};
         auto rit = accounts_.find(h.to);
         const Amount have = rit == accounts_.end() ? 0 : rit->second.balance;
-        if (h.amount > MAX_AMOUNT - have) { // cannot credit the receiver: give the funds back to the sender
+        if (retired_.contains(h.to) || h.amount > MAX_AMOUNT - have) { // cannot credit the receiver: give the funds back to the sender
             accounts_[h.from].balance += h.amount; ev.refunded = true;
         } else {
             accounts_[h.to].balance = have + h.amount;
@@ -99,12 +99,20 @@ BlockEvents State::begin_block(std::uint64_t height) {
     for (const auto& [_, addr] : recoveries) {
         Account& old = accounts_.at(addr);
         const Address target = old.recovery.target;
-        const Amount amount = old.balance;
+        Amount held_out = 0;   // money the old address still has waiting in holds
+        for (const auto& [id, h] : held_) if (h.from == addr) held_out += h.amount;
+        const Amount amount = old.balance + held_out;
         const auto tit = accounts_.find(target);
         const Amount have = tit == accounts_.end() ? 0 : tit->second.balance;
         RecoveryEvent ev{addr, target, amount, false};
         old.recovery = PendingRecovery{}; old.votes.clear();
-        if (amount <= MAX_AMOUNT - have) {
+        if (!retired_.contains(target) && amount <= MAX_AMOUNT - have) {
+            // cancel those holds (the old key may be a thief's); their money moves with the balance
+            for (auto it = held_.begin(); it != held_.end();) {
+                if (it->second.from != addr) { ++it; continue; }
+                events.held.push_back(HeldEvent{it->first, addr, it->second.to, it->second.amount, true});
+                it = held_.erase(it);
+            }
             if (amount != 0) { old.balance = 0; accounts_[target].balance = have + amount; }
             // RWA part 1.5: every registered asset of the old address goes with the balance, in this same step. Only the owner
             // changes; the registry keeps its size and anybody else's asset is not touched. This sits inside the "moved" branch,
@@ -112,6 +120,7 @@ BlockEvents State::begin_block(std::uint64_t height) {
             for (auto& [id, rec] : assets_)
                 if (rec.owner == addr) { rec.owner = target; ++ev.asset_count; }
             old.guardians = GuardianConfig{}; old.pending_guardians = PendingGuardians{}; // the old key is retired
+            retired_.insert(addr);
             ev.moved = true;
         }
         if (accounts_.at(addr).is_default()) accounts_.erase(addr); // keep the stored form canonical
@@ -125,6 +134,13 @@ ApplyResult State::apply(const Transaction& tx, std::uint64_t height) {
     if (auto error = validate_tx_shape(tx)) return fail(*error);
     if (tx.expiry_height != 0 && height > tx.expiry_height) return fail("transaction expired");
     if (!verify(tx.pubkey, tx.signable_bytes(), tx.signature)) return fail("invalid Ed25519 signature");
+
+    // A recovered address is closed: its old key can do nothing, and nothing new can be sent to it.
+    if (retired_.contains(tx.from)) return fail("this address was retired by a recovery");
+    if ((tx.kind == TxKind::Transfer || tx.kind == TxKind::TransferAsset) && retired_.contains(tx.to))
+        return fail("receiver address was retired by a recovery");
+    if (tx.kind == TxKind::RecoveryVote && retired_.contains(tx.new_owner))
+        return fail("new address was retired by a recovery");
 
     const auto sender_it = accounts_.find(tx.from);
     Account sender = sender_it == accounts_.end() ? Account{} : sender_it->second;
