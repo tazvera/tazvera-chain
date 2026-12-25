@@ -617,3 +617,20 @@ then combined failure tests.
 
 **Not in the checklist and not decided:** the recovery-time failure cases it lists that depend on contract upgrades or an emergency-admin key do not
 apply (the chain has no upgradeable contracts and no admin key).
+
+## Retired address after a recovery (PR #214, by the other agent, open, not mergeable as it is) — not decided
+
+Status: **not decided; nothing from #214 is on `main`.** After a recovery the old address is emptied, but today its old key can still sign and money can still
+be sent to it. #214 closes that with a `retired_` set in the state. Review of that patch (2026-12-25):
+
+- It changes consensus rules and the state root of every chain that has used a recovery. That needs a protocol-version bump, and the standing rule is
+  that the version stays 3 on the devnet. So the owner must decide: bump to 4, or reset the devnet chains and keep 3.
+- `demo_recovery_chain.json` no longer loads (state-root mismatch), so the demo chain must be regenerated, and the persist tests must pass again. CI on #214 is red for this reason.
+- **A real gap in the patch:** a held (delayed) transfer from address A is released later. If its receiver became retired in the meantime, the funds are
+  refunded to `h.from`. When A itself was retired by a recovery, the refund lands on a retired address and can never be spent (every transaction from it is refused).
+  The refund needs a rule: send it to the address A was recovered to, or keep a refund path that is exempt from the retired check. Needs a test written with the fix.
+- The patch changes the expected error in `t6b_after_the_recovery_the_old_key_has_nothing` from "only the owner may transfer this asset" to the new message. That
+  is correct (the retired check now comes first) but the old message is no longer tested anywhere; check that another test still covers it.
+- Not run against the full suite by its author.
+
+Until the owner decides, #214 stays open and untouched.
