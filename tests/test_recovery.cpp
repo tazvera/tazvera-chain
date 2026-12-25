@@ -597,11 +597,29 @@ static void test_retired_address() {
     conserved(c, w.total);
 }
 
+// a transfer the old key left in hold is cancelled by the recovery and its money follows the owner
+static void test_recovery_cancels_outgoing_holds() {
+    World w(2); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &g1 = w.g[1], &x = w.x;
+    CHECK(put(c, {safety(o, 0, 1000, 5, nx(c, o))}));
+    CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0)), vote(g1, o.addr, w.n.addr, nx(c, g1))}));
+    const std::uint64_t ready = c.state().find(o.addr)->recovery.ready_height;
+    empty_until(c, ready - 2);
+    const Amount x_before = c.state().balance(x.addr);
+    CHECK(put(c, {transfer(o, x.addr, 5000, nx(c, o))}));
+    CHECK(c.state().held_total() == 5000);
+    const Amount left = c.state().balance(o.addr);
+    empty_until(c, ready + 6);
+    CHECK(c.state().held_total() == 0 && c.state().balance(x.addr) == x_before);
+    CHECK(c.state().balance(w.n.addr) == left + 5000 && c.state().balance(o.addr) == 0);
+    for (const Address& a : {o.addr, w.n.addr, x.addr}) CHECK(wallet_statement(c, a).balance == c.state().balance(a));
+    conserved(c, w.total);
+}
+
 int main() {
     test_shape_rules(); test_happy_path(); test_single_guardian_and_all_guardians(); test_owner_cancel();
     test_guardian_changes_are_delayed(); test_thief_cannot_outrun_guardians(); test_overflow_and_empty_edges();
     test_held_funds_and_statements(); test_state_roots_and_export(); test_signatures_cover_fields();
-    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_random_run();
+    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_recovery_cancels_outgoing_holds(); test_random_run();
     if (failures) { std::cerr << failures << " test(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "Recovery tests passed. This is not a security audit.\n"; return EXIT_SUCCESS;
 }

@@ -38,8 +38,8 @@ Both are written down here so nobody builds the second one by accident on top of
 
 - Any `threshold` guardians acting together can move the balance after the delay; the owner's protection during the
   delay is the owner key (no veto set) or the veto key.
-- Transfers the old address had already sent into hold are not touched: they are still delivered, and the old key can no
-  longer cancel them.
+- When a recovery runs, the old address's waiting held transfers are cancelled and their money moves to the new address.
+  A held transfer that comes due at or before that block is still delivered.
 - Prototype only: no real funds, no external security review.
 
 ## Suggested next steps, smallest first

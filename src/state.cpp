@@ -99,12 +99,20 @@ BlockEvents State::begin_block(std::uint64_t height) {
     for (const auto& [_, addr] : recoveries) {
         Account& old = accounts_.at(addr);
         const Address target = old.recovery.target;
-        const Amount amount = old.balance;
+        Amount held_out = 0;   // money the old address still has waiting in holds
+        for (const auto& [id, h] : held_) if (h.from == addr) held_out += h.amount;
+        const Amount amount = old.balance + held_out;
         const auto tit = accounts_.find(target);
         const Amount have = tit == accounts_.end() ? 0 : tit->second.balance;
         RecoveryEvent ev{addr, target, amount, false};
         old.recovery = PendingRecovery{}; old.votes.clear();
         if (!retired_.contains(target) && amount <= MAX_AMOUNT - have) {
+            // cancel those holds (the old key may be a thief's); their money moves with the balance
+            for (auto it = held_.begin(); it != held_.end();) {
+                if (it->second.from != addr) { ++it; continue; }
+                events.held.push_back(HeldEvent{it->first, addr, it->second.to, it->second.amount, true});
+                it = held_.erase(it);
+            }
             if (amount != 0) { old.balance = 0; accounts_[target].balance = have + amount; }
             // RWA part 1.5: every registered asset of the old address goes with the balance, in this same step. Only the owner
             // changes; the registry keeps its size and anybody else's asset is not touched. This sits inside the "moved" branch,
