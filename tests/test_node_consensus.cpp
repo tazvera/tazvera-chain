@@ -69,6 +69,13 @@ static bool wait_for(const std::string& file, const std::string& text, int secon
     for (int i = 0; i < seconds * 10; ++i) { if (slurp(file).find(text) != std::string::npos) return true; std::this_thread::sleep_for(std::chrono::milliseconds(100)); }
     return false;
 }
+// When a wait runs out, say what the node's log looked like, so a failure on a slow runner can be read afterwards.
+static void show_tail(const std::string& what, const std::string& file, std::size_t n = 40) {
+    std::cerr << what << "; the last log lines of " << file << ":\n";
+    std::istringstream in(slurp(file)); std::deque<std::string> last; std::string ln;
+    while (std::getline(in, ln)) { last.push_back(ln); if (last.size() > n) last.pop_front(); }
+    for (const auto& l : last) std::cerr << "  | " << l << "\n";
+}
 static int count_of(const std::string& text, const std::string& needle) {
     int n = 0; for (std::size_t at = text.find(needle); at != std::string::npos; at = text.find(needle, at + 1)) ++n; return n;
 }
@@ -219,16 +226,18 @@ static void test_restart() {
     CHECK(make_cluster(cl, "restart"));
     if (cl.key.size() != 4) return;
     std::vector<std::string> pidfile;
-    for (int i = 0; i < 4; ++i) { pidfile.push_back(cl.dir + "/pid" + std::to_string(i)); spawn(cl, i, 50, cl.log[i], pidfile[i]); }
+    for (int i = 0; i < 4; ++i) { pidfile.push_back(cl.dir + "/pid" + std::to_string(i)); spawn(cl, i, 100, cl.log[i], pidfile[i]); }   // lives longer than any wait below; the test kills them itself
     // wait until validator 3 has committed two heights, then kill it without any warning
-    CHECK(wait_for(cl.log[3], "consensus: committed height=2", 60));
+    const bool two = wait_for(cl.log[3], "consensus: committed height=2", 60);
+    if (!two) show_tail("node 3 did not commit height 2 in time", cl.log[3]);
+    CHECK(two);
     run("kill -9 $(cat " + q(pidfile[3]) + ")");
     std::this_thread::sleep_for(std::chrono::milliseconds(1500));   // the others go on without it
     const std::string before = slurp(cl.log[3]);
     const auto position_before = position_in(before);
     CHECK(position_before.first >= 2);
     const std::string second_log = cl.dir + "/node3-restarted.log";
-    spawn(cl, 3, 40, second_log, pidfile[3]);
+    spawn(cl, 3, 80, second_log, pidfile[3]);
     CHECK(wait_for(second_log, "consensus: started as validator", 30));
     const std::string after_start = slurp(second_log);
     // it comes back at the same place or later, never at an older round
@@ -240,7 +249,9 @@ static void test_restart() {
     CHECK(std::make_pair(h, r) >= position_before);
     // The others did not wait: while it was down they committed more heights, which it takes by block sync. It then
     // takes part again: it commits a height of its own, above everything it had seen before the kill.
-    CHECK(wait_for(second_log, "consensus: committed height=", 60));
+    const bool again = wait_for(second_log, "consensus: committed height=", 60);
+    if (!again) show_tail("the restarted node 3 did not commit again in time", second_log);
+    CHECK(again);
     const std::string second = slurp(second_log);
     CHECK(position_in(second).first > position_before.first);
     // and the certificate of its chain tip (which is not in the chain file) comes from a peer
