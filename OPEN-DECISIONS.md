@@ -634,3 +634,17 @@ be sent to it. #214 closes that with a `retired_` set in the state. Review of th
 - Not run against the full suite by its author.
 
 Until the owner decides, #214 stays open and untouched.
+
+## A veto key must accept before it has power (PR #219 finished by Claude) — decided by the owner's patch, consequences recorded here
+
+What changed: a veto key named in `SetGuardians` is stored as an offer (`veto_offer`) and has no power until it signs `AcceptVeto` (kind 8).
+`AcceptVeto` is refused unless that account offered exactly this key, and refused while a recovery is waiting. A recovery clears an open offer.
+The open offers are part of the state root (only when there is at least one, so chains without offers keep their root).
+
+Consequences the owner should know:
+- **Protocol version stays 3** (devnet rule). This is a consensus change: a chain that already contains a veto key and a veto cancel without an `AcceptVeto` no longer replays.
+  The committed demo chains and the generated test chains were regenerated. Any devnet chain you saved earlier with a veto key must be recreated.
+- **The veto key needs money.** `AcceptVeto` pays the normal fee from the veto key's own address, so a key that holds nothing cannot accept
+  (tested: it is refused with "insufficient balance" until it is funded). Until it accepts, the owner's own key can still cancel a recovery.
+- **taznode has no command to send `AcceptVeto` yet**, and the wallet does not offer it. Today it can only be sent as a signed transaction by a program.
+- Not decided: whether a veto key should be allowed to accept for free, and whether to add the node command and a wallet screen. Both are separate pieces of work.

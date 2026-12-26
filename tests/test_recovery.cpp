@@ -35,6 +35,9 @@ static Transaction vote(const Key& g, const Address& who, const Address& new_own
 static Transaction setg_veto(const Key& f, std::vector<Address> list, std::uint64_t thr, const Address& veto, std::uint64_t n) {
     std::sort(list.begin(), list.end()); Transaction tx = base(f, n); tx.kind = TxKind::SetGuardians; tx.guardians = std::move(list); tx.guardian_threshold = thr; tx.veto = veto; resign(tx, f); return tx;
 }
+static Transaction accept_veto(const Key& v, const Address& account, std::uint64_t n) {
+    Transaction tx = base(v, n); tx.kind = TxKind::AcceptVeto; tx.to = account; resign(tx, v); return tx;
+}
 static Transaction vcancel(const Key& veto, const Address& account, std::uint64_t n) {
     Transaction tx = base(veto, n); tx.kind = TxKind::RecoveryCancel; tx.to = account; resign(tx, veto); return tx;
 }
@@ -400,6 +403,7 @@ static void test_veto_key() {
     { auto t = vcancel(v, v.addr, nx(c, v)); CHECK(bad(t, v)); }                             // naming yourself: use the empty form
     { auto t = vcancel(v, o.addr, nx(c, v)); t.amount = 1; CHECK(bad(t, v)); }
     CHECK(put(c, {setg_veto(o, three, 2, v.addr, on)}));                                      // control
+    CHECK(put(c, {accept_veto(v, o.addr, nx(c, v))}));
     CHECK(c.state().find(o.addr)->guardians.veto == v.addr);
     // a signature covers the veto address and the account named in a veto cancel
     { auto t = setg_veto(o, three, 2, v.addr, on + 1); t.veto = w.x.addr; CHECK(!c.append_block({t}, g_ts++).ok); }
@@ -440,19 +444,21 @@ static void test_veto_cancel_signature_covers_account() {
     Key o = new_key(), p = new_key(), g = new_key(), v = new_key(), n = new_key();
     State s; for (const Key* k : {&o, &p, &g, &v}) s.set_balance(k->addr, 5000000);
     CHECK(s.apply(setg_veto(o, {g.addr}, 1, v.addr, 0), 1).ok); CHECK(s.apply(setg_veto(p, {g.addr}, 1, v.addr, 0), 1).ok);
+    CHECK(s.apply(accept_veto(v, o.addr, 0), 1).ok); CHECK(s.apply(accept_veto(v, p.addr, 1), 1).ok);
     CHECK(s.apply(vote(g, o.addr, n.addr, 0), 2).ok); CHECK(s.apply(vote(g, p.addr, n.addr, 1), 2).ok);
     CHECK(s.find(o.addr)->recovery.active && s.find(p.addr)->recovery.active);
-    auto t = vcancel(v, o.addr, 0); t.to = p.addr;                   // signed for o, aimed at p
+    auto t = vcancel(v, o.addr, 2); t.to = p.addr;                   // signed for o, aimed at p
     State copy = s; CHECK(!copy.apply(t, 3).ok); CHECK(copy.find(p.addr)->recovery.active);
-    CHECK(s.apply(vcancel(v, o.addr, 0), 3).ok);                      // R2: postpones o only
+    CHECK(s.apply(vcancel(v, o.addr, 2), 3).ok);                      // R2: postpones o only
     CHECK(s.find(o.addr)->recovery.active && s.find(o.addr)->recovery.veto_postponed);
     CHECK(s.find(p.addr)->recovery.active && !s.find(p.addr)->recovery.veto_postponed);
 }
 
 static void test_veto_changes_are_delayed_and_in_root() {
-    World w(2, false); Chain& c = w.c; Key v = new_key(), v2 = new_key();
+    World w(2, false); Chain& c = w.c; Key v = w.x, v2 = new_key();
     const std::vector<Address> two{w.g[0].addr, w.g[1].addr};
     CHECK(put(c, {setg_veto(w.o, two, 2, v.addr, nx(c, w.o))}));                              // first time: immediate
+    CHECK(put(c, {accept_veto(v, w.o.addr, nx(c, v))}));
     CHECK(put(c, {setg_veto(w.o, two, 2, v2.addr, nx(c, w.o))}));                             // change of veto: waits
     const Account* oa = c.state().find(w.o.addr);
     CHECK(oa->guardians.veto == v.addr && oa->pending_guardians.active && oa->pending_guardians.config.veto == v2.addr);
@@ -490,6 +496,7 @@ static void test_thief_adds_veto_late() {
         World w(2); Chain& c = w.c; const Key& thief_veto = w.x;
         CHECK(put(c, {setg_veto(w.o, {w.g[0].addr, w.g[1].addr, w.g[2].addr}, 2, thief_veto.addr, nx(c, w.o))}));
         empty_until(c, c.height() + SAFETY_DELAY_BLOCKS);
+        CHECK(put(c, {accept_veto(thief_veto, w.o.addr, nx(c, thief_veto))}));
         CHECK(c.state().find(w.o.addr)->guardians.veto == thief_veto.addr);
         CHECK(put(c, {vote(w.g[0], w.o.addr, w.n.addr, nx(c, w.g[0])), vote(w.g[1], w.o.addr, w.n.addr, nx(c, w.g[1]))}));
         CHECK(c.state().find(w.o.addr)->recovery.active);
@@ -558,6 +565,8 @@ static void test_random_run() {
                 else txs.push_back(rcancel(k[f], local[f]++));
                 // the veto key of some account cancels it
                 const std::size_t who = rnd(K); const Account* wa = prod.state().find(k[who].addr);
+                if (wa && wa->veto_offer != Address{} && !wa->recovery.active)
+                    for (int q = 0; q < K; ++q) if (k[q].addr == wa->veto_offer && static_cast<std::size_t>(q) != f) txs.push_back(accept_veto(k[q], k[who].addr, local[q]++));
                 if (wa && wa->guardians.veto != Address{} && (wa->recovery.active || !wa->votes.empty()))
                     for (int q = 0; q < K; ++q) if (k[q].addr == wa->guardians.veto && static_cast<std::size_t>(q) != f) { txs.push_back(vcancel(k[q], k[who].addr, local[q]++)); ++vetos; }
             }
@@ -615,11 +624,70 @@ static void test_recovery_cancels_outgoing_holds() {
     conserved(c, w.total);
 }
 
+// a named veto key has no power until it has signed for itself
+static void test_veto_must_accept() {
+    World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &x = w.x, &y = w.y;
+    CHECK(put(c, {setg_veto(o, {g0.addr}, 1, y.addr, nx(c, o))}));
+    CHECK(c.state().find(o.addr)->guardians.veto == Address{} && c.state().find(o.addr)->veto_offer == y.addr);
+    CHECK(!put(c, {vcancel(y, o.addr, nx(c, y))}));              // not accepted yet: no power
+    CHECK(!put(c, {accept_veto(x, o.addr, nx(c, x))}));          // somebody else cannot accept
+    CHECK(put(c, {accept_veto(y, o.addr, nx(c, y))}));
+    CHECK(c.state().find(o.addr)->guardians.veto == y.addr && c.state().find(o.addr)->veto_offer == Address{});
+    CHECK(!put(c, {accept_veto(y, o.addr, nx(c, y))}));          // only once
+    CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0))}));
+    CHECK(!put(c, {rcancel(o, nx(c, o))}));                      // now only the veto key acts
+    CHECK(put(c, {vcancel(y, o.addr, nx(c, y))}));
+    conserved(c, w.total);
+}
+
+// edges of the veto acceptance
+static void test_veto_accept_edges() {
+    // (a) nobody can accept while a recovery waits; the owner (no active veto yet) can still cancel it; then the veto key may accept
+    { World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &y = w.y;
+      CHECK(put(c, {setg_veto(o, {g0.addr}, 1, y.addr, nx(c, o))}));
+      CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0))}));
+      CHECK(c.state().find(o.addr)->recovery.active);
+      CHECK(!put(c, {accept_veto(y, o.addr, nx(c, y))}));          // refused while a recovery is waiting
+      CHECK(put(c, {rcancel(o, nx(c, o))}));                       // an offer is not a veto: the owner still cancels
+      CHECK(put(c, {accept_veto(y, o.addr, nx(c, y))}));
+      CHECK(c.state().find(o.addr)->guardians.veto == y.addr);
+      conserved(c, w.total); }
+    // (b) a recovery that completes clears an open offer; the old address then accepts nothing
+    { World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &y = w.y;
+      CHECK(put(c, {setg_veto(o, {g0.addr}, 1, y.addr, nx(c, o))}));
+      CHECK(put(c, {vote(g0, o.addr, w.n.addr, nx(c, g0))}));
+      empty_until(c, c.state().find(o.addr)->recovery.ready_height + 1);
+      CHECK(c.state().is_retired(o.addr));
+      CHECK(!c.state().find(o.addr) || c.state().find(o.addr)->veto_offer == Address{});
+      CHECK(!put(c, {accept_veto(y, o.addr, nx(c, y))}));
+      conserved(c, w.total); }
+    // (c) the offer is part of the state root: the same chain with a different offered key has a different root
+    { World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0], &x = w.x, &y = w.y;
+      State s1 = c.state(), s2 = c.state(); const std::uint64_t h = c.height() + 1, n = nx(c, o);
+      CHECK(s1.apply(setg_veto(o, {g0.addr}, 1, y.addr, n), h).ok); CHECK(s2.apply(setg_veto(o, {g0.addr}, 1, x.addr, n), h).ok);
+      CHECK(s1.state_root() != s2.state_root());
+      State s3 = s1; CHECK(s3.state_root() == s1.state_root());
+      CHECK(s1.apply(accept_veto(y, o.addr, nx(c, y)), h).ok);
+      CHECK(s1.state_root() != s3.state_root()); }                 // accepting changes the root (offer -> active veto)
+    // (d) the veto key pays the fee: a key without money cannot accept until it has some; its statement shows the acceptance
+    { World w(2, false); Chain& c = w.c; const Key &o = w.o, &g0 = w.g[0]; const Key z = new_key();
+      CHECK(put(c, {setg_veto(o, {g0.addr}, 1, z.addr, nx(c, o))}));
+      CHECK(!put(c, {accept_veto(z, o.addr, 0)}));                 // insufficient balance
+      CHECK(c.state().find(o.addr)->veto_offer == z.addr);
+      CHECK(put(c, {transfer(o, z.addr, FUND, nx(c, o))}));
+      CHECK(put(c, {accept_veto(z, o.addr, 0)}));
+      CHECK(c.state().find(o.addr)->guardians.veto == z.addr);
+      const WalletStatement ws = wallet_statement(c, z.addr); std::size_t n = 0;
+      for (const auto& e : ws.entries) if (e.kind == EntryKind::VetoAccepted) ++n;
+      CHECK(n == 1 && ws.balance == c.state().balance(z.addr));
+      conserved(c, w.total); }
+}
+
 int main() {
     test_shape_rules(); test_happy_path(); test_single_guardian_and_all_guardians(); test_owner_cancel();
     test_guardian_changes_are_delayed(); test_thief_cannot_outrun_guardians(); test_overflow_and_empty_edges();
     test_held_funds_and_statements(); test_state_roots_and_export(); test_signatures_cover_fields();
-    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_recovery_cancels_outgoing_holds(); test_random_run();
+    test_same_block_order_is_fixed(); test_root_covers_recovery_data(); test_veto_key(); test_veto_cancel_signature_covers_account(); test_veto_changes_are_delayed_and_in_root(); test_thief_adds_veto_late(); test_retired_address(); test_recovery_cancels_outgoing_holds(); test_random_run(); test_veto_must_accept(); test_veto_accept_edges();
     if (failures) { std::cerr << failures << " test(s) failed\n"; return EXIT_FAILURE; }
     std::cout << "Recovery tests passed. This is not a security audit.\n"; return EXIT_SUCCESS;
 }

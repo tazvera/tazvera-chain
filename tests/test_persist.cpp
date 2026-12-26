@@ -54,6 +54,7 @@ static Transaction vote(const Key& g, const Address& who, const Address& to, std
 static Transaction vcancel(const Key& v, const Address& who, std::uint64_t n) { Transaction tx = base(v, n); tx.kind = TxKind::RecoveryCancel; tx.to = who; resign(tx, v); return tx; }
 
 static std::int64_t g_ts = 100;
+static Transaction accept_veto(const Key& v, const Address& who, std::uint64_t n) { Transaction tx = base(v, n); tx.kind = TxKind::AcceptVeto; tx.to = who; resign(tx, v); return tx; }
 static bool put(Chain& c, std::vector<Transaction> txs) { return c.append_block(txs, g_ts++).ok; }
 static void empty_until(Chain& c, std::uint64_t h) { while (c.height() < h) CHECK(put(c, {})); }
 static std::uint64_t nx(const Chain& c, const Key& k) { return c.state().nonce(k.addr); }
@@ -75,8 +76,9 @@ static Chain full_chain(const Keys& k, std::vector<Chain>* mid = nullptr) {
     CHECK(put(c, {safety(k.o, 0, 500000, 10, 4)})); CHECK(put(c, {transfer(k.o, k.x.addr, 600000, 5)})); snap(); // a transfer is being held here
     empty_until(c, c.height() + 11); snap();
     CHECK(put(c, {setg(k.o, {k.g0.addr, k.g1.addr, k.g2.addr}, 2, k.v.addr, 6)})); snap();
+    CHECK(put(c, {accept_veto(k.v, k.o.addr, 0)})); snap();
     CHECK(put(c, {vote(k.g0, k.o.addr, k.n.addr, 0), vote(k.g1, k.o.addr, k.n.addr, 0)})); snap(); // recovery waiting
-    CHECK(put(c, {vcancel(k.v, k.o.addr, 0)})); snap(); // R2: postpone once
+    CHECK(put(c, {vcancel(k.v, k.o.addr, 1)})); snap(); // R2: postpone once
     empty_until(c, c.state().find(k.o.addr)->recovery.ready_height); snap();   // recovery completes to n
     CHECK(put(c, {transfer(k.n, k.x.addr, 1000, 0)})); snap();
     return c;

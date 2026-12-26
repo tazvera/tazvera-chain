@@ -52,6 +52,14 @@ Amount State::held_total() const {
     }
     return total;
 }
+namespace {
+// A new veto key only gets power after it has signed an AcceptVeto; one that already accepted stays.
+void install_guardians(Account& a, GuardianConfig cfg) {
+    a.veto_offer = Address{};
+    if (cfg.veto != Address{} && cfg.veto != a.guardians.veto) { a.veto_offer = cfg.veto; cfg.veto = Address{}; }
+    a.guardians = std::move(cfg);
+}
+}
 BlockEvents State::begin_block(std::uint64_t height) {
     BlockEvents events;
     // 1) release every hold that is due, in a fixed order: (release height, txid)
@@ -83,7 +91,7 @@ BlockEvents State::begin_block(std::uint64_t height) {
                 // A thief who held the owner key could otherwise slip in its own veto key just before the recovery runs.
                 acc.pending_guardians = PendingGuardians{};
             } else {
-                acc.guardians = acc.pending_guardians.config; acc.pending_guardians = PendingGuardians{};
+                install_guardians(acc, acc.pending_guardians.config); acc.pending_guardians = PendingGuardians{};
                 acc.votes.clear(); // votes belonged to the old list of guardians
             }
         }
@@ -119,7 +127,7 @@ BlockEvents State::begin_block(std::uint64_t height) {
             // so when the balance cannot move, the assets do not move either.
             for (auto& [id, rec] : assets_)
                 if (rec.owner == addr) { rec.owner = target; ++ev.asset_count; }
-            old.guardians = GuardianConfig{}; old.pending_guardians = PendingGuardians{}; // the old key is retired
+            old.guardians = GuardianConfig{}; old.veto_offer = Address{}; old.pending_guardians = PendingGuardians{}; // the old key is retired
             retired_.insert(addr);
             ev.moved = true;
         }
@@ -200,8 +208,9 @@ ApplyResult State::apply(const Transaction& tx, std::uint64_t height) {
         const GuardianConfig wanted{tx.guardians, tx.guardian_threshold, tx.veto};
         sender.balance -= tx.fee; sender.nonce += 1;
         if (sender.guardians.is_default()) { // first-time setup is immediate
-            sender.guardians = wanted; sender.pending_guardians = PendingGuardians{};
-        } else if (wanted == sender.guardians) { // same list again: cancels a waiting change
+            install_guardians(sender, wanted); sender.pending_guardians = PendingGuardians{};
+        } else if (GuardianConfig current = sender.guardians;
+                   (sender.veto_offer != Address{} ? void(current.veto = sender.veto_offer) : void()), wanted == current) { // same list again: cancels a waiting change
             sender.pending_guardians = PendingGuardians{};
         } else { // any change of an existing list waits, so a thief cannot swap in his own helpers at once
             sender.pending_guardians = PendingGuardians{true, wanted, height + SAFETY_DELAY_BLOCKS};
@@ -224,6 +233,17 @@ ApplyResult State::apply(const Transaction& tx, std::uint64_t height) {
             prot.votes.clear();
         }
         accounts_[tx.from] = sender;   // sender and protected account are different (shape rule), so order is free
+        accounts_[tx.to] = prot;
+        break;
+    }
+    case TxKind::AcceptVeto: {
+        const auto pit = accounts_.find(tx.to);
+        if (pit == accounts_.end() || pit->second.veto_offer != tx.from) return fail("this account has not offered you its veto key");
+        Account prot = pit->second;
+        if (prot.recovery.active) return fail("a veto key cannot be accepted while a recovery is waiting");
+        sender.balance -= tx.fee; sender.nonce += 1;
+        prot.guardians.veto = tx.from; prot.veto_offer = Address{};
+        accounts_[tx.from] = sender;
         accounts_[tx.to] = prot;
         break;
     }
@@ -340,6 +360,14 @@ Hash32 State::state_root() const {
             bytes.insert(bytes.end(), rec.doc_hash.begin(), rec.doc_hash.end());
             put_u64(bytes, rec.created_at);
         }
+    }
+    std::vector<std::pair<Address, Address>> offers;
+    for (const auto& [addr, acc] : accounts_) if (acc.veto_offer != Address{}) offers.emplace_back(addr, acc.veto_offer);
+    if (!offers.empty()) {
+        constexpr std::string_view tag = "VETOOFFER";
+        bytes.insert(bytes.end(), tag.begin(), tag.end());
+        put_u64(bytes, offers.size());
+        for (const auto& [a, v] : offers) { put_addr(a); put_addr(v); }
     }
     return sha256(bytes);
 }

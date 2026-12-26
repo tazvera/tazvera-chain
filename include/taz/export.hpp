@@ -29,6 +29,7 @@ enum class EntryKind {
     RecoveryMoved,      // this account's funds were moved to a new address by an agreed recovery
     RecoveryArrived,    // funds arrived here from a recovered account
     RecoveryDropped,    // a recovery came due but the new address could not hold the funds; nothing moved
+    VetoAccepted,       // this address accepted being the veto key of another account
 };
 struct StatementEntry {
     std::uint64_t height{0};

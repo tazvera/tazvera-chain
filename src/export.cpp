@@ -168,6 +168,7 @@ WalletStatement wallet_statement(const Chain& chain, const Address& address) {
                 if (tx.kind == TxKind::Transfer) add(b.height, id, tx.to, res.held ? EntryKind::HeldOut : EntryKind::Sent, tx.amount, tx.fee);
                 else if (tx.kind == TxKind::SetSafety) add(b.height, id, Address{}, EntryKind::SafetyChanged, 0, tx.fee);
                 else if (tx.kind == TxKind::SetGuardians) add(b.height, id, Address{}, EntryKind::GuardiansChanged, 0, tx.fee);
+                else if (tx.kind == TxKind::AcceptVeto) add(b.height, id, tx.to, EntryKind::VetoAccepted, 0, tx.fee);
                 else if (tx.kind == TxKind::RecoveryVote) add(b.height, id, tx.to, EntryKind::RecoveryVoted, 0, tx.fee);
                 else if (tx.kind == TxKind::RecoveryCancel) add(b.height, id, tx.to, EntryKind::RecoveryCancelled, 0, tx.fee);
                 else if (tx.kind == TxKind::RegisterAsset) add(b.height, id, Address{}, EntryKind::AssetRegistered, 0, tx.fee);
@@ -186,7 +187,7 @@ WalletStatement wallet_statement(const Chain& chain, const Address& address) {
             case EntryKind::RecoveryArrived: s.recovered_in += e.amount; break;
             case EntryKind::RecoveryMoved: s.recovered_out += e.amount; break;
             case EntryKind::SafetyChanged: case EntryKind::GuardiansChanged: case EntryKind::RecoveryVoted:
-            case EntryKind::RecoveryCancelled: case EntryKind::RecoveryDropped: case EntryKind::AssetRegistered: break;
+            case EntryKind::RecoveryCancelled: case EntryKind::RecoveryDropped: case EntryKind::AssetRegistered: case EntryKind::VetoAccepted: break;
         }
     }
     for (const auto& [_, h] : st.held()) {

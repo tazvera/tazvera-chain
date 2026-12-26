@@ -358,7 +358,7 @@ Transaction parse_tx(const JVal& jv, bool with_veto, const std::string& where) {
     tx.protocol_version = static_cast<std::uint32_t>(pv);
     tx.chain_id = str_of(field(o, "chain_id"), where + ".chain_id");
     const std::uint64_t kind = dec_u64(field(o, "kind"), where + ".kind");
-    if (kind > static_cast<std::uint64_t>(TxKind::TransferAsset)) fail(where + " has an unknown transaction kind");
+    if (kind > static_cast<std::uint64_t>(TxKind::AcceptVeto)) fail(where + " has an unknown transaction kind");
     tx.kind = static_cast<TxKind>(kind);
     tx.from = hex_of<Address>(field(o, "from"), where + ".from");
     tx.to = hex_of<Address>(field(o, "to"), where + ".to");

@@ -46,6 +46,7 @@ struct Account {
     Amount window_spent{0};
     PendingSafety pending{};
     GuardianConfig guardians{};
+    Address veto_offer{};                 // named as veto key but not yet accepted: it has no power
     PendingGuardians pending_guardians{};
     std::map<Address, Vote> votes{};      // guardian -> his vote (cleared when agreed; expires after VOTE_EXPIRY_BLOCKS)
     PendingRecovery recovery{};

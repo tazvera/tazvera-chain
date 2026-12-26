@@ -1,6 +1,6 @@
 // Writes three chain files that exercise the v8.2 veto rules, for the explorer cross-check
 // (explorer/check_demos.js). Usage: taz_gen_veto_demo <output-directory>
-//   veto_postpone.json   a live veto key postpones a recovery once; the recovery then completes
+//   veto_postpone.json   a veto key accepts (AcceptVeto), then postpones a recovery once; the recovery then completes
 //   pending_discard.json a thief's pending veto is discarded because the guardians' recovery is already agreed
 //   owner_cancel.json    no veto key: the owner cancels a recovery twice, then the guardians win
 //   vote_expiry.json     v9.3: a guardian's vote expires, so the next guardian's vote stands alone
@@ -22,6 +22,7 @@ static Transaction setg(const Key& f, std::vector<Address> l, std::uint64_t thr,
     std::sort(l.begin(), l.end()); Transaction tx = base(f, n); tx.kind = TxKind::SetGuardians; tx.guardians = l; tx.guardian_threshold = thr; tx.veto = veto; resign(tx, f); return tx;
 }
 static Transaction vote(const Key& g, const Address& who, const Address& to, std::uint64_t n) { Transaction tx = base(g, n); tx.kind = TxKind::RecoveryVote; tx.to = who; tx.new_owner = to; resign(tx, g); return tx; }
+static Transaction accept_veto(const Key& v, const Address& who, std::uint64_t n) { Transaction tx = base(v, n); tx.kind = TxKind::AcceptVeto; tx.to = who; resign(tx, v); return tx; }
 static Transaction cancel(const Key& k, const Address& who, std::uint64_t n) { Transaction tx = base(k, n); tx.kind = TxKind::RecoveryCancel; tx.to = who; resign(tx, k); return tx; }
 static Hash32 doc(std::uint8_t seed) { Hash32 h{}; for (std::size_t i = 0; i < h.size(); ++i) h[i] = static_cast<std::uint8_t>(seed + i); return h; }
 static Transaction reg(const Key& f, std::uint8_t kind, std::uint8_t seed, std::uint64_t n) {
@@ -48,8 +49,9 @@ struct World {
 int main(int argc, char** argv) {
     if (argc != 2) { std::cerr << "usage: taz_gen_veto_demo <directory>\n"; return 2; }
     const std::string dir = argv[1];
-    { World w; w.thief_veto(); until(w.c, w.c.state().find(w.o.addr)->pending_guardians.ready_height); w.votes();
-      put(w.c, {cancel(w.x, w.o.addr, nx(w.c, w.x))}); until(w.c, w.c.state().find(w.o.addr)->recovery.ready_height);
+    { World w; w.thief_veto(); until(w.c, w.c.state().find(w.o.addr)->pending_guardians.ready_height);
+      put(w.c, {accept_veto(w.x, w.o.addr, nx(w.c, w.x))});   // the named key proves it exists, before any recovery is waiting
+      w.votes(); put(w.c, {cancel(w.x, w.o.addr, nx(w.c, w.x))}); until(w.c, w.c.state().find(w.o.addr)->recovery.ready_height);
       if (w.c.state().balance(w.n.addr) == 0) return 1; save(w.c, dir, "veto_postpone.json"); }
     { World w; w.thief_veto(); const auto sr = w.c.state().find(w.o.addr)->pending_guardians.ready_height; until(w.c, sr - 200); w.votes();
       until(w.c, sr + 1); if (w.c.state().find(w.o.addr)->guardians.veto != Address{}) return 1;
