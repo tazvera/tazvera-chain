@@ -340,7 +340,7 @@ function beginBlock(S, h) {
   for (const [id, x] of due) {
     S.held.delete(id);
     const rc = S.acc.get(x.to); const have = rc ? rc.bal : 0n;
-    if (x.amount > U64MAX - have) { const sd = cloneAcc(S.acc.get(x.from)); sd.bal += x.amount; S.acc.set(x.from, sd); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: true }); }
+    if (S.retired.has(x.to) || x.amount > U64MAX - have) { const sd = cloneAcc(S.acc.get(x.from)); sd.bal += x.amount; S.acc.set(x.from, sd); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: true }); }
     else { const r = cloneAcc(rc); r.bal = have + x.amount; S.acc.set(x.to, r); events.push({ id, from: x.from, to: x.to, amount: x.amount, refunded: false }); }
   }
   for (const a of S.acc.values()) {
@@ -359,11 +359,15 @@ function beginBlock(S, h) {
   const due2 = [...S.acc.entries()].filter(([, a]) => a.rec.active && a.rec.ready <= h).map(([k, a]) => [a.rec.ready, k])
     .sort((p, q) => (p[0] < q[0] ? -1 : p[0] > q[0] ? 1 : p[1] < q[1] ? -1 : p[1] > q[1] ? 1 : 0));
   for (const [, addr] of due2) {
-    const old = S.acc.get(addr); const target = old.rec.target; const amount = old.bal;
+    const old = S.acc.get(addr); const target = old.rec.target;
+    let heldOut = 0n; for (const x of S.held.values()) if (x.from === addr) heldOut += x.amount;
+    const amount = old.bal + heldOut;
     const tacc = S.acc.get(target); const have = tacc ? tacc.bal : 0n;
     const ev = { from: addr, to: target, amount, moved: false };
     old.rec = noRec(); old.votes = new Map();
-    if (amount <= U64MAX - have) {
+    if (!S.retired.has(target) && amount <= U64MAX - have) {
+      for (const [id, x] of [...S.held]) if (x.from === addr) { S.held.delete(id); events.push({ id, from: addr, to: x.to, amount: x.amount, refunded: true }); }
+      S.retired.add(addr);
       if (amount !== 0n) { old.bal = 0n; const r = cloneAcc(tacc); r.bal = have + amount; S.acc.set(target, r); }
       old.g = noG0(); old.pg = noPg();
       for (const asset of S.assets.values()) if (asset.owner === addr) asset.owner = target;
@@ -425,6 +429,9 @@ function applyTx(S, c, t, h) {
     if (t.to === t.from) return "अपनी वापसी रद्द करने के लिए खाता खाली छोड़िए";
   }
   if (t.expiry !== 0n && h > t.expiry) return "लेन-देन की अवधि समाप्त";
+  if (S.retired.has(t.from)) return "यह पता वापसी के बाद बंद हो चुका है";
+  if ((t.kind === 0 || t.kind === 7) && S.retired.has(t.to)) return "पाने वाले का पता वापसी के बाद बंद हो चुका है";
+  if (t.kind === 4 && S.retired.has(t.newOwner)) return "नया पता वापसी के बाद बंद हो चुका है";
   const snd = cloneAcc(S.acc.get(t.from));
   if (t.nonce !== snd.nonce) return "nonce गलत";
   if (snd.nonce === U64MAX) return "nonce सीमा पर है";
@@ -577,7 +584,7 @@ async function verifyChain(c) {
   const fail = (h, msg) => { if (fails.length < 40) fails.push((h === null ? "" : "ब्लॉक #" + h + ": ") + msg); };
   const tick = (k, good, h, msg) => { cats[k].n++; if (good) cats[k].ok++; else fail(h, msg); return good; };
 
-  const S = { acc: new Map(), held: new Map(), assets: new Map(), burned: 0n };
+  const S = { acc: new Map(), held: new Map(), assets: new Map(), retired: new Set(), burned: 0n };
   const history = new Map(); let stateBroken = false;
   const genesisAddresses = new Set();
   const addHist = (addr, e) => { if (!history.has(addr)) history.set(addr, []); history.get(addr).push(e); };
