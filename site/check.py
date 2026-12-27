@@ -81,8 +81,11 @@ for fg, bg in (("white", "bg"), ("white", "surface"), ("muted", "bg"), ("muted",
 try:
     vj = json.loads((here / "vercel.json").read_text())
     src = {r["source"] for r in vj.get("redirects", [])}
-    for need in ("/chain/", "/privacy", "/terms", "/wallet", "/ai", "/ai/"):
+    for need in ("/chain/", "/privacy", "/terms", "/wallet"):
         if need not in src: bad.append("vercel.json has no redirect for " + need)
+    # the AI Companion is a separate, special project: this site must not point to it (owner's decision 2026-12-27)
+    for r in vj.get("redirects", []):
+        if "companion" in r.get("destination", "").lower() or r["source"].rstrip("/") == "/ai": bad.append("vercel.json must not link the AI Companion: " + r["source"])
     if not any(h["source"] == "/(.*)" and any(x["key"] == "X-Content-Type-Options" for x in h["headers"]) for h in vj.get("headers", [])): bad.append("vercel.json lacks the security headers")
 except Exception as ex: bad.append("vercel.json: %s" % ex)
 # 5. legal pages. The wording belongs to the owner: site/legal/*.main.html is the text copied word for word from the wallet repo.
