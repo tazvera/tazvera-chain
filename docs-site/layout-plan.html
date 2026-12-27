@@ -1,0 +1,512 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>TAZVERA Chain — Folder Layout Reorganisation Plan · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Medium.woff) format("woff");font-weight:500;font-display:swap}
+@font-face{font-family:"Space Grotesk";src:url(fonts/SpaceGrotesk-Bold.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular.woff) format("woff");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Bold.woff) format("woff");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D}
+@font-face{font-family:"Unbounded";src:url(fonts/Unbounded-Bold-wordmark.woff) format("woff");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff) format("woff");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"Space Grotesk","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Unbounded","Space Grotesk",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="layout-plan.html" aria-current="page">TAZVERA Chain — Folder Layout Reorganisation Plan</a></aside><article><h1 id="tazvera-chain-folder-layout-reorganisation-plan">TAZVERA Chain — Folder Layout Reorganisation Plan</h1>
+<p><strong>Status: proposal only.</strong> This document is a plan. No files have been moved, deleted or
+changed yet. Implementation happens phase by phase, one commit per phase.</p>
+<h2 id="target-layout">Target layout</h2>
+<pre><code>tazvera-chain/
+├─ CMakeLists.txt              (project setup + subdirectories only)
+├─ cmake/TazTest.cmake         (new: taz_add_test() helper)
+├─ include/taz/
+│  ├─ core/                    types, crypto, tx, state, block, chain, export, mempool, persist, startup
+│  ├─ net/                     net, hello, auth, peer_limits, tx_relay, fork, tls, tls_transport
+│  ├─ consensus/               consensus_* (6)
+│  └─ api/                     api, rpc
+├─ src/
+│  ├─ CMakeLists.txt           (new: tazcore)
+│  ├─ core/  net/  consensus/  api/
+├─ apps/                       taz_demo.cpp, taz_export_demo.cpp
+├─ tools/
+│  ├─ taznode/                 main.cpp + options/keyfile/commands (phase 5)
+│  └─ gen_veto_demo/main.cpp
+├─ tests/
+│  ├─ CMakeLists.txt           (new)
+│  ├─ unit/{core,net,consensus,api}/
+│  ├─ integration/
+│  ├─ fuzz/
+│  └─ support/                 (new, later)
+├─ fixtures/chains/            demo_*.json
+├─ docs/
+│  ├─ *.md                     (current 22 + moved from root)
+│  └─ archive/                 (historical notes, not published by docs-site)
+├─ brand/  site/  docs-site/  explorer/   (stay at root — deployment roots)
+└─ .github/workflows/
+</code></pre>
+<p><code>brand/</code>, <code>site/</code>, <code>docs-site/</code> and <code>explorer/</code> stay at the top level because
+<code>site/vercel.json</code>, the CI <code>git diff</code> checks on <code>site/... docs-site explorer/index.html</code>,
+and <code>PRODUCTS</code> in <code>brand/check.py</code> already use those paths; moving them would break
+deployment and checks for no gain.</p>
+<hr />
+<h2 id="phase-1-consolidate-documentation">Phase 1 — Consolidate documentation</h2>
+<h3 id="11-move-into-docs-will-be-published-on-docs-site">1.1 Move into docs/ (will be published on docs-site)</h3>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CORE_V9_DEVNET_DESIGN.md</code></td>
+<td><code>docs/CORE_V9_DEVNET_DESIGN.md</code></td>
+</tr>
+<tr>
+<td><code>GUARDIAN_RECOVERY_DESIGN.md</code></td>
+<td><code>docs/GUARDIAN_RECOVERY_DESIGN.md</code></td>
+</tr>
+<tr>
+<td><code>GUARDIAN_RECOVERY_IMPLEMENTATION_BOUNDARIES.md</code></td>
+<td><code>docs/GUARDIAN_RECOVERY_IMPLEMENTATION_BOUNDARIES.md</code></td>
+</tr>
+<tr>
+<td><code>GUARDIAN_RECOVERY_STATUS.md</code></td>
+<td><code>docs/GUARDIAN_RECOVERY_STATUS.md</code></td>
+</tr>
+<tr>
+<td><code>GUARDIAN_RECOVERY_TEST_PLAN.md</code></td>
+<td><code>docs/GUARDIAN_RECOVERY_TEST_PLAN.md</code></td>
+</tr>
+<tr>
+<td><code>SECURITY_NOTES.md</code></td>
+<td><code>docs/SECURITY_NOTES.md</code> (note: distinct from <code>docs/SECURITY.md</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>Keep <code>docs/*.md</code> flat: <code>docs-site/build.py</code> maps each <code>docs/*.md</code> stem to a slug.
+Subfolders would require changing that builder.</p>
+<h3 id="12-merge-the-two-open-decisionsmd-files-into-one">1.2 Merge the two <code>OPEN-DECISIONS.md</code> files into one</h3>
+<ul>
+<li>Take <code>OPEN-DECISIONS.md</code> (root, 650 lines — the real decision log) as the base.</li>
+<li>Append the content of <code>docs/OPEN-DECISIONS.md</code> (the 20-line correction log) to it.</li>
+<li>Write the result to <code>docs/OPEN-DECISIONS.md</code>.</li>
+<li>Then <strong>delete the root <code>OPEN-DECISIONS.md</code></strong>.</li>
+<li><code>docs-site/open-decisions.html</code> will then be generated from the full file.</li>
+</ul>
+<h3 id="13-move-into-docsarchive-oldsuperseded-not-published">1.3 Move into docs/archive/ (old/superseded, not published)</h3>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CORE_V8_NOTES.md</code></td>
+<td><code>docs/archive/CORE_V8_NOTES.md</code></td>
+</tr>
+<tr>
+<td><code>CORE_V8.2_DESIGN.md</code></td>
+<td><code>docs/archive/CORE_V8.2_DESIGN.md</code></td>
+</tr>
+<tr>
+<td><code>PIN_ENFORCEMENT_PLAN.md</code></td>
+<td><code>docs/archive/PIN_ENFORCEMENT_PLAN.md</code></td>
+</tr>
+<tr>
+<td><code>V8.9_FINDINGS_AND_PROPOSALS.md</code></td>
+<td><code>docs/archive/V8.9_FINDINGS_AND_PROPOSALS.md</code></td>
+</tr>
+<tr>
+<td><code>HOW-TO-APPLY-HINDI.txt</code> (v8.3)</td>
+<td><code>docs/archive/HOW-TO-APPLY-HINDI.txt</code></td>
+</tr>
+<tr>
+<td><code>README-HI-EN.txt</code> (v6.2)</td>
+<td><code>docs/archive/README-HI-EN.txt</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>docs-site/build.py</code> uses <code>src.glob("*.md")</code>, so <code>docs/archive/</code> is excluded automatically.</p>
+<h3 id="14-readme-split">1.4 README split</h3>
+<ul>
+<li><code>README.md</code> stays at root. Later (in the code-change phase) move the v2–v9.3 changelog
+  from it into a new <code>docs/CHANGELOG.md</code> and leave a link in the README.</li>
+<li>Remove the <code>json_io.hpp</code> mention from README.</li>
+<li>Add the moved docs (<code>CORE_V9_DEVNET_DESIGN</code>, <code>GUARDIAN_RECOVERY_*</code>, <code>SECURITY_NOTES</code>)
+  to the right groups in <code>docs-site/build.py</code>'s <code>GROUPS</code>; otherwise they fall into "More".</li>
+<li>Update the <code>CORE_V9_DEVNET_DESIGN.md</code> reference in <code>docs/DESIGN-CONSENSUS.md</code> to
+  <code>docs/CORE_V9_DEVNET_DESIGN.md</code>.</li>
+<li>Regenerate <code>docs-site/*.html</code> with <code>python3 docs-site/build.py</code> and commit the new pages
+  in the same commit (<code>docs-site/check.py</code> verifies they are current).</li>
+</ul>
+<p><strong>Files remaining at root after phase 1:</strong> <code>README.md</code>, <code>LICENSE</code>, <code>CMakeLists.txt</code>,
+<code>.gitignore</code>, <code>.gitattributes</code> (plus folders added later).</p>
+<hr />
+<h2 id="phase-2-clean-up-web-and-fixtures">Phase 2 — Clean up web and fixtures</h2>
+<h3 id="21-delete-100-dead-unused">2.1 Delete (100% dead / unused)</h3>
+<p><strong>The whole <code>explorer/fonts/</code> folder</strong> — the explorer page uses system fonts and loads
+none of these files:</p>
+<ul>
+<li><code>explorer/fonts/IBMPlexMono-Regular.ttf</code></li>
+<li><code>explorer/fonts/Mukta-Bold.ttf</code></li>
+<li><code>explorer/fonts/Mukta-Regular.ttf</code></li>
+<li><code>explorer/fonts/SpaceGrotesk-Bold.ttf</code></li>
+<li><code>explorer/fonts/SpaceGrotesk-Medium.ttf</code></li>
+<li><code>explorer/fonts/OFL-ibmplexmono.txt</code></li>
+<li><code>explorer/fonts/OFL-mukta.txt</code></li>
+<li><code>explorer/fonts/OFL-spacegrotesk.txt</code></li>
+<li><code>explorer/fonts/OFL-unbounded.txt</code></li>
+<li><code>explorer/fonts/README.md</code></li>
+</ul>
+<p><strong><code>include/taz/json_io.hpp</code></strong> — dead header containing only a comment; no <code>.cpp</code> or test
+includes it (only mentioned in README). Delete instead of moving in phase 3.</p>
+<h3 id="22-resolve-the-name-clash">2.2 Resolve the name clash</h3>
+<ul>
+<li><code>explorer/testnet.html</code> (old hand-written page) and <code>docs-site/testnet.html</code> (generated
+  from <code>docs/TESTNET.md</code>) are two different pages with the same name.</li>
+<li><strong>Plan:</strong> delete <code>explorer/testnet.html</code> (its role is taken by <code>docs/TESTNET.md</code>).
+  If the old text must be kept, move it to <code>docs/archive/legacy-explorer-testnet.html</code>.</li>
+</ul>
+<h3 id="23-move-demo-chains-into-fixtures">2.3 Move demo chains into fixtures</h3>
+<table>
+<thead>
+<tr>
+<th>From</th>
+<th>To</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>explorer/demo_chain.json</code></td>
+<td><code>fixtures/chains/demo_chain.json</code></td>
+</tr>
+<tr>
+<td><code>explorer/demo_safety_chain.json</code></td>
+<td><code>fixtures/chains/demo_safety_chain.json</code></td>
+</tr>
+<tr>
+<td><code>explorer/demo_recovery_chain.json</code></td>
+<td><code>fixtures/chains/demo_recovery_chain.json</code></td>
+</tr>
+</tbody>
+</table>
+<p>Update these references in the same phase:</p>
+<ol>
+<li><code>explorer/build.py</code> — defaults for the three demo files (<code>../fixtures/chains/...</code>
+   or <code>here.parent / "fixtures" / "chains"</code>).</li>
+<li><code>explorer/check_demos.js</code> — <code>path.join(__dirname, "demo_*.json")</code> in <code>demos</code>,
+   identity chain and base chain → <code>path.join(__dirname, "..", "fixtures", "chains", ...)</code>.</li>
+<li><code>site/build.py</code> — <code>here.parent / "explorer" / "demo_chain.json"</code> →
+   <code>here.parent / "fixtures" / "chains" / "demo_chain.json"</code>.</li>
+<li><code>tests/test_persist.cpp</code> — <code>t11_repository_demo_files()</code>:
+   <code>fs::path(TAZ_SOURCE_DIR) / "explorer"</code> → <code>"fixtures" / "chains"</code>; keep <code>n &gt;= 3</code>.</li>
+<li><code>.github/workflows/fuzz.yml</code> — <code>cp explorer/*.json corpus/chain/</code> →
+   <code>cp fixtures/chains/*.json corpus/chain/</code>.</li>
+<li>Regenerate <code>explorer/index.html</code> with <code>python3 explorer/build.py</code> and commit it
+   (CI checks the diff).</li>
+</ol>
+<p><code>explorer/logo.svg</code> is generated by <code>brand/build.py</code> and stays in <code>explorer/</code>.
+The generated HTML/fonts in <code>site/</code> and <code>docs-site/</code> also stay where they are.</p>
+<hr />
+<h2 id="phase-3-split-src-and-includetaz-by-layer">Phase 3 — Split <code>src/</code> and <code>include/taz/</code> by layer</h2>
+<p>Move all files with <code>git mv</code>; then mechanically rewrite
+<code>#include "taz/&lt;name&gt;.hpp"</code> to the new paths.</p>
+<h3 id="31-core-10-headers-9-sources">3.1 core (10 headers, 9 sources)</h3>
+<table>
+<thead>
+<tr>
+<th>Current</th>
+<th>New header</th>
+<th>New source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td><code>include/taz/core/types.hpp</code></td>
+<td>—</td>
+</tr>
+<tr>
+<td><code>include/taz/crypto.hpp</code>, <code>src/crypto.cpp</code></td>
+<td><code>include/taz/core/crypto.hpp</code></td>
+<td><code>src/core/crypto.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/tx.hpp</code>, <code>src/tx.cpp</code></td>
+<td><code>include/taz/core/tx.hpp</code></td>
+<td><code>src/core/tx.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/state.hpp</code>, <code>src/state.cpp</code></td>
+<td><code>include/taz/core/state.hpp</code></td>
+<td><code>src/core/state.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/block.hpp</code>, <code>src/block.cpp</code></td>
+<td><code>include/taz/core/block.hpp</code></td>
+<td><code>src/core/block.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/chain.hpp</code>, <code>src/chain.cpp</code></td>
+<td><code>include/taz/core/chain.hpp</code></td>
+<td><code>src/core/chain.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/export.hpp</code>, <code>src/export.cpp</code></td>
+<td><code>include/taz/core/export.hpp</code></td>
+<td><code>src/core/export.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/mempool.hpp</code>, <code>src/mempool.cpp</code></td>
+<td><code>include/taz/core/mempool.hpp</code></td>
+<td><code>src/core/mempool.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/persist.hpp</code>, <code>src/persist.cpp</code></td>
+<td><code>include/taz/core/persist.hpp</code></td>
+<td><code>src/core/persist.cpp</code></td>
+</tr>
+<tr>
+<td><code>include/taz/startup.hpp</code>, <code>src/startup.cpp</code></td>
+<td><code>include/taz/core/startup.hpp</code></td>
+<td><code>src/core/startup.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="32-net-8-headers-8-sources">3.2 net (8 headers, 8 sources)</h3>
+<table>
+<thead>
+<tr>
+<th>Current</th>
+<th>New header</th>
+<th>New source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>net.{hpp,cpp}</code></td>
+<td><code>include/taz/net/net.hpp</code></td>
+<td><code>src/net/net.cpp</code></td>
+</tr>
+<tr>
+<td><code>hello.{hpp,cpp}</code></td>
+<td><code>include/taz/net/hello.hpp</code></td>
+<td><code>src/net/hello.cpp</code></td>
+</tr>
+<tr>
+<td><code>auth.{hpp,cpp}</code></td>
+<td><code>include/taz/net/auth.hpp</code></td>
+<td><code>src/net/auth.cpp</code></td>
+</tr>
+<tr>
+<td><code>peer_limits.{hpp,cpp}</code></td>
+<td><code>include/taz/net/peer_limits.hpp</code></td>
+<td><code>src/net/peer_limits.cpp</code></td>
+</tr>
+<tr>
+<td><code>tx_relay.{hpp,cpp}</code></td>
+<td><code>include/taz/net/tx_relay.hpp</code></td>
+<td><code>src/net/tx_relay.cpp</code></td>
+</tr>
+<tr>
+<td><code>fork.{hpp,cpp}</code></td>
+<td><code>include/taz/net/fork.hpp</code></td>
+<td><code>src/net/fork.cpp</code></td>
+</tr>
+<tr>
+<td><code>tls.{hpp,cpp}</code></td>
+<td><code>include/taz/net/tls.hpp</code></td>
+<td><code>src/net/tls.cpp</code></td>
+</tr>
+<tr>
+<td><code>tls_transport.{hpp,cpp}</code></td>
+<td><code>include/taz/net/tls_transport.hpp</code></td>
+<td><code>src/net/tls_transport.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="33-consensus-6-headers-6-sources">3.3 consensus (6 headers, 6 sources)</h3>
+<p><code>consensus_validator_set</code>, <code>consensus_vote</code>, <code>consensus_certificate</code>, <code>consensus_safety</code>,
+<code>consensus_gossip</code>, <code>consensus_runtime</code> → <code>include/taz/consensus/&lt;name&gt;.hpp</code> and
+<code>src/consensus/&lt;name&gt;.cpp</code>.</p>
+<h3 id="34-api-2-headers-2-sources">3.4 api (2 headers, 2 sources)</h3>
+<p><code>api</code>, <code>rpc</code> → <code>include/taz/api/&lt;name&gt;.hpp</code> and <code>src/api/&lt;name&gt;.cpp</code>.</p>
+<h3 id="35-move-entry-points-out-of-src">3.5 Move entry points out of <code>src/</code></h3>
+<table>
+<thead>
+<tr>
+<th>Current</th>
+<th>New</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>src/main.cpp</code> (taz_demo)</td>
+<td><code>apps/taz_demo.cpp</code></td>
+</tr>
+<tr>
+<td><code>src/export_demo.cpp</code> (taz_export_demo)</td>
+<td><code>apps/taz_export_demo.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="36-split-cmakeliststxt-same-phase">3.6 Split <code>CMakeLists.txt</code> (same phase)</h3>
+<ul>
+<li>Root <code>CMakeLists.txt</code>: only <code>cmake_minimum_required</code>, <code>CORE_VERSION</code> read, compiler
+  checks, options, <code>find_package(OpenSSL 3.0)</code>, <code>find_package(Threads)</code>,
+  <code>enable_testing()</code>, <code>add_subdirectory(...)</code>. No <code>add_test</code>/<code>add_executable</code> left here.</li>
+<li>New <code>src/CMakeLists.txt</code>: <code>tazcore</code> library with sources grouped by layer,
+  <code>target_link_libraries(tazcore PUBLIC OpenSSL::Crypto OpenSSL::SSL Threads::Threads)</code>
+  (Threads linked once, up front).</li>
+<li>New <code>apps/CMakeLists.txt</code>: <code>taz_demo</code>, <code>taz_export_demo</code>.</li>
+<li>New <code>tools/taznode/CMakeLists.txt</code> and <code>tools/gen_veto_demo/CMakeLists.txt</code>.</li>
+<li>New <code>tests/CMakeLists.txt</code> + <code>cmake/TazTest.cmake</code>: a <code>taz_add_test(NAME source ...)</code>
+  helper that handles <code>target_link_libraries</code>, <code>TAZ_NODE_BINARY</code> /
+  <code>add_dependencies(taznode)</code>, <code>PASS_REGULAR_EXPRESSION</code> and <code>TIMEOUT</code> in one place.</li>
+<li>Update <code>t15_version_consistency()</code> in <code>tests/test_persist.cpp</code>:
+  <code>root / "include" / "taz" / "types.hpp"</code> → <code>include/taz/core/types.hpp</code>.</li>
+</ul>
+<p><strong>Note:</strong> moving headers touches includes in almost every <code>src/*.cpp</code>, all <code>tests/*.cpp</code>,
+<code>tools/taznode/main.cpp</code> and both fuzzers. This is mechanical (find/replace) but must land
+in one commit so the build is never left half-broken. <code>#include "taz/types.hpp"</code> is used
+the most — change it first.</p>
+<hr />
+<h2 id="phase-4-reorganise-tests">Phase 4 — Reorganise <code>tests/</code></h2>
+<h3 id="41-testsunitcore-17">4.1 <code>tests/unit/core/</code> (17)</h3>
+<p><code>test_core.cpp</code>, <code>test_export.cpp</code>, <code>test_safety.cpp</code>, <code>test_recovery.cpp</code>,
+<code>test_recovery_assets.cpp</code>, <code>test_mempool.cpp</code>, <code>test_persist.cpp</code>, <code>test_startup.cpp</code>,
+<code>test_producer.cpp</code>, <code>test_producer_slots.cpp</code>, <code>test_asset_registry.cpp</code>,
+<code>test_asset_transfer.cpp</code>, <code>test_security82.cpp</code>, <code>test_bigblock.cpp</code>,
+<code>test_chain_finality.cpp</code>, <code>test_chain_genesis_validators.cpp</code>,
+<code>test_chain_p4_simulation.cpp</code></p>
+<h3 id="42-testsunitnet-11">4.2 <code>tests/unit/net/</code> (11)</h3>
+<p><code>test_net.cpp</code>, <code>test_hello.cpp</code>, <code>test_auth.cpp</code>, <code>test_peer_limits.cpp</code>,
+<code>test_tx_relay.cpp</code>, <code>test_fork.cpp</code>, <code>test_tls.cpp</code>, <code>test_tls_transport.cpp</code>,
+<code>test_transport.cpp</code>, <code>test_listen_on.cpp</code>, <code>test_connect_to.cpp</code></p>
+<h3 id="43-testsunitconsensus-6">4.3 <code>tests/unit/consensus/</code> (6)</h3>
+<p><code>test_consensus_vote.cpp</code>, <code>test_consensus_validator_set.cpp</code>,
+<code>test_consensus_certificate.cpp</code>, <code>test_consensus_safety.cpp</code>,
+<code>test_consensus_gossip.cpp</code>, <code>test_consensus_runtime.cpp</code></p>
+<h3 id="44-testsunitapi-5">4.4 <code>tests/unit/api/</code> (5)</h3>
+<p><code>test_api.cpp</code>, <code>test_api_chain_info.cpp</code>, <code>test_api_pending.cpp</code>,
+<code>test_api_post_tx.cpp</code>, <code>test_api_rpc.cpp</code></p>
+<h3 id="45-testsintegration-13-spawn-taznode-use-taz_node_binary">4.5 <code>tests/integration/</code> (13 — spawn <code>taznode</code> / use <code>TAZ_NODE_BINARY</code>)</h3>
+<p><code>test_node_binary.cpp</code>, <code>test_node_connect_to.cpp</code>, <code>test_node_consensus.cpp</code>,
+<code>test_node_init_producers.cpp</code>, <code>test_node_init_validators.cpp</code>,
+<code>test_node_key_file.cpp</code>, <code>test_node_listen_on.cpp</code>, <code>test_node_produce_every.cpp</code>,
+<code>test_node_producer_slots.cpp</code>, <code>test_node_rwa.cpp</code>, <code>test_node_serve_api_tx.cpp</code>,
+<code>test_node_tls.cpp</code>, <code>test_hardening91.cpp</code></p>
+<p>Keep the test filenames unchanged (CMake target names and CI regexes keep working);
+only the folder changes.</p>
+<h3 id="46-other">4.6 Other</h3>
+<ul>
+<li><code>tests/gen_veto_demo.cpp</code> → <code>tools/gen_veto_demo/main.cpp</code> (it is a fixture generator,
+  not a test). Target name <code>taz_gen_veto_demo</code> stays.</li>
+<li><code>tests/fuzz/fuzz_load_chain.cpp</code>, <code>tests/fuzz/fuzz_tx.cpp</code> stay in <code>tests/fuzz/</code>.</li>
+<li>New <code>tests/support/</code> (later): shared test harness/helpers; nothing to move there yet.</li>
+<li><code>tests/CMakeLists.txt</code> keeps the 52 test targets plus the two node CLI tests
+  (<code>taznode_help</code>, <code>taznode_refuses_without_pin</code>) unchanged: 54 CTest cases in total.</li>
+</ul>
+<hr />
+<h2 id="phase-5-split-toolstaznode-code-changes-last-phase">Phase 5 — Split <code>tools/taznode/</code> (code changes, last phase)</h2>
+<p>Split <code>tools/taznode/main.cpp</code> (currently about 1,790 lines):</p>
+<table>
+<thead>
+<tr>
+<th>New file</th>
+<th>Contents</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>argument parsing entry, mode dispatch, exit codes only</td>
+</tr>
+<tr>
+<td><code>tools/taznode/options.hpp/.cpp</code></td>
+<td><code>kUsage</code>, <code>Options</code> struct, all <code>--*</code> parsing/validation</td>
+</tr>
+<tr>
+<td><code>tools/taznode/keyfile.hpp/.cpp</code></td>
+<td><code>write_new_key_file</code>, <code>read_key_file</code>, <code>is_hex</code>, <code>from_hex</code>, <code>parse_address</code>, <code>parse_amount</code>, <code>sign_transaction</code></td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/sign.cpp</code></td>
+<td><code>--sign-transfer</code>, <code>--sign-asset-transfer</code></td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/init.cpp</code></td>
+<td><code>--init-genesis</code>, <code>--producers</code>, <code>--slot-seconds</code>, <code>--validators</code></td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/produce.cpp</code></td>
+<td><code>--transfer</code>, <code>--register-asset</code>, <code>--transfer-asset</code>, <code>--produce-every</code> loop</td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/peer.cpp</code></td>
+<td><code>--peer</code>, <code>--listen</code>, <code>--listen-on</code>, sync loop, TLS client</td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/serve.cpp</code></td>
+<td><code>--serve</code>, <code>--max-peers</code>, <code>--serve-timeout</code>, allowlist, rate limits, TX relay</td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/consensus.cpp</code></td>
+<td><code>--consensus-peer</code>, <code>ConsensusRuntime</code> wiring</td>
+</tr>
+<tr>
+<td><code>tools/taznode/commands/api.cpp</code></td>
+<td><code>--api</code>, <code>--api-allow-origin</code>, <code>ApiServer</code> lifecycle</td>
+</tr>
+</tbody>
+</table>
+<p>This split changes code inside the file, so it should be its own commit, separate from the
+pure file moves.</p>
+<hr />
+<h2 id="verification-checklist-after-each-phase">Verification checklist after each phase</h2>
+<ol>
+<li><code>cmake -S . -B build &amp;&amp; cmake --build build --parallel</code> — Release build and sanitizer build.</li>
+<li><code>ctest --test-dir build --output-on-failure</code> — all 54 tests pass.</li>
+<li><code>node explorer/check_demos.js</code> — the three demo chains and generated chains pass.</li>
+<li><code>python3 brand/check.py</code>, <code>python3 site/check.py</code>, <code>python3 docs-site/check.py</code> — pass.</li>
+<li><code>python3 explorer/build.py</code> then <code>git diff --exit-code -- explorer/index.html</code> — clean.</li>
+<li>Configure with <code>-DTAZ_BUILD_FUZZERS=ON</code> (clang) and check both fuzzer targets compile.</li>
+<li><code>python3 docs-site/build.py</code> then <code>git diff --exit-code -- docs-site</code> — clean.</li>
+</ol>
+<h2 id="final-delete-merge-list">Final delete / merge list</h2>
+<p><strong>Delete completely:</strong></p>
+<ul>
+<li><code>include/taz/json_io.hpp</code></li>
+<li>all 10 files in <code>explorer/fonts/</code></li>
+<li><code>explorer/testnet.html</code> (superseded by docs/TESTNET.md; archive it if the old text is wanted)</li>
+<li>root <code>OPEN-DECISIONS.md</code> (only after merging it into <code>docs/OPEN-DECISIONS.md</code>)</li>
+</ul>
+<p><strong>Emptied by moves:</strong> all root design/guardian/status <code>.md</code> files and both old <code>.txt</code>
+files, <code>explorer/demo_*.json</code>, <code>src/main.cpp</code>, <code>src/export_demo.cpp</code>,
+<code>tests/gen_veto_demo.cpp</code>, and all <code>include/taz/*</code>, <code>src/*</code>, <code>tests/*</code> files listed in
+phases 3 and 4.</p></article></div></body></html>
