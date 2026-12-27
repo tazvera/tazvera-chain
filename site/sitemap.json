@@ -20,7 +20,7 @@
    "name": "Docs",
    "url": "https://docs.tazvera.com/",
    "name_hi": "डॉक्स",
-   "live": false
+   "live": true
   }
  },
  "groups": [
@@ -145,7 +145,7 @@
      "title": "Docs",
      "note": "All documentation",
      "url": "https://docs.tazvera.com/",
-     "live": false,
+     "live": true,
      "title_hi": "डॉक्स",
      "note_hi": "सारे दस्तावेज़"
     },
@@ -181,7 +181,7 @@
   {
    "title": "Docs",
    "url": "https://docs.tazvera.com/",
-   "live": false,
+   "live": true,
    "title_hi": "डॉक्स"
   },
   {
