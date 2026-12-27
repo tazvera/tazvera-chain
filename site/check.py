@@ -6,20 +6,20 @@ M = json.loads((here / "sitemap.json").read_text())
 page = (here / "index.html").read_text()
 bad = []
 # 1. page is current
-GEN = ("privacy.html", "terms.html", "wallet.html", "sitemap.xml", "robots.txt")
+STUBS = tuple(i["page"].strip("/") + ".html" for g in M["architecture"]["groups"] for i in g["items"] if i["status"] != "ready")
+GEN = ("privacy.html", "terms.html", "wallet.html", "sitemap.xml", "robots.txt") + STUBS
 before = {n: (here / n).read_text() if (here / n).exists() else "" for n in GEN}
 subprocess.run([sys.executable, str(here / "build.py")], check=True, stdout=subprocess.DEVNULL)
 if (here / "index.html").read_text() != page: bad.append("index.html is not up to date: run site/build.py")
 for n in GEN:
     if (here / n).read_text() != before[n]: bad.append(n + " is not up to date: run site/build.py")
 hrefs = set(re.findall(r'href="([^"]+)"', page))
-# 2. every live entry is drawn, every non-live one is not
-for g in M["groups"]:
+# 2. every button of the architecture map is drawn, and leads to a page of ours (a ready page, or the page we built for it)
+for g in M["architecture"]["groups"]:
     for i in g["items"]:
-        if i["live"] and i["url"] not in hrefs: bad.append("live but not drawn: " + i["title"])
-        if not i["live"] and i["url"] in hrefs: bad.append("not live but drawn: " + i["title"])
-for i in M["top_links"]:
-    if not i["live"] and i["url"] in hrefs: bad.append("not live but drawn: " + i["title"])
+        h = i["url"] if i["status"] == "ready" else i["page"]
+        if h not in hrefs: bad.append("button not drawn: " + i["title"])
+        if i["status"] != "ready" and "docs.tazvera.com" in h: bad.append("button leads to a site that does not answer yet: " + i["title"])
 # 3. local links must point at a real id
 for h in hrefs:
     if h.startswith("#") and f'id="{h[1:]}"' not in page: bad.append("dead anchor " + h)

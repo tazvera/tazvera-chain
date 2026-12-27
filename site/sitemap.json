@@ -205,37 +205,61 @@
       "title": "Overview",
       "url": "#chain",
       "status": "ready",
-      "note": ""
+      "note": "What the chain is",
+      "title_hi": "ओवरव्यू",
+      "note_hi": "चेन क्या है"
      },
      {
       "title": "Why TAZVERA",
       "url": "/why",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Why TAZVERA page, text from the owner"
+      "note": "The idea in one page",
+      "todo": "TODO(tazvera-site): Why TAZVERA page, text from the owner",
+      "title_hi": "TAZVERA क्यों",
+      "note_hi": "एक पन्ने में विचार",
+      "page": "/why",
+      "purpose": "Why this chain exists and who it is for.",
+      "purpose_hi": "यह चेन क्यों है और किसके लिए है।"
      },
      {
       "title": "Tokenomics",
       "url": "/tokenomics",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Tokenomics page; only facts proven in code (burned fee, exact supply); no price or supply number until decided"
+      "note": "Coin rules and fees",
+      "todo": "TODO(tazvera-site): Tokenomics page; only facts proven in code (burned fee, exact supply); no price or supply number until decided",
+      "title_hi": "टोकनॉमिक्स",
+      "note_hi": "कॉइन के नियम और फ़ीस",
+      "page": "/tokenomics",
+      "purpose": "How coins, fees and supply work on the chain.",
+      "purpose_hi": "चेन पर कॉइन, फ़ीस और सप्लाई कैसे काम करते हैं।"
      },
      {
       "title": "Roadmap",
       "url": "/roadmap",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Roadmap page, from OPEN-DECISIONS.md and docs"
+      "note": "What comes next",
+      "todo": "TODO(tazvera-site): Roadmap page, from OPEN-DECISIONS.md and docs",
+      "title_hi": "रोडमैप",
+      "note_hi": "आगे क्या आएगा",
+      "page": "/roadmap",
+      "purpose": "What is done, what is next and what is still undecided.",
+      "purpose_hi": "क्या हो चुका, आगे क्या है और क्या तय होना बाकी है।",
+      "github": "https://github.com/tazvera/tazvera-chain/blob/main/OPEN-DECISIONS.md"
      },
      {
       "title": "FAQ",
       "url": "/faq",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): FAQ page"
+      "note": "Short answers",
+      "todo": "TODO(tazvera-site): FAQ page",
+      "title_hi": "सवाल-जवाब",
+      "note_hi": "छोटे जवाब",
+      "page": "/faq",
+      "purpose": "Short answers to common questions.",
+      "purpose_hi": "आम सवालों के छोटे जवाब।"
      }
-    ]
+    ],
+    "label_hi": "सीखें"
    },
    {
     "label": "Build",
@@ -244,37 +268,64 @@
       "title": "Docs",
       "url": "https://docs.tazvera.com/",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): docs-site is built; owner adds Namecheap CNAME docs -> 12a9e7ef58ded3f7.vercel-dns-017.com., then flip live"
+      "note": "All documentation",
+      "todo": "TODO(tazvera-site): docs-site is built; owner adds Namecheap CNAME docs -> 12a9e7ef58ded3f7.vercel-dns-017.com., then flip live",
+      "title_hi": "डॉक्स",
+      "note_hi": "सारे दस्तावेज़",
+      "page": "/docs",
+      "purpose": "Design notes, the node guide and the API reference.",
+      "purpose_hi": "डिज़ाइन नोट्स, नोड गाइड और API संदर्भ।",
+      "github": "https://github.com/tazvera/tazvera-chain/tree/main/docs"
      },
      {
       "title": "Node API",
       "url": "https://docs.tazvera.com/api.html",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): link to docs-site api page once docs.tazvera.com answers"
+      "note": "HTTP endpoints",
+      "todo": "TODO(tazvera-site): link to docs-site api page once docs.tazvera.com answers",
+      "title_hi": "नोड API",
+      "note_hi": "HTTP एंडपॉइंट",
+      "page": "/node-api",
+      "purpose": "The HTTP endpoints a node offers.",
+      "purpose_hi": "नोड जो HTTP एंडपॉइंट देता है।",
+      "github": "https://github.com/tazvera/tazvera-chain/blob/main/docs/API.md"
      },
      {
       "title": "Run a node",
       "url": "https://docs.tazvera.com/run-a-node.html",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): link to docs-site run-a-node page once docs.tazvera.com answers"
+      "note": "Devnet node guide",
+      "todo": "TODO(tazvera-site): link to docs-site run-a-node page once docs.tazvera.com answers",
+      "title_hi": "नोड चलाएँ",
+      "note_hi": "डेवनेट नोड गाइड",
+      "page": "/run-a-node",
+      "purpose": "How to build and start a devnet node.",
+      "purpose_hi": "डेवनेट नोड कैसे बनाएँ और शुरू करें।",
+      "github": "https://github.com/tazvera/tazvera-chain/blob/main/docs/RUN-A-NODE.md"
      },
      {
       "title": "Testnet",
       "url": "https://docs.tazvera.com/testnet.html",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): link to docs-site testnet page once docs.tazvera.com answers"
+      "note": "Checklist and results",
+      "todo": "TODO(tazvera-site): link to docs-site testnet page once docs.tazvera.com answers",
+      "title_hi": "टेस्टनेट",
+      "note_hi": "चेकलिस्ट और नतीजे",
+      "page": "/testnet",
+      "purpose": "The testnet checklist and what the runs showed.",
+      "purpose_hi": "टेस्टनेट की चेकलिस्ट और टेस्ट के नतीजे।",
+      "github": "https://github.com/tazvera/tazvera-chain/blob/main/docs/TESTNET.md"
      },
      {
       "title": "Source code",
       "url": "https://github.com/tazvera/tazvera-chain",
       "status": "ready",
-      "note": ""
+      "note": "tazvera-chain",
+      "title_hi": "सोर्स कोड",
+      "note_hi": "tazvera-chain"
      }
-    ]
+    ],
+    "label_hi": "बनाएँ"
    },
    {
     "label": "Network",
@@ -283,30 +334,49 @@
       "title": "Explorer",
       "url": "https://explorer.tazvera.com/",
       "status": "ready",
-      "note": ""
+      "note": "Look up a chain file",
+      "title_hi": "एक्सप्लोरर",
+      "note_hi": "चेन फ़ाइल जाँचें"
      },
      {
       "title": "Validators",
       "url": "/validators",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Validators page from DESIGN-CONSENSUS, RUN-A-NODE, TESTNET-RESULTS"
+      "note": "Join the validator set",
+      "todo": "TODO(tazvera-site): Validators page from DESIGN-CONSENSUS, RUN-A-NODE, TESTNET-RESULTS",
+      "title_hi": "वैलिडेटर",
+      "note_hi": "वैलिडेटर सेट में शामिल हों",
+      "page": "/validators",
+      "purpose": "How validators work and how to take part.",
+      "purpose_hi": "वैलिडेटर कैसे काम करते हैं और कैसे जुड़ें।",
+      "github": "https://github.com/tazvera/tazvera-chain/blob/main/docs/DESIGN-CONSENSUS.md"
      },
      {
       "title": "Status",
       "url": "https://status.tazvera.com/",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): status.tazvera.com site (new), needs a Namecheap record"
+      "note": "Is the network up",
+      "todo": "TODO(tazvera-site): status.tazvera.com site (new), needs a Namecheap record",
+      "title_hi": "स्टेटस",
+      "note_hi": "नेटवर्क चालू है या नहीं",
+      "page": "/status",
+      "purpose": "Whether the devnet is up and how far it has got.",
+      "purpose_hi": "डेवनेट चालू है या नहीं और कहाँ तक पहुँचा।"
      },
      {
       "title": "Official sites",
       "url": "/official",
-      "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): list of our real addresses (site, app, explorer, docs, GitHub, X, Telegram, Discord), against fake sites"
+      "status": "demo",
+      "note": "Our real addresses",
+      "todo": "TODO(tazvera-site): list of our real addresses (site, app, explorer, docs, GitHub, X, Telegram, Discord), against fake sites",
+      "title_hi": "आधिकारिक साइटें",
+      "note_hi": "हमारे असली पते",
+      "page": "/official",
+      "purpose": "Our real addresses, so nobody lands on a fake site.",
+      "purpose_hi": "हमारे असली पते, ताकि कोई नकली साइट पर न पहुँचे।"
      }
-    ]
+    ],
+    "label_hi": "नेटवर्क"
    },
    {
     "label": "Wallet",
@@ -315,28 +385,40 @@
       "title": "Web wallet",
       "url": "https://app.tazvera.com/",
       "status": "ready",
-      "note": ""
+      "note": "Open in the browser",
+      "title_hi": "वेब वॉलेट",
+      "note_hi": "ब्राउज़र में खोलें"
      },
      {
       "title": "About the wallet",
       "url": "/wallet",
       "status": "ready",
-      "note": ""
+      "note": "Keys, backup, networks",
+      "title_hi": "वॉलेट के बारे में",
+      "note_hi": "चाबी, बैकअप, नेटवर्क"
      },
      {
       "title": "Android app",
       "url": "/wallet#android",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Android section; no APK is live, say the real state"
+      "note": "The phone app",
+      "todo": "TODO(tazvera-site): Android section; no APK is live, say the real state",
+      "title_hi": "एंड्रॉइड ऐप",
+      "note_hi": "फ़ोन ऐप",
+      "page": "/android",
+      "purpose": "The Android app and what exists today.",
+      "purpose_hi": "एंड्रॉइड ऐप और आज क्या मौजूद है।"
      },
      {
       "title": "Wallet source",
       "url": "https://github.com/tazvera/tazvera-wallet",
       "status": "ready",
-      "note": ""
+      "note": "tazvera-wallet",
+      "title_hi": "वॉलेट सोर्स",
+      "note_hi": "tazvera-wallet"
      }
-    ]
+    ],
+    "label_hi": "वॉलेट"
    },
    {
     "label": "Community",
@@ -345,31 +427,52 @@
       "title": "Blog",
       "url": "/blog",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Blog from TESTNET-RESULTS and merged changes"
+      "note": "News and changes",
+      "todo": "TODO(tazvera-site): Blog from TESTNET-RESULTS and merged changes",
+      "title_hi": "ब्लॉग",
+      "note_hi": "ख़बरें और बदलाव",
+      "page": "/blog",
+      "purpose": "News and changes, written from real results.",
+      "purpose_hi": "असली नतीजों से लिखी ख़बरें और बदलाव।"
      },
      {
       "title": "Community",
       "url": "/community",
-      "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Community hub page (X, Telegram, Discord, GitHub)"
+      "status": "demo",
+      "note": "Where we talk",
+      "todo": "TODO(tazvera-site): Community hub page (X, Telegram, Discord, GitHub)",
+      "title_hi": "समुदाय",
+      "note_hi": "जहाँ हम बात करते हैं",
+      "page": "/community",
+      "purpose": "Where to talk with us.",
+      "purpose_hi": "हमसे कहाँ बात करें।"
      },
      {
       "title": "Contact",
       "url": "/contact",
-      "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Contact page, contact@tazvera.com"
+      "status": "demo",
+      "note": "Write to us",
+      "todo": "TODO(tazvera-site): Contact page, contact@tazvera.com",
+      "title_hi": "संपर्क",
+      "note_hi": "हमें लिखें",
+      "page": "/contact",
+      "purpose": "How to reach us.",
+      "purpose_hi": "हम तक कैसे पहुँचें।"
      },
      {
       "title": "Brand kit",
       "url": "/brand",
       "status": "todo",
-      "note": "",
-      "todo": "TODO(tazvera-site): Brand kit page from brand/ (logos, colours, fonts)"
+      "note": "Logos, colours, fonts",
+      "todo": "TODO(tazvera-site): Brand kit page from brand/ (logos, colours, fonts)",
+      "title_hi": "ब्रांड किट",
+      "note_hi": "लोगो, रंग, फ़ॉन्ट",
+      "page": "/brand",
+      "purpose": "The TAZVERA logo, colours and fonts.",
+      "purpose_hi": "TAZVERA का लोगो, रंग और फ़ॉन्ट।"
      }
-    ]
+    ],
+    "label_hi": "समुदाय"
    }
   ],
   "footer": [

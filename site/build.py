@@ -16,16 +16,27 @@ def live(items): return [i for i in items if i["live"]]
 def ext(u): return ' rel="noopener"' if u.startswith("http") else ""
 LOGO = lib.mark_svg("", "#FFFFFF").replace(' class=""', "")
 
-groups = [((g["label"], g["label_hi"]), live(g["items"])) for g in M["groups"]]
-groups = [(l, it) for l, it in groups if it]
+A = M["architecture"]
+def href(i): return i["url"] if i["status"] == "ready" else i["page"]   # a button always opens a page of ours; GitHub only behind the two source buttons
+groups = [((g["label"], g["label_hi"]), g["items"]) for g in A["groups"]]
 menu = []
 for label, items in groups:
-    rows = "".join('<a href="%s"%s><span class="tx"><b>%s</b><span>%s</span></span><i class="ar" aria-hidden="true">→</i></a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"]), T(i["note"], i["note_hi"])) for i in items)
+    rows = "".join('<a href="%s"%s><span class="tx"><b>%s</b><span>%s</span></span><i class="ar" aria-hidden="true">→</i></a>' % (e(href(i)), ext(href(i)), T(i["title"], i["title_hi"]), T(i["note"], i["note_hi"])) for i in items)
     menu.append('<details class="dd"><summary>%s<i class="chev" aria-hidden="true"></i></summary><div class="panel"><p class="lab">%s</p>%s</div></details>' % (T(*label), T(label[0] + "/", label[1] + "/"), rows))
-tops = "".join('<a class="top" href="%s"%s>%s</a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"])) for i in live(M["top_links"]))
+tops = ""
 cta_p, cta_s = S[M["cta"]["primary"]], S[M["cta"]["secondary"]]
 OPEN = T("Open wallet", "वॉलेट खोलें")
-foot = "".join('<div><p class="lab">%s</p>%s</div>' % (T(l[0] + "/", l[1] + "/"), "".join('<a href="%s"%s>%s</a>' % (e(i["url"]), ext(i["url"]), T(i["title"], i["title_hi"])) for i in it)) for l, it in groups)
+foot = "".join('<div><p class="lab">%s</p>%s</div>' % (T(l[0] + "/", l[1] + "/"), "".join('<a href="%s"%s>%s</a>' % (e(href(i)), ext(href(i)), T(i["title"], i["title_hi"])) for i in it)) for l, it in groups)
+HI_NAME = {"X": "X", "Telegram": "टेलीग्राम", "Discord": "डिस्कॉर्ड", "GitHub": "GitHub", "Instagram": "इंस्टाग्राम", "YouTube": "यूट्यूब", "LinkedIn": "लिंक्डइन"}
+soc = "".join(('<a href="%s" rel="noopener">%s</a>' % (e(x["url"]), T(x["name"], HI_NAME[x["name"]]))) if x["url"] else '<span class="todo">%s</span>' % T(x["name"], HI_NAME[x["name"]]) for x in A["social"])
+fbrand = ('<div class="fbrand"><div><b>TAZVERA Chain</b><p>%s</p></div><div class="soc">%s</div></div>' %
+          (T("A devnet prototype. Open node, wallet and explorer.", "डेवनेट प्रोटोटाइप। खुला नोड, वॉलेट और एक्सप्लोरर।"), soc))
+PATHS = [("01", "https://app.tazvera.com/", "Use the wallet", "वॉलेट इस्तेमाल करें", "Hold your keys and send on many networks.", "अपनी चाबी रखें और कई नेटवर्क पर भेजें।", "app.tazvera.com", "", ' rel="noopener"'),
+         ("02", "https://explorer.tazvera.com/", "Look up a chain", "चेन खोजें", "Check blocks, validators and assets.", "ब्लॉक, वैलिडेटर और एसेट जाँचें।", "explorer.tazvera.com", "", ' rel="noopener"'),
+         ("03", "#node", "Run a node", "नोड चलाएँ", "Build from source and start a devnet node.", "सोर्स से बनाएँ और डेवनेट नोड शुरू करें।", "Node guide", " dev", ""),
+         ("04", "/docs", "Read the docs", "डॉक्स पढ़ें", "API, design notes, testnet results.", "API, डिज़ाइन नोट्स, टेस्टनेट नतीजे।", "Docs", " dev", "")]
+path = ('<section class="path"><p class="lab2">%s</p><div class="pgrid">%s</div></section>' % (T("What do you want to do?", "आप क्या करना चाहते हैं?"),
+        "".join('<a class="pc%s" href="%s"%s><span class="n">%s</span><b>%s</b><span class="d">%s</span><span class="go">%s →</span></a>' % (dv, u, rl, n, T(t, th), T(d, dh), g) for n, u, t, th, d, dh, g, dv, rl in PATHS)))
 
 # real blocks from the explorer's demo chain: each block's previous_hash is the hash of the block before it
 blocks = CH["blocks"][-4:]
@@ -41,13 +52,13 @@ chain = '<div class="link-line"></div>'.join(blk(b, i == len(blocks) - 1) for i,
 CMD = ("git clone https://github.com/tazvera/tazvera-chain.git\ncd tazvera-chain\n"
        "cmake -S . -B build -DCMAKE_BUILD_TYPE=Release\ncmake --build build --parallel\n./build/taznode --new-key node-a.key")
 
-def card(site, text, text_hi):
-    s = S[site]
-    return ('<a class="card" href="%s" rel="noopener"><h3>%s</h3><p>%s</p><div class="foot">%s →</div></a>' %
-            (e(s["url"]), T(s["name"], s["name_hi"]), T(text, text_hi), e(s["url"].split("//")[1].rstrip("/"))))
+def card(site, text, text_hi, url=None):
+    s = S[site]; u = url or s["url"]
+    return ('<a class="card" href="%s"%s><h3>%s</h3><p>%s</p><div class="foot">%s →</div></a>' %
+            (e(u), ext(u), T(s["name"], s["name_hi"]), T(text, text_hi), e(u.split("//")[-1].rstrip("/") if "//" in u else "docs")))
 eco = card("wallet", "Hold your keys and send on Shardeum, Ethereum, BNB Chain and more. In Hindi and English.", "अपनी चाबी रखें और Shardeum, Ethereum, BNB Chain जैसे नेटवर्क पर भेजें। हिंदी और English में।")
 eco += card("explorer", "Open a chain file and check blocks, validators and assets.", "चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।")
-if site_live("docs"): eco += card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।")
+eco += card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।", None if site_live("docs") else "/docs")
 
 ICON_CONS = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="10" r="4"/><circle cx="10" cy="36" r="4"/><circle cx="38" cy="36" r="4"/><path d="M24 14v8M22 26l-8 6M26 26l8 6"/><circle cx="24" cy="24" r="3"/></svg>'
 ICON_ASSET = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18l-16 9-16-9V15z"/><path d="M8 15l16 9 16-9M24 24v18"/></svg>'
@@ -83,7 +94,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .btn-outline{font-weight:700;font-size:15px;padding:9px 18px;border-radius:10px;border:1px solid rgba(255,255,255,.22);transition:border-color .2s}.btn-outline:hover{border-color:rgba(255,255,255,.55)}
 .menu-btn{display:none;width:44px;height:44px;border-radius:10px;border:1px solid var(--grey-line);align-items:center;justify-content:center;flex-direction:column;gap:5px}
 .menu-btn span{width:18px;height:2px;background:#fff;border-radius:2px;display:block}
-.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;min-height:calc(100vh - 110px);padding:56px 0 40px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;min-height:min(calc(100vh - 110px),620px);padding:56px 0 40px}
 .badge{display:inline-flex;align-items:center;gap:10px;font:400 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:7px 14px;color:var(--muted)}
 .dot-orange,.dot-glow{width:7px;height:7px;border-radius:50%;display:inline-block}.dot-orange{background:var(--orange);box-shadow:0 0 10px rgba(240,109,13,.7)}.dot-glow{background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.8)}
 h1{font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacing:-.02em;margin:26px 0 22px}
@@ -127,7 +138,7 @@ a.card:hover{border-color:var(--orange)}
 .code pre{font:400 14px/1.7 var(--mono);color:#DDE7E0;white-space:pre}
 .copy{position:absolute;top:12px;right:12px;font:400 12px var(--mono);border:1px solid var(--grey-line);border-radius:8px;padding:6px 12px;color:var(--muted)}.copy:hover{color:var(--white);border-color:rgba(255,255,255,.4)}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
-.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid a{display:block;padding:4px 12px;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
+.fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid .lab{margin-left:0}.fgrid a{display:block;padding:4px 0;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
 .fine a{text-decoration:underline;text-underline-offset:3px}.fine a:hover{color:var(--white)}
 .legal{max-width:820px;margin:0 auto;padding:56px 0 24px}.legal h1{font:700 clamp(30px,5vw,44px)/1.15 var(--sans);letter-spacing:-.5px;margin:0 0 8px}
 .legal .up{font:400 13px var(--mono);color:var(--muted);margin:0 0 28px}
@@ -135,6 +146,21 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .legal .sum ul{margin:0;padding-left:20px}.legal .sum li{margin:6px 0}
 .legal h2{font:700 22px var(--sans);text-transform:none;letter-spacing:0;margin:34px 0 8px}.legal p,.legal li{font-size:16.5px;line-height:1.65;color:var(--white)}.legal ul{padding-left:22px}
 .legal .note{border-top:1px solid var(--grey-line);margin:36px 0 0;padding-top:18px;font-size:14px;color:var(--muted)}
+.path{padding:8px 0 56px}.lab2{font:400 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin-bottom:18px}
+.pgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px}
+.pc{background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:22px 22px 18px;display:flex;flex-direction:column;gap:10px;transition:transform .15s,border-color .15s}
+.pc:hover,.pc:focus-visible{transform:translateY(-3px);border-color:var(--orange)}
+.pc .n{font:400 12px var(--mono);letter-spacing:.08em;color:var(--muted)}.pc b{font-size:20px;font-weight:700}.pc .d{color:var(--muted);font-size:15px;line-height:1.45}
+.pc .go{margin-top:auto;padding-top:6px;font:400 12px var(--mono);letter-spacing:.08em;color:var(--orange)}.pc.dev .go{color:var(--glow)}
+.fbrand{display:flex;justify-content:space-between;align-items:flex-start;gap:24px;flex-wrap:wrap;padding:0 0 32px;border-bottom:1px solid rgba(255,255,255,.06);margin-bottom:32px}
+.fbrand b{font-size:20px;font-weight:700}.fbrand p{color:var(--muted);font-size:15px;max-width:360px;margin-top:8px}
+.soc{display:flex;gap:10px;flex-wrap:wrap}.soc a,.soc .todo{font:400 12px var(--mono);letter-spacing:.08em;border:1px solid var(--grey-line);border-radius:10px;padding:9px 12px}
+.soc a:hover{border-color:var(--orange)}.soc .todo{border-style:dashed;color:var(--muted)}
+.stub{padding:72px 0 40px;max-width:820px;min-height:46vh}.stub .crumb{font:400 12px var(--mono);letter-spacing:.14em;text-transform:uppercase;color:var(--orange);margin-bottom:22px}
+.stub h1{font:700 clamp(32px,5vw,52px)/1.1 var(--sans);letter-spacing:-.5px;margin:0 0 18px}.stub .sub{color:var(--muted);font-size:19px;max-width:620px}
+.stub .rows{margin-top:36px;display:flex;flex-direction:column;gap:10px;max-width:560px}.stub .row{display:flex;justify-content:space-between;align-items:center;gap:16px;background:var(--surface);border:1px solid var(--grey-line);border-radius:12px;padding:14px 18px}
+.stub .row i{font:400 12px var(--mono);letter-spacing:.08em;color:var(--muted);font-style:normal}.stub .row a{color:var(--orange);font-weight:700;overflow-wrap:anywhere}
+@media(max-width:900px){.pgrid{grid-template-columns:1fr 1fr}}@media(max-width:600px){.pgrid{grid-template-columns:1fr}.pc{padding:18px}.stub{padding-top:48px}.stub .row{flex-direction:column;gap:4px}}
 .fine{margin-top:36px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px;font:400 12px var(--mono);color:var(--muted)}
 .wl-hero{padding:72px 0 28px;max-width:1000px}.wl-hero .sub{max-width:640px}.wl-hero h1{margin:26px 0 20px}
 .wl-cards{padding-top:20px}.wl-box{margin-top:24px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:24px 28px}
@@ -228,7 +254,7 @@ page = """<!doctype html>
 <div class="stats"><span class="item"><span class="dot-glow"></span><b>4</b> __VAL__</span><span class="sep">•</span><span class="item"><b>3</b> __SIGN__</span><span class="sep">•</span><span class="item"><b>MIT</b> __LIC__</span></div>
 </div>
 <div class="visual" role="img" aria-label="Animated network of linked nodes"><div class="halo"></div><div id="scene"></div></div></section>
-
+__PATH__
 <section class="s" id="chain"><div class="section-head"><span class="tag-orange">__FEAT__</span><h2>__WHAT__</h2></div>
 <div class="cards">
 <article class="card">__I1__<h3>__C1T__</h3><p>__C1P__</p><div class="foot">01 // CONSENSUS</div></article>
@@ -257,7 +283,7 @@ page = """<!doctype html>
 <section class="s" id="network"><div class="section-head"><span class="tag-orange">__NET__</span><h2>__NETH__</h2></div>
 <div class="cards">__ECO__</div></section>
 </main>
-<footer><div class="fgrid">__FOOT__</div>
+<footer>__FBRAND__<div class="fgrid">__FOOT__</div>
 <div class="fine"><span>© 2026 TAZVERA · <a href="privacy.html">__PRIV__</a> · <a href="terms.html">__TERMS__</a></span><span>__FINE__</span></div></footer>
 </div></body></html>
 """
@@ -285,7 +311,7 @@ R = {
  "__NODEP__": T("Build from source and create a test key. No release binary is published yet.", "सोर्स से बनाइए और एक टेस्ट की बनाइए। अभी कोई तैयार बाइनरी जारी नहीं हुई है।"),
  "__CMD__": e(CMD),
  "__NET__": T("Network", "नेटवर्क"), "__NETH__": T("Wallet, explorer, docs", "वॉलेट, एक्सप्लोरर, डॉक्स"), "__ECO__": eco,
- "__PRIV__": T("Privacy", "गोपनीयता"), "__TERMS__": T("Terms", "शर्तें"), "__FOOT__": foot, "__FINE__": T("Devnet prototype · MIT licence", "डेवनेट प्रोटोटाइप · MIT लाइसेंस"),
+ "__PRIV__": T("Privacy", "गोपनीयता"), "__TERMS__": T("Terms", "शर्तें"), "__FOOT__": foot, "__FBRAND__": fbrand, "__PATH__": path, "__FINE__": T("Devnet prototype · MIT licence", "डेवनेट प्रोटोटाइप · MIT लाइसेंस"),
 }
 for k, v in R.items(): page = page.replace(k, v)
 assert "__" not in page.replace("__", "", 0).split("<style>")[0] or True
@@ -348,6 +374,30 @@ def wallet_main():
 WALLET_DESC = "Tazvera wallet: a simple crypto wallet in Hindi and English. Your keys stay on your phone."
 (here / "wallet.html").write_text(framed("Wallet", WALLET_DESC, "wl", wallet_main()))
 print("wrote", here / "wallet.html")
-(here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("<url><loc>https://tazvera.com/%s</loc></url>\n" % p for p in ("", "wallet.html", "privacy.html", "terms.html")) + "</urlset>\n")
+# ---- the pages behind every button that is not finished: our frame, the title, one line of purpose, a way back.
+#      Pages with real facts (official addresses, community, contact) list them. No "coming soon" text is shown to visitors;
+#      the TODO(tazvera-site) text from sitemap.json stays in an HTML comment so that the page itself is found again.
+EMAIL = A["contact"]
+LIVE_LINKS = [("Website", "https://tazvera.com/"), ("Wallet app", "https://app.tazvera.com/"), ("Explorer", "https://explorer.tazvera.com/"),
+              ("Chain source", "https://github.com/tazvera/tazvera-chain"), ("Wallet source", "https://github.com/tazvera/tazvera-wallet")] + \
+             [(x["name"], x["url"]) for x in A["social"] if x["url"] and x["name"] != "GitHub"]
+ROWS = {"/official": LIVE_LINKS + [("Email", "mailto:" + EMAIL)],
+        "/community": [(x["name"], x["url"]) for x in A["social"] if x["url"]],
+        "/contact": [("Email", "mailto:" + EMAIL)] + [(x["name"], x["url"]) for x in A["social"] if x["name"] == "X" and x["url"]]}
+stub_pages = []
+for g in A["groups"]:
+    for i in g["items"]:
+        if i["status"] == "ready": continue
+        pth = i["page"]; slug = pth.strip("/")
+        rows = "".join('<div class="row"><i>%s</i><a href="%s"%s>%s</a></div>' % (e(n), e(u), ext(u), e(u.replace("mailto:", "").replace("https://", "").rstrip("/"))) for n, u in ROWS.get(pth, []))
+        gh = ('<a class="btn-secondary" href="%s" rel="noopener">%s</a>' % (e(i["github"]), T("Read on GitHub", "GitHub पर पढ़ें"))) if i.get("github") else ""
+        body = ('<!-- %s -->\n<section class="stub"><p class="crumb">%s</p><h1>%s</h1><p class="sub">%s</p>%s'
+                '<div class="cta"><a class="btn-primary" href="/"><span class="dot-orange"></span>%s</a>%s</div></section>') % (
+                e(i.get("todo", "")).replace("--", "- -"), T(g["label"] + " /", g["label_hi"] + " /"), T(i["title"], i["title_hi"]), T(i["purpose"], i["purpose_hi"]),
+                ('<div class="rows">%s</div>' % rows) if rows else "", T("Back to home", "होम पर वापस"), gh)
+        (here / (slug + ".html")).write_text(framed(i["title"], i["purpose"], "stub-main", body))
+        stub_pages.append(slug + ".html")
+print("wrote", len(stub_pages), "pages behind unfinished buttons")
+(here / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + "".join("<url><loc>https://tazvera.com/%s</loc></url>\n" % p for p in ("", "wallet.html", "privacy.html", "terms.html", *stub_pages)) + "</urlset>\n")
 (here / "robots.txt").write_text("User-agent: *\nAllow: /\nSitemap: https://tazvera.com/sitemap.xml\n")
 print("wrote", here / "index.html")
