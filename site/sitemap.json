@@ -194,5 +194,235 @@
  "cta": {
   "primary": "wallet",
   "secondary": "explorer"
+ },
+ "architecture": {
+  "_note": "The full target map of tazvera.com (owner approved 2026-12-27). status: ready = real page with real text; demo = page opens in our design, text is thin; todo = page not built yet. Every todo item carries a TODO(tazvera-site) text; site/check.py counts and lists them. build.py does not draw from this section yet: the design step will switch the menu to it, and then every button is drawn and leads to a page of ours (no GitHub code pages except Source code and Wallet source). The AI Companion is never linked from this site.",
+  "groups": [
+   {
+    "label": "Learn",
+    "items": [
+     {
+      "title": "Overview",
+      "url": "#chain",
+      "status": "ready",
+      "note": ""
+     },
+     {
+      "title": "Why TAZVERA",
+      "url": "/why",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Why TAZVERA page, text from the owner"
+     },
+     {
+      "title": "Tokenomics",
+      "url": "/tokenomics",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Tokenomics page; only facts proven in code (burned fee, exact supply); no price or supply number until decided"
+     },
+     {
+      "title": "Roadmap",
+      "url": "/roadmap",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Roadmap page, from OPEN-DECISIONS.md and docs"
+     },
+     {
+      "title": "FAQ",
+      "url": "/faq",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): FAQ page"
+     }
+    ]
+   },
+   {
+    "label": "Build",
+    "items": [
+     {
+      "title": "Docs",
+      "url": "https://docs.tazvera.com/",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): docs-site is built; owner adds Namecheap CNAME docs -> 12a9e7ef58ded3f7.vercel-dns-017.com., then flip live"
+     },
+     {
+      "title": "Node API",
+      "url": "https://docs.tazvera.com/api.html",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): link to docs-site api page once docs.tazvera.com answers"
+     },
+     {
+      "title": "Run a node",
+      "url": "https://docs.tazvera.com/run-a-node.html",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): link to docs-site run-a-node page once docs.tazvera.com answers"
+     },
+     {
+      "title": "Testnet",
+      "url": "https://docs.tazvera.com/testnet.html",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): link to docs-site testnet page once docs.tazvera.com answers"
+     },
+     {
+      "title": "Source code",
+      "url": "https://github.com/tazvera/tazvera-chain",
+      "status": "ready",
+      "note": ""
+     }
+    ]
+   },
+   {
+    "label": "Network",
+    "items": [
+     {
+      "title": "Explorer",
+      "url": "https://explorer.tazvera.com/",
+      "status": "ready",
+      "note": ""
+     },
+     {
+      "title": "Validators",
+      "url": "/validators",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Validators page from DESIGN-CONSENSUS, RUN-A-NODE, TESTNET-RESULTS"
+     },
+     {
+      "title": "Status",
+      "url": "https://status.tazvera.com/",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): status.tazvera.com site (new), needs a Namecheap record"
+     },
+     {
+      "title": "Official sites",
+      "url": "/official",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): list of our real addresses (site, app, explorer, docs, GitHub, X, Telegram, Discord), against fake sites"
+     }
+    ]
+   },
+   {
+    "label": "Wallet",
+    "items": [
+     {
+      "title": "Web wallet",
+      "url": "https://app.tazvera.com/",
+      "status": "ready",
+      "note": ""
+     },
+     {
+      "title": "About the wallet",
+      "url": "/wallet",
+      "status": "ready",
+      "note": ""
+     },
+     {
+      "title": "Android app",
+      "url": "/wallet#android",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Android section; no APK is live, say the real state"
+     },
+     {
+      "title": "Wallet source",
+      "url": "https://github.com/tazvera/tazvera-wallet",
+      "status": "ready",
+      "note": ""
+     }
+    ]
+   },
+   {
+    "label": "Community",
+    "items": [
+     {
+      "title": "Blog",
+      "url": "/blog",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Blog from TESTNET-RESULTS and merged changes"
+     },
+     {
+      "title": "Community",
+      "url": "/community",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Community hub page (X, Telegram, Discord, GitHub)"
+     },
+     {
+      "title": "Contact",
+      "url": "/contact",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Contact page, contact@tazvera.com"
+     },
+     {
+      "title": "Brand kit",
+      "url": "/brand",
+      "status": "todo",
+      "note": "",
+      "todo": "TODO(tazvera-site): Brand kit page from brand/ (logos, colours, fonts)"
+     }
+    ]
+   }
+  ],
+  "footer": [
+   "Docs",
+   "Security",
+   "Brand kit",
+   "Privacy",
+   "Terms",
+   "Official sites"
+  ],
+  "social": [
+   {
+    "name": "X",
+    "url": "https://x.com/TazveraApp",
+    "source": "wallet repo README"
+   },
+   {
+    "name": "Telegram",
+    "url": "https://t.me/TazveraApp",
+    "source": "wallet repo README"
+   },
+   {
+    "name": "Discord",
+    "url": "https://discord.gg/s2tjFdaCVN",
+    "source": "wallet repo README"
+   },
+   {
+    "name": "GitHub",
+    "url": "https://github.com/tazvera/tazvera-chain",
+    "source": "owner: link the repository, not the organisation"
+   },
+   {
+    "name": "Instagram",
+    "url": null,
+    "todo": "TODO(tazvera-site): Instagram address from the owner"
+   },
+   {
+    "name": "YouTube",
+    "url": null,
+    "todo": "TODO(tazvera-site): YouTube address from the owner"
+   },
+   {
+    "name": "LinkedIn",
+    "url": null,
+    "todo": "TODO(tazvera-site): LinkedIn address, account does not exist yet"
+   }
+  ],
+  "contact": "contact@tazvera.com",
+  "founder": {
+   "name": "Dattu Sonawane",
+   "x": "https://x.com/dattusonawane",
+   "show_on_site": null,
+   "todo": "TODO(tazvera-site): owner decides whether the founder is named on the site"
+  }
  }
 }
