@@ -126,5 +126,36 @@ sm = (here / "sitemap.xml").read_text()
 for u in ("https://tazvera.com/", "https://tazvera.com/wallet.html", "https://tazvera.com/privacy.html", "https://tazvera.com/terms.html"):
     if "<loc>%s</loc>" % u not in sm: bad.append("sitemap.xml lacks " + u)
 if "Sitemap: https://tazvera.com/sitemap.xml" not in (here / "robots.txt").read_text(): bad.append("robots.txt does not point to the sitemap")
+# 6. the full architecture map (sitemap.json "architecture"): every page has a status, every unfinished one has a TODO(tazvera-site) text,
+#    nothing unfinished is hidden, and the list is printed each time so that nothing is forgotten.
+A = M.get("architecture", {})
+todo_list = []
+seen_titles = set()
+for g in A.get("groups", []):
+    for i in g["items"]:
+        if i["title"] in seen_titles: bad.append("architecture: page listed twice: " + i["title"])
+        seen_titles.add(i["title"])
+        if i.get("status") not in ("ready", "demo", "todo"): bad.append("architecture: no valid status: " + i["title"])
+        if i.get("status") == "ready" and i.get("todo"): bad.append("architecture: ready page still has a TODO: " + i["title"])
+        if i.get("status") != "ready":
+            if not str(i.get("todo", "")).startswith("TODO(tazvera-site):"): bad.append("architecture: unfinished page has no TODO(tazvera-site) text: " + i["title"])
+            else: todo_list.append(g["label"] + " / " + i["title"] + ": " + i["todo"])
+        u = i["url"]
+        # a button must lead to a page of ours; GitHub code pages only for the two source-code buttons
+        if "github.com" in u and i["title"] not in ("Source code", "Wallet source"): bad.append("architecture: GitHub code page behind a menu button: " + i["title"])
+        if "companion" in u.lower(): bad.append("architecture: the AI Companion must not be linked: " + i["title"])
+for f in A.get("footer", []):
+    if f not in seen_titles and f not in ("Security", "Privacy", "Terms"): bad.append("architecture: footer entry is not a page of the map: " + f)
+for sc in A.get("social", []):
+    if sc.get("url") is None:
+        if not str(sc.get("todo", "")).startswith("TODO(tazvera-site):"): bad.append("architecture: social entry without address and without TODO: " + sc["name"])
+        else: todo_list.append("Social / " + sc["name"] + ": " + sc["todo"])
+    elif "companion" in sc["url"].lower() or sc["url"].rstrip("/") == "https://github.com/tazvera": bad.append("architecture: social link must be the repository, not the organisation or the Companion: " + sc["name"])
+fd = A.get("founder", {})
+if fd.get("show_on_site") is None: todo_list.append("Founder: " + fd.get("todo", ""))
+if A:
+    total = len(seen_titles)
+    print("architecture: %d pages, %d ready, %d still to do (TODO(tazvera-site))" % (total, sum(1 for g in A["groups"] for i in g["items"] if i["status"] == "ready"), len(todo_list)))
+    for t in todo_list: print("  - " + t)
 print("\n".join(bad) or "site checks passed")
 sys.exit(1 if bad else 0)
