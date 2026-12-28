@@ -1,24 +1,141 @@
 {
   "redirects": [
-    { "source": "/chain", "destination": "/", "permanent": true },
-    { "source": "/chain/", "destination": "/", "permanent": true },
-    { "source": "/privacy", "destination": "/privacy.html", "permanent": true },
-    { "source": "/terms", "destination": "/terms.html", "permanent": true },
-    { "source": "/wallet", "destination": "/wallet.html", "permanent": true }
+    {
+      "source": "/chain",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/chain/",
+      "destination": "/",
+      "permanent": true
+    },
+    {
+      "source": "/privacy",
+      "destination": "/privacy.html",
+      "permanent": true
+    },
+    {
+      "source": "/terms",
+      "destination": "/terms.html",
+      "permanent": true
+    },
+    {
+      "source": "/wallet",
+      "destination": "/wallet.html",
+      "permanent": true
+    },
+    {
+      "source": "/why",
+      "destination": "/why.html",
+      "permanent": true
+    },
+    {
+      "source": "/tokenomics",
+      "destination": "/tokenomics.html",
+      "permanent": true
+    },
+    {
+      "source": "/roadmap",
+      "destination": "/roadmap.html",
+      "permanent": true
+    },
+    {
+      "source": "/faq",
+      "destination": "/faq.html",
+      "permanent": true
+    },
+    {
+      "source": "/docs",
+      "destination": "/docs.html",
+      "permanent": true
+    },
+    {
+      "source": "/node-api",
+      "destination": "/node-api.html",
+      "permanent": true
+    },
+    {
+      "source": "/run-a-node",
+      "destination": "/run-a-node.html",
+      "permanent": true
+    },
+    {
+      "source": "/testnet",
+      "destination": "/testnet.html",
+      "permanent": true
+    },
+    {
+      "source": "/validators",
+      "destination": "/validators.html",
+      "permanent": true
+    },
+    {
+      "source": "/status",
+      "destination": "/status.html",
+      "permanent": true
+    },
+    {
+      "source": "/official",
+      "destination": "/official.html",
+      "permanent": true
+    },
+    {
+      "source": "/android",
+      "destination": "/android.html",
+      "permanent": true
+    },
+    {
+      "source": "/blog",
+      "destination": "/blog.html",
+      "permanent": true
+    },
+    {
+      "source": "/community",
+      "destination": "/community.html",
+      "permanent": true
+    },
+    {
+      "source": "/contact",
+      "destination": "/contact.html",
+      "permanent": true
+    },
+    {
+      "source": "/brand",
+      "destination": "/brand.html",
+      "permanent": true
+    }
   ],
   "headers": [
     {
       "source": "/(.*)",
       "headers": [
-        { "key": "X-Content-Type-Options", "value": "nosniff" },
-        { "key": "X-Frame-Options", "value": "DENY" },
-        { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-        { "key": "Strict-Transport-Security", "value": "max-age=31536000; includeSubDomains" }
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "Strict-Transport-Security",
+          "value": "max-age=31536000; includeSubDomains"
+        }
       ]
     },
     {
       "source": "/fonts/(.*)",
-      "headers": [ { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ]
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
     }
   ]
 }
