@@ -68,13 +68,13 @@ FACES = lib.font_faces()
 CSS = FACES + """
 :root{__VARS__}
 *{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;color-scheme:dark;-webkit-text-size-adjust:100%}
-body{background:linear-gradient(180deg,var(--bg) 0%,var(--bg) 38%,#06120E 72%,#071A13 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{background:linear-gradient(180deg,#050806 0%,#0C3326 30%,#050806 55%,#0E3B2E 80%,#1B7A5C 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 :root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
 a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
 .skip{position:absolute;left:-999px;top:8px;background:var(--surface);border:1px solid var(--orange);padding:8px 14px;border-radius:10px;z-index:99}.skip:focus{left:12px}
 .wrap{max-width:1200px;margin:0 auto;padding:0 28px;position:relative;z-index:2}
-.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%),var(--bg)}
+.ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%)}
 .nav-wrap{position:sticky;top:0;z-index:10;padding:18px 0 0}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:10px 12px 10px 20px}
 .brand{display:flex;align-items:center;gap:14px}.brand svg{width:46px;height:44px}.brand span{font:700 21px/1 var(--brand);letter-spacing:.05em}
