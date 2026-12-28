@@ -77,7 +77,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .ambient{position:fixed;inset:0;pointer-events:none;z-index:0;background:radial-gradient(ellipse 60% 55% at 74% 40%,rgba(14,59,46,.95) 0%,rgba(14,59,46,.35) 42%,rgba(5,8,6,0) 72%),var(--bg)}
 .nav-wrap{position:sticky;top:0;z-index:10;padding:18px 0 0}
 .nav{display:flex;align-items:center;justify-content:space-between;gap:18px;background:var(--surface);border:1px solid var(--orange-line);border-radius:16px;padding:10px 12px 10px 20px}
-.brand{display:flex;align-items:center;gap:14px}.brand svg{width:50px;height:48px}.brand span{font:700 22px/1 var(--brand);letter-spacing:.05em}
+.brand{display:flex;align-items:center;gap:14px}.brand svg{width:46px;height:44px}.brand span{font:700 21px/1 var(--brand);letter-spacing:.05em}
 .menu{display:flex;align-items:center;gap:2px;flex:1;margin-left:14px}
 .dd{position:relative}.dd summary,.top{list-style:none;cursor:pointer;padding:8px 13px;border-radius:10px;font-size:16px;display:block}
 .dd summary,.top{-webkit-user-select:none;user-select:none}.dd summary::-webkit-details-marker{display:none}.menu .menu-cta{display:none}.dd summary:hover,.top:hover,.dd[open] summary{background:rgba(255,255,255,.07)}
@@ -184,9 +184,9 @@ footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .chain{flex-direction:column}.chain .blk{flex:0 0 auto}
 .link-line{flex:0 0 26px;width:2px;height:26px;margin:0 auto;background:linear-gradient(180deg,rgba(76,242,126,.15),rgba(76,242,126,.7),rgba(76,242,126,.15))}
 .link-line::after{right:-3px;top:auto;bottom:-4px}}
-@media(max-width:600px){.wrap{padding:0 18px}.nav{padding:8px 8px 8px 14px;gap:8px}.brand{gap:10px}.brand svg{width:44px;height:42px}.brand span{font-size:18px}
+@media(max-width:600px){.wrap{padding:0 18px}.nav{padding:8px 8px 8px 14px;gap:8px}.brand{gap:10px}.brand svg{width:40px;height:38px}.brand span{font-size:17px}
 .nav-right{gap:8px}.lang button{padding:5px 9px}.menu-btn{width:42px;height:42px}.nav-wrap{padding-top:12px}}
-@media(max-width:340px){.brand span{font-size:14px;letter-spacing:.02em}.brand svg{width:36px;height:34px}.brand{gap:8px}.lang button{padding:5px 6px}.menu-btn{width:38px;height:38px}.nav{padding-left:10px}}
+@media(max-width:340px){.brand span{font-size:14px;letter-spacing:.02em}.brand svg{width:32px;height:30px}.brand{gap:8px}.lang button{padding:5px 6px}.menu-btn{width:38px;height:38px}.nav{padding-left:10px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 """
 
