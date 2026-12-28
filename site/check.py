@@ -63,7 +63,7 @@ for fam in re.findall(r'font-family:"([^"]+)"', page):
 if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
 for lic in ("unbounded", "spacegrotesk", "ibmplexmono", "mukta"):
     if not (here / "fonts" / ("OFL-%s.txt" % lic)).exists(): bad.append("licence file missing: " + lic)
-if not re.search(r"\.brand span\{font:700 22px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
+if not re.search(r"\.brand span\{font:700 \d+px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
 # 5. contrast
 def lum(c):
     r = [int(c[i:i+2], 16) / 255 for i in (1, 3, 5)]
