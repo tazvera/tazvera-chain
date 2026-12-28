@@ -68,7 +68,7 @@ FACES = lib.font_faces()
 CSS = FACES + """
 :root{__VARS__}
 *{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:smooth;color-scheme:dark;-webkit-text-size-adjust:100%}
-body{background:linear-gradient(180deg,#050806 0%,#0C3326 30%,#050806 55%,#0E3B2E 80%,#1B7A5C 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+body{background:linear-gradient(180deg,var(--bg) 0%,#0C3326 30%,var(--bg) 55%,var(--emerald) 80%,#1B7A5C 100%);color:var(--white);font:500 17px/1.6 var(--sans);min-height:100vh;overflow-x:hidden;-webkit-font-smoothing:antialiased}
 :root:not([data-lang="hi"]) [lang="hi"],:root[data-lang="hi"] [lang="en"]{display:none}
 a{color:inherit;text-decoration:none}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
 a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var(--orange);outline-offset:3px}
