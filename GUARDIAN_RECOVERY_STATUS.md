@@ -29,8 +29,8 @@ Both are written down here so nobody builds the second one by accident on top of
 2. ~~Request expiry.~~ **Done in v9.3 (protocol 3):** a vote counts for `VOTE_EXPIRY_BLOCKS` = 1000 blocks and is then
    dropped; its height is in the state root. (The papers' separate expiry height on the whole request is not needed
    for fund migration: the 300-block delay already bounds an agreed recovery.)
-3. **Proof of possession of the veto key.** The veto is just an address; the chain cannot check that anyone holds it.
-   A veto address nobody controls means nobody can cancel.
+3. ~~Proof of possession of the veto key.~~ **Done in #220:** a newly named veto key has no power until it sends
+   `AcceptVeto` (kind 8), signed by itself. See "Veto key acceptance" below for what that does and does not prove.
 4. **Fixed 3 guardians / 2-of-3.** The code allows 1–5 with any threshold.
 5. **Separate finalize transaction.** Recovery runs automatically at the ready height in `begin_block`.
 
