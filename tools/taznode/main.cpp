@@ -1524,14 +1524,19 @@ int main(int argc, char** argv) {
                     std::unique_lock<std::shared_mutex> writing(chain_lock);
                     consensus->tick(consensus_clock());
                 }
+                // The phase timers are driven from this loop, so one slow validator must not hold it: a dial that
+                // waits seconds for a handshake makes a round time out late. Dialling gets a small budget per
+                // tick; a validator that is not reached inside it is tried again on a later tick.
+                const auto dial_budget = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
                 for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
                     if (std::chrono::steady_clock::now() < next_dial[d]) continue;
+                    if (std::chrono::steady_clock::now() >= dial_budget) break;
                     taz::Socket socket;
                     std::string dial_err;
                     bool dial_ok = false;
                     if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
                         taz::PlainTransport transport(socket);
-                        dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + std::chrono::seconds(3), consensus_dial[d].first);
+                        dial_ok = handle_peer(transport, true, dial_budget, consensus_dial[d].first);
                     }
                     next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
                     {
