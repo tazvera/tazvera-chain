@@ -1519,25 +1519,26 @@ int main(int argc, char** argv) {
             // Consensus: a short tick for the timers, and every configured validator is dialled about five times a second.
             auto next_consensus_tick = std::chrono::steady_clock::now();
             std::vector<std::chrono::steady_clock::time_point> next_dial(consensus_dial.size(), std::chrono::steady_clock::now());
+            // The phase timers are driven from this loop, so one slow validator must not hold it: a dial that
+            // waits seconds for a handshake makes a round time out late. A validator that answered last time
+            // keeps the full three seconds for its handshake; one that did not is given a short deadline until
+            // it answers again, so a silent peer costs the loop a fraction of a round instead of a whole one.
+            std::vector<std::chrono::milliseconds> dial_timeout(consensus_dial.size(), std::chrono::milliseconds(3000));
             auto consensus_tick = [&]() {
                 {
                     std::unique_lock<std::shared_mutex> writing(chain_lock);
                     consensus->tick(consensus_clock());
                 }
-                // The phase timers are driven from this loop, so one slow validator must not hold it: a dial that
-                // waits seconds for a handshake makes a round time out late. Dialling gets a small budget per
-                // tick; a validator that is not reached inside it is tried again on a later tick.
-                const auto dial_budget = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
                 for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
                     if (std::chrono::steady_clock::now() < next_dial[d]) continue;
-                    if (std::chrono::steady_clock::now() >= dial_budget) break;
                     taz::Socket socket;
                     std::string dial_err;
                     bool dial_ok = false;
                     if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
                         taz::PlainTransport transport(socket);
-                        dial_ok = handle_peer(transport, true, dial_budget, consensus_dial[d].first);
+                        dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + dial_timeout[d], consensus_dial[d].first);
                     }
+                    dial_timeout[d] = dial_ok ? std::chrono::milliseconds(3000) : std::chrono::milliseconds(250);
                     next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
                     {
                         std::unique_lock<std::shared_mutex> writing(chain_lock);
