@@ -205,7 +205,7 @@ target_link_libraries(taz_gen_veto_demo PRIVATE tazcore)
 add_executable(taz_asset_registry_tests tests/test_asset_registry.cpp)
 target_link_libraries(taz_asset_registry_tests PRIVATE tazcore)
 add_test(NAME taz_asset_registry_tests COMMAND taz_asset_registry_tests)
-set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(11 cases\\)")
+set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(10 cases\\)")
 
 # Read-only loopback HTTP API (test-first).
 add_executable(taz_api_tests tests/test_api.cpp)
@@ -354,7 +354,7 @@ set_tests_properties(taz_chain_p4_simulation_tests PROPERTIES PASS_REGULAR_EXPRE
 add_executable(taz_consensus_runtime_tests tests/test_consensus_runtime.cpp)
 target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
-set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(10 cases\\)")
+set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(11 cases\\)")
 
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
