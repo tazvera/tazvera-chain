@@ -501,7 +501,15 @@ struct ConsensusRuntime::Impl {
             const ChainResult fin = chain.finalize_tip(cert);
             if (!fin.ok) return fail(why, "certificate for the tip refused: " + fin.error);
             last_cert = cert;
-            if (cfg.persist_chain) { std::string e; (void)cfg.persist_chain(&e); }
+            if (cfg.persist_chain) {
+                std::string e;
+                if (!cfg.persist_chain(&e)) {
+                    stopped = true;
+                    const std::string detail = e.empty() ? "unknown persistence error" : e;
+                    log("consensus: cannot persist received tip certificate: " + detail);
+                    return fail(why, "cannot persist received tip certificate: " + detail);
+                }
+            }
             log("consensus: received certificate for the tip, height=" + std::to_string(cert.height) + " finalized=" + std::to_string(chain.finalized_height()));
             return true;
         }
@@ -565,6 +573,7 @@ void ConsensusRuntime::tick(const ConsensusClock& clock) {
 bool ConsensusRuntime::on_message(std::uint8_t type, const std::string& payload, const PubKey& peer, const ConsensusClock& clock,
                                   std::string* why) {
     if (!started_) return fail(why, "consensus is not running");
+    if (impl_->stopped) return fail(why, "consensus is stopped after a persistence failure");
     impl_->clock = clock;
     if (!impl_->is_validator(peer)) return fail(why, "the peer is not one of the chain's validators");
     bool ok = false;
