@@ -76,6 +76,12 @@ add_test(NAME taznode_help COMMAND taznode --help)
 
 # v9.0: drive the real binary as a process — create a chain, load it with the right pin, refuse a wrong,
 # malformed or missing pin. The library test proves the function; this proves the program.
+add_executable(taz_node_numeric_args_tests tests/test_node_numeric_args.cpp)
+target_link_libraries(taz_node_numeric_args_tests PRIVATE tazcore)
+target_compile_definitions(taz_node_numeric_args_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
+add_dependencies(taz_node_numeric_args_tests taznode)
+add_test(NAME taz_node_numeric_args_tests COMMAND taz_node_numeric_args_tests)
+
 add_executable(taz_node_binary_tests tests/test_node_binary.cpp)
 target_link_libraries(taz_node_binary_tests PRIVATE tazcore)
 target_compile_definitions(taz_node_binary_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")

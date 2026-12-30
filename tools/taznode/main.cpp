@@ -235,11 +235,16 @@ bool sign_transaction(taz::Transaction& tx, const taz::PrivKey& sk, const taz::P
 }
 
 bool parse_amount(const std::string& s, taz::Amount& out) {
-    if (s.empty() || s.size() > 19) return false;
+    // uint64_t has 20 decimal digits. Check each multiply/add before performing it so the
+    // full representable range is accepted and values above it are rejected without wraparound.
+    if (s.empty() || s.size() > 20) return false;
+    constexpr taz::Amount max_value = std::numeric_limits<taz::Amount>::max();
     taz::Amount v = 0;
     for (char c : s) {
         if (c < '0' || c > '9') return false;
-        v = v * 10 + static_cast<taz::Amount>(c - '0');
+        const taz::Amount digit = static_cast<taz::Amount>(c - '0');
+        if (v > (max_value - digit) / 10) return false;
+        v = v * 10 + digit;
     }
     out = v;
     return true;
