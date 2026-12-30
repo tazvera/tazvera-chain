@@ -626,11 +626,11 @@ int main(int argc, char** argv) {
         std::cerr << "taznode: " << (err.empty() ? r.error : err) << "\n";
         return 3;                                   // refused: wrong chain, unreadable file, or no pin
     }
-    // A protocol-4 chain needs a certificate on every block, and this build has no consensus loop to make one: say so
-    // now, instead of failing later inside a block-making call.
+    // These one-shot/producer modes do not run the validator consensus path. Protocol-4 blocks must be
+    // proposed and committed by the --serve runtime, never written directly by a CLI shortcut.
     if (chain.protocol4() && (production_asked || seen_produce_every)) {
-        std::cerr << "taznode: this is a protocol-4 chain (it has a validator set) and this build cannot make protocol-4 blocks yet "
-                     "(no consensus loop): --transfer, --register-asset, --transfer-asset and --produce-every are refused\n";
+        std::cerr << "taznode: protocol-4 blocks must be produced through the validator consensus runtime; "
+                     "one-shot production and --produce-every are refused\n";
         return 3;
     }
 
