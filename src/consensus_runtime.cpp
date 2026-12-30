@@ -572,6 +572,7 @@ void ConsensusRuntime::tick(const ConsensusClock& clock) {
 bool ConsensusRuntime::on_message(std::uint8_t type, const std::string& payload, const PubKey& peer, const ConsensusClock& clock,
                                   std::string* why) {
     if (!started_) return fail(why, "consensus is not running");
+    if (impl_->stopped) return fail(why, "consensus is stopped after a persistence failure");
     impl_->clock = clock;
     if (!impl_->is_validator(peer)) return fail(why, "the peer is not one of the chain's validators");
     bool ok = false;
