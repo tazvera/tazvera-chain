@@ -505,7 +505,14 @@ struct ConsensusRuntime::Impl {
             const ChainResult fin = chain.finalize_tip(cert);
             if (!fin.ok) return fail(why, "certificate for the tip refused: " + fin.error);
             last_cert = cert;
-            if (cfg.persist_chain) { std::string e; (void)cfg.persist_chain(&e); }
+            if (cfg.persist_chain) {
+                std::string e;
+                if (!cfg.persist_chain(&e)) {
+                    log("consensus: cannot persist the chain after receiving its tip certificate: " + e);
+                    stopped = true;
+                    return fail(why, "consensus stopped after chain persistence failure");
+                }
+            }
             log("consensus: received certificate for the tip, height=" + std::to_string(cert.height) + " finalized=" + std::to_string(chain.finalized_height()));
             return true;
         }
