@@ -112,7 +112,7 @@ int main() {
         rejected(" --produce-every 1",
                  "this chain declares producers, so --produce-every needs --key-file");
         const std::string outsider = dir + "/outsider.key";
-        write_text(outsider, to_hex(sko) + "\\n" + to_hex(pko) + "\\n");
+        write_text(outsider, to_hex(sko) + "\n" + to_hex(pko) + "\n");
         rejected(" --produce-every 1 --key-file " + q(outsider),
                  "the key in --key-file is not one of this chain's declared producers");
     }
