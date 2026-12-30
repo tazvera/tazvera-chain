@@ -356,6 +356,13 @@ target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
 set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(5 cases\\)")
 
+# Protocol-4 runtime message-admission regression matrix: authenticated relays, signer slots,
+# equivocation, chain/genesis binding, replay windows, NIL votes, and malformed envelopes.
+add_executable(taz_consensus_runtime_admission_tests tests/test_consensus_runtime_admission.cpp)
+target_link_libraries(taz_consensus_runtime_admission_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_runtime_admission_tests COMMAND taz_consensus_runtime_admission_tests)
+set_tests_properties(taz_consensus_runtime_admission_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime admission tests: all passed \\(12 cases\\)")
+
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_validator_set_tests COMMAND taz_consensus_validator_set_tests)
