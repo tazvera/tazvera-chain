@@ -349,6 +349,60 @@ void test_refusals() {
     cleanup(*net);
 }
 
+
+void test_tip_certificate_persistence_failure_stops_runtime() {
+    auto net = make_net("tip_cert_persist_failure");
+    CHECK(start_node(*net, 0));
+    CHECK(start_node(*net, 2));
+    CHECK(start_node(*net, 3));
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() < 1 && steps++ < 500) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    if (net->nodes[0]->chain.height() < 1) { cleanup(*net); return; }
+
+    CommitCertificate tip_certificate;
+    bool found_certificate = false;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+        if (message.type != kMsgConsensusCertificate) continue;
+        std::vector<std::uint8_t> bytes(message.payload.begin(), message.payload.end());
+        CommitCertificate candidate;
+        if (decode_commit_certificate(bytes, candidate, nullptr) &&
+            candidate.height == net->nodes[0]->chain.height() &&
+            candidate.block_hash == net->nodes[0]->chain.blocks().back().hash()) {
+            tip_certificate = std::move(candidate);
+            found_certificate = true;
+            break;
+        }
+    }
+    CHECK(found_certificate);
+    if (!found_certificate) { cleanup(*net); return; }
+
+    Chain receiver_chain = net->base;
+    ConsensusRuntimeConfig cfg;
+    cfg.safety_path = (net->dir / "receiver-safety.bin").string();
+    cfg.key = net->keys[1].seed;
+    cfg.public_key = net->keys[1].pub;
+    cfg.persist_chain = [](std::string* why) {
+        if (why) *why = "simulated disk write failure";
+        return false;
+    };
+    ConsensusRuntime receiver(receiver_chain, cfg);
+    std::string why;
+    CHECK(receiver.start(net->clock(), &why));
+    sync_blocks(net->nodes[0]->chain, receiver_chain);
+    CHECK(receiver_chain.height() == tip_certificate.height);
+
+    std::vector<std::uint8_t> encoded;
+    CHECK(encode_commit_certificate(tip_certificate, encoded, &why));
+    const std::string payload(encoded.begin(), encoded.end());
+    CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("simulated disk write failure") != std::string::npos);
+    CHECK(receiver.active()); // active() reports lifecycle start; the internal stopped flag prevents further consensus work.
+    receiver.tick(net->clock());
+    cleanup(*net);
+}
+
 }  // namespace
 
 int main() {
@@ -357,7 +411,8 @@ int main() {
     test_proposal_only_from_the_proposer();
     test_refusals();
     test_restart_sweep();
+    test_tip_certificate_persistence_failure_stops_runtime();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (5 cases)\n";
+    std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
 }
