@@ -145,6 +145,8 @@ std::optional<std::string> validate_tx_shape(const Transaction& tx) {
             if (tx.owner != tx.from) return "an asset can only be registered by its owner, in the owner's own name";
             if (tx.asset_kind < static_cast<std::uint8_t>(AssetKind::Land) || tx.asset_kind > static_cast<std::uint8_t>(AssetKind::Other))
                 return "asset_kind must be 1 (land), 2 (vehicle), 3 (invoice) or 4 (other)";
+            if (tx.doc_hash == Hash32{})
+                return "doc_hash must not be zero";
             return std::nullopt;
         case TxKind::TransferAsset:
             if (tx.amount != 0 || !no_safety_fields || !no_new_owner || !no_guardians) return "unused fields must be zero in an asset transfer";
