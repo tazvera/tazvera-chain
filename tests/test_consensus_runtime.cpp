@@ -311,6 +311,36 @@ void test_proposal_only_from_the_proposer() {
 }
 
 // --- 5 ---------------------------------------------------------------------------------------------------------------
+void test_runtime_stops_when_vote_cannot_be_persisted() {
+    auto net = make_net("vote_persist_failure");
+    CHECK(start_node(*net, 0)); // validator 0 proposes height 1, round 0
+    CHECK(start_node(*net, 3)); // validator 3 waits for the proposal
+
+    std::string proposal_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox())
+        if (message.type == kMsgConsensusProposal) proposal_payload = message.payload;
+    CHECK(!proposal_payload.empty());
+
+    // Keep the safety-store lock, but make its destination impossible to replace. This forces the
+    // next durable vote write to fail without relying on OS-specific permission behavior.
+    Node& receiver = *net->nodes[3];
+    std::error_code ec;
+    fs::remove(receiver.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(receiver.safety_path, ec);
+    CHECK(!ec);
+
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(!receiver.rt->safety_record().has_prevote);
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -356,8 +386,9 @@ int main() {
     test_three_of_four_with_round_change();
     test_proposal_only_from_the_proposer();
     test_refusals();
+    test_runtime_stops_when_vote_cannot_be_persisted();
     test_restart_sweep();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (5 cases)\n";
+    std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
 }
