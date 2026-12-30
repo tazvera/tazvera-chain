@@ -316,6 +316,10 @@ void test_runtime_stops_when_vote_cannot_be_persisted() {
     CHECK(start_node(*net, 0)); // validator 0 proposes height 1, round 0
     CHECK(start_node(*net, 3)); // validator 3 waits for the proposal
 
+    // Advance the proposer clock so the runtime emits its initial proposal before inspecting the outbox.
+    net->ms += 100;
+    net->nodes[0]->rt->tick(net->clock());
+
     std::string proposal_payload;
     for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox())
         if (message.type == kMsgConsensusProposal) proposal_payload = message.payload;
