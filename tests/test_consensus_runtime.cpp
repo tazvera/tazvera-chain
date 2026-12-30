@@ -341,6 +341,50 @@ void test_runtime_stops_when_vote_cannot_be_persisted() {
     cleanup(*net);
 }
 
+void test_runtime_stops_when_commit_record_cannot_be_persisted() {
+    auto net = make_net("commit_record_persist_failure");
+    for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() < 1 && steps++ < 1000) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+
+    std::string proposal_payload;
+    std::string certificate_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+        if (message.type == kMsgConsensusProposal) proposal_payload = message.payload;
+        if (message.type == kMsgConsensusCertificate) certificate_payload = message.payload;
+    }
+    CHECK(!proposal_payload.empty());
+    CHECK(!certificate_payload.empty());
+
+    Node& receiver = *net->nodes[3];
+    CHECK(start_node(*net, 3));
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.rt->safety_record().has_prevote);
+
+    // Make the safety-record destination unreplaceable after startup. The valid commit certificate
+    // will reach mark_height_committed(), where durable persistence must succeed before chain mutation.
+    std::error_code ec;
+    fs::remove(receiver.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(receiver.safety_path, ec);
+    CHECK(!ec);
+
+    why.clear();
+    CHECK(receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.chain.height() == 0);
+    CHECK(!receiver.rt->safety_record().height_committed);
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -387,8 +431,9 @@ int main() {
     test_proposal_only_from_the_proposer();
     test_refusals();
     test_runtime_stops_when_vote_cannot_be_persisted();
+    test_runtime_stops_when_commit_record_cannot_be_persisted();
     test_restart_sweep();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (6 cases)\n";
+    std::cout << "consensus runtime tests: all passed (7 cases)\n";
     return 0;
 }
