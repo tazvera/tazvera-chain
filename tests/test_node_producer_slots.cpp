@@ -87,6 +87,36 @@ int main() {
     };
     const std::int64_t parent = start - 5;
 
+    // CLI guardrails: malformed production settings must fail before opening a listener or
+    // changing the persisted chain. These cases protect the operator-facing safety boundary.
+    {
+        const std::string chain = dir + "/cli-guards.json";
+        const std::string pin = make(chain, 8);
+        const std::string before = slurp(chain);
+        const std::string serve = " --chain " + q(chain) + " --expect-genesis " + pin +
+                                  " --serve " + std::to_string(free_port());
+        auto rejected = [&](const std::string& args, const std::string& diagnostic) {
+            const std::string log = dir + "/cli-" + std::to_string(failures) + ".log";
+            CHECK(run(exe + serve + args + " > " + q(log) + " 2>&1") == 2);
+            CHECK(slurp(log).find(diagnostic) != std::string::npos);
+            CHECK(slurp(chain) == before);  // validation is fail-closed and side-effect free
+        };
+        rejected(" --produce-every 0 --key-file " + q(key_b),
+                 "--produce-every must be between 1 and 3600 seconds");
+        rejected(" --produce-every 3601 --key-file " + q(key_b),
+                 "--produce-every must be between 1 and 3600 seconds");
+        rejected(" --produce-every 1x --key-file " + q(key_b),
+                 "--produce-every must be between 1 and 3600 seconds");
+        rejected(" --produce-every 1 --produce-every 2 --key-file " + q(key_b),
+                 "--produce-every was given twice");
+        rejected(" --produce-every 1",
+                 "this chain declares producers, so --produce-every needs --key-file");
+        const std::string outsider = dir + "/outsider.key";
+        write_text(outsider, to_hex(sko) + "\\n" + to_hex(pko) + "\\n");
+        rejected(" --produce-every 1 --key-file " + q(outsider),
+                 "the key in --key-file is not one of this chain's declared producers");
+    }
+
     // 1. with slots (8 s), B makes height 3 once A's turn is 8 s old, and then goes on as the chain's only producer
     {
         const std::string chain = dir + "/slots.json", log = dir + "/slots.log";
