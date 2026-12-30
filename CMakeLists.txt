@@ -364,4 +364,4 @@ add_test(NAME taz_consensus_validator_set_tests COMMAND taz_consensus_validator_
 add_executable(taz_consensus_validator_set_atomicity_tests tests/test_consensus_validator_set_atomicity.cpp)
 target_link_libraries(taz_consensus_validator_set_atomicity_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_validator_set_atomicity_tests COMMAND taz_consensus_validator_set_atomicity_tests)
-set_tests_properties(taz_consensus_validator_set_atomicity_tests PROPERTIES PASS_REGULAR_EXPRESSION "validator manifest atomicity tests: all passed (19 cases)")
+set_tests_properties(taz_consensus_validator_set_atomicity_tests PROPERTIES PASS_REGULAR_EXPRESSION "validator manifest atomicity tests: all passed \\(19 cases\\)")
