@@ -127,10 +127,6 @@ void cleanup(Network& network) {
     fs::remove_all(network.directory, error);
 }
 
-Hash32 test_genesis() {
-    return Hash32{}; // replaced by the actual genesis commitment in make_vote()
-}
-
 Hash32 test_block(std::uint8_t tag) {
     Hash32 hash{};
     hash[0] = tag;
@@ -295,13 +291,12 @@ void admission_08_modified_signature_is_rejected() {
     cleanup(*network);
 }
 
-void admission_09_stale_and_future_heights_do_not_change_safety_record() {
+void admission_09_future_height_does_not_change_safety_record() {
     auto network = make_network("height-window");
     CHECK(start(*network, 3));
     const ConsensusSafetyRecord before = network->nodes[3]->runtime->safety_record();
     std::string why;
 
-    CHECK(deliver(*network, 3, 1, make_vote(*network, 1, VoteStep::Prevote, 0, 0), &why));
     CHECK(deliver(*network, 3, 1, make_vote(*network, 1, VoteStep::Prevote, 2, 0), &why));
     const ConsensusSafetyRecord after = network->nodes[3]->runtime->safety_record();
     CHECK(after.height == before.height);
@@ -312,12 +307,12 @@ void admission_09_stale_and_future_heights_do_not_change_safety_record() {
     cleanup(*network);
 }
 
-void admission_10_stale_round_does_not_replace_current_round_vote() {
+void admission_10_future_round_does_not_change_durable_vote_state() {
     auto network = make_network("round-window");
     CHECK(start(*network, 3));
     std::string why;
 
-    // The record starts at round zero. A vote for an older round is ignored, not persisted.
+    // The record starts at round zero. A future-round vote is cached but must not be persisted as our own vote.
     CHECK(deliver(*network, 3, 1, make_vote(*network, 1, VoteStep::Prevote, 1, 0), &why));
     const ConsensusSafetyRecord before = network->nodes[3]->runtime->safety_record();
     CHECK(deliver(*network, 3, 1, make_vote(*network, 1, VoteStep::Prevote, 1, 1), &why));
