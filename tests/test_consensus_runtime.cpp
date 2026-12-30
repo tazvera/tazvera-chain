@@ -378,6 +378,7 @@ void test_tip_certificate_persistence_failure_stops_runtime() {
     CHECK(found_certificate);
     if (!found_certificate) { cleanup(*net); return; }
 
+    {
     Chain receiver_chain = net->base;
     ConsensusRuntimeConfig cfg;
     cfg.safety_path = (net->dir / "receiver-safety.bin").string();
@@ -400,6 +401,7 @@ void test_tip_certificate_persistence_failure_stops_runtime() {
     CHECK(why.find("simulated disk write failure") != std::string::npos);
     CHECK(receiver.active()); // active() reports lifecycle start; the internal stopped flag prevents further consensus work.
     receiver.tick(net->clock());
+    }
     cleanup(*net);
 }
 
