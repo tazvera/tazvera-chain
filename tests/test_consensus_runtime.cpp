@@ -44,6 +44,7 @@ struct Node {
     Key key;
     std::string chain_path, safety_path;
     bool up = false;
+    bool fail_chain_persist = false;
     std::uint64_t saved_height = 0;   // chain height at the last write to the chain file
 };
 
@@ -92,6 +93,7 @@ bool start_node(Net& net, std::size_t i, std::string* why = nullptr) {
     Node* self = &n;
     Net* world = &net;
     cfg.persist_chain = [self, world](std::string* e) {
+        if (self->fail_chain_persist) { if (e) *e = "simulated chain persistence failure"; return false; }
         // A new block is going to the chain file: the record must already say that height is committed (durable first).
         if (self->rt && self->chain.height() > self->saved_height && self->chain.height() == self->rt->safety_record().height &&
             !self->rt->safety_record().height_committed)
@@ -311,6 +313,40 @@ void test_proposal_only_from_the_proposer() {
 }
 
 // --- 5 ---------------------------------------------------------------------------------------------------------------
+void test_received_tip_certificate_persistence_failure() {
+    auto net = make_net("received_cert_persist_failure");
+    CHECK(start_node(*net, 0));
+    CHECK(start_node(*net, 1));
+    CHECK(start_node(*net, 2));
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() < 1 && steps++ < 2000) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+
+    std::string certificate_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox())
+        if (message.type == kMsgConsensusCertificate) certificate_payload = message.payload;
+    CHECK(!certificate_payload.empty());
+
+    Node& receiver = *net->nodes[3];
+    sync_blocks(net->nodes[0]->chain, receiver.chain);
+    CHECK(receiver.chain.height() == net->nodes[0]->chain.height());
+    CHECK(start_node(*net, 3));
+    receiver.fail_chain_persist = true;
+
+    std::string why;
+    CHECK(!receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("simulated chain persistence failure") != std::string::npos);
+    CHECK(receiver.chain.finalized_height() == receiver.chain.height());
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
+// --- 5 ---------------------------------------------------------------------------------------------------------------
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -356,8 +392,9 @@ int main() {
     test_three_of_four_with_round_change();
     test_proposal_only_from_the_proposer();
     test_refusals();
+    test_received_tip_certificate_persistence_failure();
     test_restart_sweep();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (5 cases)\n";
+    std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
 }
