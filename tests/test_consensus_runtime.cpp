@@ -379,30 +379,30 @@ void test_tip_certificate_persistence_failure_stops_runtime() {
     if (!found_certificate) { cleanup(*net); return; }
 
     {
-    Chain receiver_chain = net->base;
-    ConsensusRuntimeConfig cfg;
-    cfg.safety_path = (net->dir / "receiver-safety.bin").string();
-    cfg.key = net->keys[1].seed;
-    cfg.public_key = net->keys[1].pub;
-    cfg.persist_chain = [](std::string* why) {
-        if (why) *why = "simulated disk write failure";
-        return false;
-    };
-    ConsensusRuntime receiver(receiver_chain, cfg);
-    std::string why;
-    CHECK(receiver.start(net->clock(), &why));
-    sync_blocks(net->nodes[0]->chain, receiver_chain);
-    CHECK(receiver_chain.height() == tip_certificate.height);
+        Chain receiver_chain = net->base;
+        ConsensusRuntimeConfig cfg;
+        cfg.safety_path = (net->dir / "receiver-safety.bin").string();
+        cfg.key = net->keys[1].seed;
+        cfg.public_key = net->keys[1].pub;
+        cfg.persist_chain = [](std::string* why) {
+            if (why) *why = "simulated disk write failure";
+            return false;
+        };
+        ConsensusRuntime receiver(receiver_chain, cfg);
+        std::string why;
+        CHECK(receiver.start(net->clock(), &why));
+        sync_blocks(net->nodes[0]->chain, receiver_chain);
+        CHECK(receiver_chain.height() == tip_certificate.height);
 
-    std::vector<std::uint8_t> encoded;
-    CHECK(encode_commit_certificate(tip_certificate, encoded, &why));
-    const std::string payload(encoded.begin(), encoded.end());
-    CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
-    CHECK(why.find("simulated disk write failure") != std::string::npos);
-    why.clear();
-    CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
-    CHECK(why.find("stopped after a persistence failure") != std::string::npos);
-    receiver.tick(net->clock());
+        std::vector<std::uint8_t> encoded;
+        CHECK(encode_commit_certificate(tip_certificate, encoded, &why));
+        const std::string payload(encoded.begin(), encoded.end());
+        CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
+        CHECK(why.find("simulated disk write failure") != std::string::npos);
+        why.clear();
+        CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
+        CHECK(why.find("stopped after a persistence failure") != std::string::npos);
+        receiver.tick(net->clock());
     }
     cleanup(*net);
 }
