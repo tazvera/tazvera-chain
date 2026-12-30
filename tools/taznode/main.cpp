@@ -1527,7 +1527,7 @@ int main(int argc, char** argv) {
                 // The phase timers are driven from this loop, so one slow validator must not hold it: a dial that
                 // waits seconds for a handshake makes a round time out late. Dialling gets a small budget per
                 // tick; a validator that is not reached inside it is tried again on a later tick.
-                const auto dial_budget = std::chrono::steady_clock::now() + std::chrono::milliseconds(250);
+                const auto dial_budget = std::chrono::steady_clock::now() + std::chrono::milliseconds(1000);
                 for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
                     if (std::chrono::steady_clock::now() < next_dial[d]) continue;
                     if (std::chrono::steady_clock::now() >= dial_budget) break;
