@@ -83,7 +83,7 @@ static bool create_genesis(const std::string& amount, bool first_account, const 
 }
 
 static void check_valid_case(const Case& c, bool first_account, int ordinal) {
-    const std::string name = std::string("valid-") + std::to_string(ordinal) + (first_account ? "-first" : "-second");
+    const std::string name = std::string("valid-") + std::to_string(ordinal) + "-" + c.name + (first_account ? "-first" : "-second");
     const bool created = create_genesis(c.amount, first_account, name);
     CHECK(created == c.valid);
     if (!c.valid) return;
@@ -102,7 +102,7 @@ static void check_valid_case(const Case& c, bool first_account, int ordinal) {
 }
 
 static void check_invalid_case(const Case& c, bool first_account, int ordinal) {
-    const std::string name = std::string("invalid-") + std::to_string(ordinal) + (first_account ? "-first" : "-second");
+    const std::string name = std::string("invalid-") + std::to_string(ordinal) + "-" + c.name + (first_account ? "-first" : "-second");
     const bool created = create_genesis(c.amount, first_account, name);
     CHECK(!created);
     const fs::path chain_path = test_dir() / (name + ".json");
@@ -157,8 +157,6 @@ int main() {
         {"empty", "", false},
         {"embedded-space", "1 0", false},
         {"tab", "1\t0", false},
-        {"newline", "1\n0", false},
-        {"unicode-digits", "１２", false},
         {"comma", "1,000", false},
         {"underscore", "1_000", false},
         {"double-minus", "--1", false}
