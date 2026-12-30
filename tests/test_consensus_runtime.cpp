@@ -349,6 +349,44 @@ void test_refusals() {
     cleanup(*net);
 }
 
+void test_tip_certificate_persistence_failure() {
+    auto net = make_net("tip_persist_failure");
+    for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
+    int steps = 0;
+    while (!all_up_reached(*net, 3) && steps++ < 600) step(*net);
+    CHECK(all_up_reached(*net, 3));
+
+    std::string certificate_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+        if (message.type == kMsgConsensusCertificate) certificate_payload = message.payload;
+    }
+    CHECK(!certificate_payload.empty());
+
+    // Rebuild the same tip without its finality metadata, then let a fresh validator learn the tip certificate.
+    Chain receiver_chain = net->base;
+    sync_blocks(net->nodes[0]->chain, receiver_chain);
+    CHECK(receiver_chain.height() == 3);
+    ConsensusRuntimeConfig cfg;
+    cfg.safety_path = (net->dir / "receiver-safety.bin").string();
+    cfg.key = net->keys[0].seed;
+    cfg.public_key = net->keys[0].pub;
+    bool persist_called = false;
+    cfg.persist_chain = [&persist_called](std::string* error) {
+        persist_called = true;
+        if (error) *error = "simulated disk failure";
+        return false;
+    };
+    {
+        ConsensusRuntime receiver(receiver_chain, cfg);
+        std::string why;
+        CHECK(receiver.start(net->clock(), &why));
+        CHECK(!receiver.on_message(kMsgConsensusCertificate, certificate_payload, net->keys[1].pub, net->clock(), &why));
+        CHECK(persist_called);
+        CHECK(why.find("simulated disk failure") != std::string::npos);
+    }
+    cleanup(*net);
+}
+
 }  // namespace
 
 int main() {
@@ -357,7 +395,8 @@ int main() {
     test_proposal_only_from_the_proposer();
     test_refusals();
     test_restart_sweep();
+    test_tip_certificate_persistence_failure();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (5 cases)\n";
+    std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
 }
