@@ -399,7 +399,9 @@ void test_tip_certificate_persistence_failure_stops_runtime() {
     const std::string payload(encoded.begin(), encoded.end());
     CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
     CHECK(why.find("simulated disk write failure") != std::string::npos);
-    CHECK(receiver.active()); // active() reports lifecycle start; the internal stopped flag prevents further consensus work.
+    why.clear();
+    CHECK(!receiver.on_message(kMsgConsensusCertificate, payload, net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a persistence failure") != std::string::npos);
     receiver.tick(net->clock());
     }
     cleanup(*net);
