@@ -75,14 +75,10 @@ static bool create_genesis(const std::string& amount, bool first_account, const 
     const std::string first = first_account ? a + ":" + amount : a + ":0";
     const std::string second = first_account ? b + ":0" : b + ":" + amount;
     const std::string command = quote(TAZ_NODE_BINARY) + " --chain " + quote(chain.string()) +
-        " --init-genesis " + first + " --init-genesis " + second +
+        " --init-genesis " + quote(first) + " --init-genesis " + quote(second) +
         " > " + quote(log.string()) + " 2>&1";
     const int rc = run(command);
 
-    if (!std::string(amount).empty() && amount.find_first_not_of("0123456789") == std::string::npos) {
-        // A syntactically valid amount can still overflow the combined genesis supply.
-        // The caller marks such cases separately and checks only the process result.
-    }
     return rc == 0;
 }
 
@@ -122,8 +118,8 @@ static void check_supply_overflow(const std::string& first_amount, const std::st
     fs::remove(chain, ec);
     fs::remove(chain.string() + ".lock", ec);
     const std::string command = quote(TAZ_NODE_BINARY) + " --chain " + quote(chain.string()) +
-        " --init-genesis " + std::string(40, '1') + ":" + first_amount +
-        " --init-genesis " + std::string(40, '2') + ":" + second_amount +
+        " --init-genesis " + quote(std::string(40, '1') + ":" + first_amount) +
+        " --init-genesis " + quote(std::string(40, '2') + ":" + second_amount) +
         " > " + quote(log.string()) + " 2>&1";
     CHECK(run(command) == 2);
     CHECK(!fs::exists(chain));
