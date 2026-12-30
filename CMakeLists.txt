@@ -205,7 +205,7 @@ target_link_libraries(taz_gen_veto_demo PRIVATE tazcore)
 add_executable(taz_asset_registry_tests tests/test_asset_registry.cpp)
 target_link_libraries(taz_asset_registry_tests PRIVATE tazcore)
 add_test(NAME taz_asset_registry_tests COMMAND taz_asset_registry_tests)
-set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(10 cases\\)")
+set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(11 cases\\)")
 
 # Read-only loopback HTTP API (test-first).
 add_executable(taz_api_tests tests/test_api.cpp)
