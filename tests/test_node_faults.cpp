@@ -1,5 +1,16 @@
 // Slice 8 (docs/DESIGN-CONSENSUS.md): faults, restarts and partitions with four REAL taznode processes (POSIX only).
 // Every validator-to-validator link goes through a small TCP relay in this test, which can cut or delay it.
+//
+// Three tests, one per scenario:
+//   down  - one validator killed: the other three keep finalizing; a second one killed: the height stops (two of
+//           four is not a quorum); both come back and catch up; afterwards no height holds two different blocks and
+//           no validator ever released two votes for one (step, height, round).
+//   late  - every message to and from one validator arrives four seconds late, far past the one-second phase
+//           timeout: the other three must still finalize.
+//   split - a 2|2 partition: neither half finalizes; after healing all four move on and still no height holds two
+//           different blocks.
+//
+// Not covered here yet: a validator that answers WRONGLY, and old-round messages re-sent on purpose.
 #ifdef _WIN32
 #include <iostream>
 int main() { std::cout << "node fault tests: all passed (skipped on Windows)\n"; return 0; }
