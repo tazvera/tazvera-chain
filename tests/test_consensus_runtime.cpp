@@ -385,6 +385,30 @@ void test_runtime_stops_when_commit_record_cannot_be_persisted() {
     cleanup(*net);
 }
 
+void test_runtime_stops_when_round_advance_cannot_be_persisted() {
+    auto net = make_net("round_advance_persist_failure");
+    CHECK(start_node(*net, 3)); // validator 3 is not the height-1, round-0 proposer
+
+    Node& node = *net->nodes[3];
+    CHECK(node.rt->safety_record().round == 0);
+
+    // Force the next durable round update to fail after the proposal timeout.
+    std::error_code ec;
+    fs::remove(node.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(node.safety_path, ec);
+    CHECK(!ec);
+
+    net->ms += kTimeoutMs + 100;
+    node.rt->tick(net->clock());
+
+    CHECK(node.rt->safety_record().round == 0);
+    std::string why;
+    CHECK(!node.rt->on_message(99, "ignored", net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -432,8 +456,9 @@ int main() {
     test_refusals();
     test_runtime_stops_when_vote_cannot_be_persisted();
     test_runtime_stops_when_commit_record_cannot_be_persisted();
+    test_runtime_stops_when_round_advance_cannot_be_persisted();
     test_restart_sweep();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (7 cases)\n";
+    std::cout << "consensus runtime tests: all passed (8 cases)\n";
     return 0;
 }
