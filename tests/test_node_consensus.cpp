@@ -154,6 +154,13 @@ static std::pair<std::uint64_t, std::uint32_t> position_in(const std::string& lo
         const std::size_t at = line.find(key); if (at == std::string::npos) return false;
         out = std::strtoull(line.c_str() + at + key.size(), nullptr, 10); return true; };
     while (std::getline(in, line)) {
+        // A height taken from a peer by block sync ("height is now N") is this node's chain position too: a node
+        // that is behind never enters a round for those heights, so its log has no consensus line for them.
+        if (line.find("height is now ") != std::string::npos) {
+            std::uint64_t hh = 0;
+            if (number_after("height is now ", hh)) best = std::max(best, {hh, std::uint32_t{0}});
+            continue;
+        }
         if (line.find("consensus:") == std::string::npos) continue;
         std::uint64_t h = 0, r = 0;
         if (line.find("committed height=") != std::string::npos && number_after("height=", h)) { best = std::max(best, {h + 1, std::uint32_t{0}}); continue; }
