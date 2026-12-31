@@ -360,7 +360,7 @@ set_tests_properties(taz_chain_p4_simulation_tests PROPERTIES PASS_REGULAR_EXPRE
 add_executable(taz_consensus_runtime_tests tests/test_consensus_runtime.cpp)
 target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
-set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(5 cases\\)")
+set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(6 cases\\)")
 
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
