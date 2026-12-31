@@ -61,6 +61,8 @@ constexpr const char* kUsage =
     "  --transfer <a>:<n>        produce one block with a transfer from the key's address to <a>\n"
     "  --sign-transfer <a>:<n>   print signed transfer JSON for POST /tx, then stop (does not write the chain)\n"
     "  --sign-asset-transfer <id>:<a> print signed asset-transfer JSON for POST /tx, then stop (no chain write)\n"
+    "  --sign-accept-veto <account>  print a signed veto-acceptance JSON for POST /tx, then stop (no chain write):\n"
+    "                            the signer is the veto key that was offered, <account> is the account that offered it\n"
     "  --register-asset <k>:<h>  produce one block that registers an asset owned by the key's address:\n"
     "                            <k> = kind 1 land, 2 vehicle, 3 invoice, 4 other; <h> = 64 hex SHA-256 of the document\n"
     "                            (prints the asset id)\n"
@@ -291,7 +293,8 @@ int main(int argc, char** argv) {
     bool seen_peer = false;
     bool seen_chain = false, seen_pin = false, seen_key = false, seen_transfer = false, seen_api = false;
     bool seen_register = false, seen_transfer_asset = false;
-    bool seen_sign_transfer = false, seen_sign_asset_transfer = false;
+    bool seen_sign_transfer = false, seen_sign_asset_transfer = false, seen_sign_accept_veto = false;
+    std::string sign_accept_veto_spec;
     std::string new_key_file;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
@@ -412,6 +415,10 @@ int main(int argc, char** argv) {
             if (seen_sign_asset_transfer) return usage_error("--sign-asset-transfer was given twice");
             seen_sign_asset_transfer = true; sign_asset_transfer_spec = argv[++i]; continue;
         }
+        if (a == "--sign-accept-veto" && i + 1 < argc) {
+            if (seen_sign_accept_veto) return usage_error("--sign-accept-veto was given twice");
+            seen_sign_accept_veto = true; sign_accept_veto_spec = argv[++i]; continue;
+        }
         if (a == "--produce-every" && i + 1 < argc) {
             if (seen_produce_every) return usage_error("--produce-every was given twice");
             seen_produce_every = true; produce_every_text = argv[++i]; continue;
@@ -455,11 +462,11 @@ int main(int argc, char** argv) {
         return usage_error("--tls-server-name requires --peer together with --tls-ca");
     // Each one-shot action is exclusive: produce one block OR print one signed JSON transaction.
     const bool production_asked = seen_transfer || seen_register || seen_transfer_asset;
-    const bool signing_asked = seen_sign_transfer || seen_sign_asset_transfer;
+    const bool signing_asked = seen_sign_transfer || seen_sign_asset_transfer || seen_sign_accept_veto;
     const bool one_shot_asked = production_asked || signing_asked;
     if ((seen_transfer ? 1 : 0) + (seen_register ? 1 : 0) + (seen_transfer_asset ? 1 : 0) +
-        (seen_sign_transfer ? 1 : 0) + (seen_sign_asset_transfer ? 1 : 0) > 1)
-        return usage_error("choose exactly one of --transfer, --register-asset, --transfer-asset, --sign-transfer or --sign-asset-transfer");
+        (seen_sign_transfer ? 1 : 0) + (seen_sign_asset_transfer ? 1 : 0) + (seen_sign_accept_veto ? 1 : 0) > 1)
+        return usage_error("choose exactly one of --transfer, --register-asset, --transfer-asset, --sign-transfer, --sign-asset-transfer or --sign-accept-veto");
     if ((seen_producers || seen_slot_seconds) && init_specs.empty())
         return usage_error("--producers and --slot-seconds belong to --init-genesis: they are part of a new chain's genesis and cannot be changed later");
     if (seen_validators && init_specs.empty())
@@ -1666,7 +1673,8 @@ int main(int argc, char** argv) {
         const bool sign_only = signing_asked;
         const std::string& active_transfer_spec = seen_sign_transfer ? sign_transfer_spec : transfer_spec;
         const std::string& active_asset_transfer_spec = seen_sign_asset_transfer ? sign_asset_transfer_spec : transfer_asset_spec;
-        const char* what = transfer_requested ? (seen_sign_transfer ? "--sign-transfer" : "--transfer")
+        const char* what = seen_sign_accept_veto ? "--sign-accept-veto"
+                          : transfer_requested ? (seen_sign_transfer ? "--sign-transfer" : "--transfer")
                           : (seen_register ? "--register-asset" : (seen_sign_asset_transfer ? "--sign-asset-transfer" : "--transfer-asset"));
         if (key_file.empty()) return usage_error(std::string(what) + " needs --key-file: a transaction must be signed by its sender");
         // Everything that can be wrong with the arguments is checked before the key is read or the chain is touched.
@@ -1674,7 +1682,11 @@ int main(int argc, char** argv) {
         taz::Amount amount = 0;
         std::uint8_t asset_kind = 0;
         taz::Hash32 doc_or_asset{};   // --register-asset: the document hash; --transfer-asset: the asset id
-        if (transfer_requested) {
+        taz::Address veto_account{};  // --sign-accept-veto: the account that offered this key as its veto key
+        if (seen_sign_accept_veto) {
+            if (!parse_address(sign_accept_veto_spec, veto_account))
+                return usage_error("--sign-accept-veto wants the 40-hex address of the account that offered the veto key");
+        } else if (transfer_requested) {
             const std::size_t colon = active_transfer_spec.find(':');
             if (colon == std::string::npos) return usage_error(std::string(what) + " wants <address>:<amount>");
             if (!parse_address(active_transfer_spec.substr(0, colon), to)) return usage_error("the transfer address must be 40 hex characters");
@@ -1711,7 +1723,10 @@ int main(int argc, char** argv) {
         tx.fee = taz::FEE_TRANSFER_V1;
         tx.nonce = chain.state().nonce(from);
         tx.pubkey = pk;
-        if (transfer_requested) {
+        if (seen_sign_accept_veto) {
+            tx.kind = taz::TxKind::AcceptVeto;
+            tx.to = veto_account;            // the account that named this key; the chain checks the offer
+        } else if (transfer_requested) {
             tx.to = to;
             tx.amount = amount;
         } else if (seen_register) {
