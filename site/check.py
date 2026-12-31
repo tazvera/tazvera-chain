@@ -59,11 +59,15 @@ for u in urls:
     if not u.startswith("fonts/") or not (here / u).exists(): bad.append("font not in site/fonts: " + u)
 if re.search(r"https?://[^\"' )]*(fonts\.g|gstatic|typekit)", page): bad.append("font from an outside server")
 for fam in re.findall(r'font-family:"([^"]+)"', page):
-    if fam not in ("Space Grotesk", "Unbounded", "IBM Plex Mono", "Mukta"): bad.append("font family not agreed: " + fam)
+    if fam not in ("General Sans", "Clash Display", "Britney", "IBM Plex Mono", "Mukta"): bad.append("font family not agreed: " + fam)
 if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
-for lic in ("unbounded", "spacegrotesk", "ibmplexmono", "mukta"):
-    if not (here / "fonts" / ("OFL-%s.txt" % lic)).exists(): bad.append("licence file missing: " + lic)
-if not re.search(r"\.brand span\{font:700 \d+px/1 var\(--brand\)", page): bad.append("wordmark is not set in Unbounded")
+for lic in ("GeneralSans-ITF-FFL", "ClashDisplay-ITF-FFL", "Britney-ITF-FFL", "Mukta-OFL", "IBMPlexMono-OFL"):
+    if not (here / "fonts" / (lic + ".txt")).exists(): bad.append("licence file missing: " + lic)
+if not (here / "icons" / "LICENSE-Apache-2.0.txt").exists(): bad.append("icon licence missing")
+for svg in re.findall(r'<svg[^>]*class="icon".*?</svg>', page, re.S):
+    if not any(re.search(r'<path d="([^"]+)"', f.read_text()).group(1) in svg for f in (here / "icons").glob("*.svg")):
+        bad.append("icon not taken from site/icons")
+if not re.search(r"\.brand span\{font:700 \d+px/1 var\(--brand\)", page): bad.append("wordmark is not set in the brand font")
 # 5. contrast
 def lum(c):
     r = [int(c[i:i+2], 16) / 255 for i in (1, 3, 5)]
