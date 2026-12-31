@@ -299,12 +299,45 @@ static void t12_property() {
     }
 }
 
+// deterministic boundary matrix: exercise every producer count at slot edges, multi-slot skips and wrap-around.
+static void t13_boundary_matrix() {
+    const std::uint32_t lengths[] = {4u, 5u, 40u, 86400u};
+    for (std::size_t n = 1; n <= 7; ++n) {
+        for (std::uint32_t D : lengths) {
+            const Chain c = make_chain(n, D);
+            // Include both sides of each boundary. A gap of k*D advances exactly k turns;
+            // k*D-1 remains in the preceding slot and k*D+1 is in the following slot.
+            for (std::uint64_t k = 0; k <= n + 1; ++k) {
+                const std::int64_t edge = T0 + static_cast<std::int64_t>(k * D);
+                const std::int64_t candidates[] = {
+                    edge > T0 ? edge - 1 : T0 + 1,
+                    edge + 1
+                };
+                for (std::int64_t ts : candidates) {
+                    if (ts <= T0) continue;
+                    const std::size_t want = model_index(2, T0, ts, D, n);
+                    CHECK(c.expected_producer(ts) == keys[want].addr);
+                    CHECK(accepts(c, ts, keys[want]));
+                    if (n > 1) {
+                        const std::size_t wrong = (want + 1) % n;
+                        CHECK(!accepts(c, ts, keys[wrong]));
+                    }
+                }
+                if (k > 0) {
+                    const std::size_t want = model_index(2, T0, edge, D, n);
+                    CHECK(c.expected_producer(edge) == keys[want].addr);
+                    CHECK(accepts(c, edge, keys[want]));
+                }
+            }
+        }
+    }
+}
 int main() {
     for (int i = 0; i < 12; ++i) keys.push_back(new_key());
     t00_known_answers(); t01_legacy_unchanged(); t02_commitment_and_range(); t03_schedule(); t04_accept_and_refuse(); t05_boundary();
     t06_after_a_skip(); t07_extremes(); t08_future_drift(); t09_competing_tips(); t10_persist();
-    t11_truncate_keeps_slots(); t12_property();
+    t11_truncate_keeps_slots(); t12_property(); t13_boundary_matrix();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }
-    std::cout << "producer slot tests: all passed (12 cases)\n";
+    std::cout << "producer slot tests: all passed (13 cases)\n";
     return EXIT_SUCCESS;
 }
