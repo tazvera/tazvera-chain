@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 15 of 100: the mempool and transaction relay · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-15-mempool-and-relay.html" aria-current="page">Tazvera Chain — architecture, part 15 of 100: the mempool and transaction relay</a></aside><article><h1 id="tazvera-chain-architecture-part-15-of-100-the-mempool-and-transaction-relay">Tazvera Chain — architecture, part 15 of 100: the mempool and transaction relay</h1>
+<p>This is the fifteenth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Part 2 is the transaction, part 3 the state it is validated against, part 10 the gossip
+rules that say who may relay what, and part 14 the HTTP door (<code>POST /tx</code>) that feeds this pool.
+This part is the room called "the mempool and the relay".</p>
+<h2 id="two-small-files-with-one-job-each">Two small files with one job each</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/mempool.hpp</code>, <code>src/mempool.cpp</code></td>
+<td>69 + 170</td>
+<td>the local transaction queue for block building</td>
+</tr>
+<tr>
+<td><code>include/taz/tx_relay.hpp</code>, <code>src/tx_relay.cpp</code></td>
+<td>— + 163</td>
+<td>the seen-list, origin map and per-peer send cursors for relaying transactions to peers</td>
+</tr>
+</tbody>
+</table>
+<p>The mempool's own header says what it is not: "Local transaction queue for block building.
+Not a network gossip protocol." The relay state is bookkeeping for the gossip rules; the rules
+themselves are part 10.</p>
+<h2 id="the-mempool">The mempool</h2>
+<h3 id="capacity">Capacity</h3>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_capacity</code></td>
+<td>10 000</td>
+<td>transactions in all</td>
+</tr>
+<tr>
+<td><code>max_per_sender</code></td>
+<td>64</td>
+<td>transactions from one sender</td>
+</tr>
+</tbody>
+</table>
+<p>The API's constants are smaller on purpose (<code>kApiMaxPending = 1000</code>,
+<code>kApiMaxPendingPerSender = 16</code>, part 14): a node that builds blocks carries the larger pool;
+the HTTP door admits less.</p>
+<h3 id="submission-and-the-refusal-taxonomy">Submission and the refusal taxonomy</h3>
+<p><code>submit(tx, state, current_height, error, why)</code> validates the transaction against the state
+<strong>after applying the already-pooled transactions in order</strong>, so nonces line up the way a block
+builder will actually apply them. Every refusal sets a machine-readable reason for callers
+that must answer differently (the HTTP API maps them to status codes, part 14):</p>
+<table>
+<thead>
+<tr>
+<th><code>Reject</code></th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Invalid</code></td>
+<td>the transaction itself is wrong: signature, nonce, balance, fee, chain id, shape</td>
+</tr>
+<tr>
+<td><code>Duplicate</code></td>
+<td>already in the pool (<code>seen_</code> holds the txid)</td>
+</tr>
+<tr>
+<td><code>Full</code></td>
+<td>the pool is at <code>max_capacity</code></td>
+</tr>
+<tr>
+<td><code>SenderLimit</code></td>
+<td>this sender is at <code>max_per_sender</code></td>
+</tr>
+<tr>
+<td><code>Expired</code></td>
+<td><code>expiry_height != 0</code> and <code>current_height &gt; expiry_height</code></td>
+</tr>
+</tbody>
+</table>
+<p>The other refusals are about the pool, not the transaction; <code>Invalid</code> is about the
+transaction itself.</p>
+<h3 id="selection-pending-information-housekeeping">Selection, pending information, housekeeping</h3>
+<ul>
+<li><code>select(state, current_height, limit)</code> returns the transactions that still apply cleanly, in
+  pool order, up to <code>limit</code> — a block builder takes exactly this.</li>
+<li><code>pending_for(who, state, current_height)</code> returns <code>PendingInfo{pending, next_nonce}</code>: how
+  many of the sender's transactions are waiting and the nonce the next one must carry (the
+  account nonce after every pending transaction that still applies has been applied, in pool
+  order). This is what a wallet needs before signing.</li>
+<li><code>remove_included(included)</code> drops what a new block carried.</li>
+<li><code>drop_expired(current_height)</code> drops transactions past their <code>expiry_height</code>.</li>
+<li><code>prune_stale(state, current_height)</code> removes entries that can no longer apply (a nonce used
+  by another transaction, the balance gone, a guardian vote too late); call it after every
+  accepted block so dead entries cannot fill the pool. Returns the number removed.</li>
+<li><code>resubmit(txs, state, current_height)</code> puts a lost fork's transactions back: each goes
+  through <code>submit()</code> against the new chain's state, in order, so only ones that still apply —
+  and are not duplicates — are kept. Returns how many were put back.</li>
+</ul>
+<p>Two compatibility aliases remain for older notes: <code>add(...)</code> forwards to <code>submit(...)</code>; and
+<code>get_pending(limit)</code> returns a prefix without state — the header says callers should prefer
+<code>select</code>.</p>
+<h2 id="the-relay-state">The relay state</h2>
+<p><code>TxRelayState</code> (in <code>include/taz/tx_relay.hpp</code>) is what a node keeps so it relays every
+transaction once, does not echo a transaction back to the peer it came from, and can resume
+where it left off with each peer:</p>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kTxRelayMaxTransactions</code></td>
+<td>16</td>
+<td>transactions per relay message</td>
+</tr>
+<tr>
+<td><code>kTxRelayMaxTransactionBytes</code></td>
+<td>8 × 1024</td>
+<td>one transaction's JSON in a relay message (the API's own body cap, part 14)</td>
+</tr>
+<tr>
+<td><code>kTxRelayMaxBytes</code></td>
+<td><code>kMaxTxRelayMessageBytes</code></td>
+<td>the message cap (part 10's message budget)</td>
+</tr>
+<tr>
+<td><code>kTxRelayRememberedIds</code></td>
+<td>4 096</td>
+<td>how many txids the seen-list remembers (FIFO eviction)</td>
+</tr>
+<tr>
+<td><code>kTxRelayMaxOriginEntries</code></td>
+<td>65 536</td>
+<td>how many (txid → peer) origin entries are kept</td>
+</tr>
+<tr>
+<td><code>kTxRelayMaxTrackedPeers</code></td>
+<td>256</td>
+<td>how many peers get their own send cursor</td>
+</tr>
+</tbody>
+</table>
+<p>The API, in order: <code>was_seen(id)</code> — already relayed; <code>came_from(id, peer_id)</code> — this peer sent
+it, so do not send it back; <code>remember(id, peer_id)</code> — insert into the seen set and the FIFO,
+record the origin, evict the oldest beyond the caps; <code>send_cursor(peer_id, id)</code> — where the
+next batch to that peer starts. Batches are length-prefixed frames (<code>put_u16</code>/<code>put_u32</code> in
+<code>src/tx_relay.cpp</code>): a transaction count, then per transaction a length and the export JSON
+(<code>export.hpp</code>), skipping any transaction whose JSON is empty or over
+<code>kTxRelayMaxTransactionBytes</code> or would push the batch past <code>kTxRelayMaxBytes</code>.
+<code>TxRelayStats{accepted, duplicates, rejected}</code> says what a delivered batch did.</p>
+<h2 id="how-the-pieces-meet">How the pieces meet</h2>
+<ol>
+<li>A signed transaction arrives (<code>POST /tx</code>, part 14) or is built by the node (part 13) and
+   goes through <code>submit()</code>.</li>
+<li>A block builder calls <code>select()</code> and puts the result into a block (part 4).</li>
+<li>When the block is accepted, <code>remove_included()</code> and <code>prune_stale()</code> clean the pool.</li>
+<li>When a fork wins instead, <code>resubmit()</code> puts the lost block's transactions back.</li>
+<li>In parallel, the relay state feeds each peer up to 16 transactions per message, never
+   echoing one back, under the gossip admission rules of part 10.</li>
+</ol>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_mempool.cpp</code></td>
+<td>submission order, refusals, select, pending, prune, resubmit</td>
+</tr>
+<tr>
+<td><code>tests/test_tx_relay.cpp</code></td>
+<td>seen-list eviction, origin echo-prevention, cursors, batch framing</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>The pool is memory only.</strong> Nothing in <code>mempool.cpp</code> touches the disk; a restart loses the
+  pool, and the safety store (part 12) is the only durable consensus-adjacent file.</li>
+<li><strong>No fee ordering.</strong> <code>select()</code> returns pool order, not a fee-sorted order; a block builder
+  takes transactions in the order they arrived.</li>
+<li><strong><code>get_pending</code> is a blunt alias.</strong> Without state it cannot skip transactions that stopped
+  applying; the header itself says callers should prefer <code>select</code>.</li>
+<li><strong>Relay batches carry export JSON.</strong> The relay reuses the export serializer (part 17) rather
+  than a binary transaction encoding; the message budget of part 10 bounds the batch, not the
+  pool.</li>
+<li><strong>The API pools less than the node.</strong> A block-building node can hold 10 000; through
+  <code>POST /tx</code> only 1 000 (16 per sender) are admitted (part 14's constants).</li>
+</ul>
+<p>The constants, function contracts, refusal names and caps above are taken from
+<code>include/taz/mempool.hpp</code>, <code>src/mempool.cpp</code>, <code>include/taz/tx_relay.hpp</code>, <code>src/tx_relay.cpp</code>,
+<code>include/taz/api.hpp</code> and <code>tests/test_mempool.cpp</code>, <code>tests/test_tx_relay.cpp</code> at this commit.
+Anything not exercised by the named tests is marked not verified rather than assumed.</p></article></div></body></html>
