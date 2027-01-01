@@ -492,11 +492,29 @@ async function verifyChain(c) {
 
 /* ---------- rendering ---------- */
 let current = null; // { chain, report }
+
+/* ---------- data-source label: every data view says where its data comes from ---------- */
+let currentSource = "demo";   // "demo" (built-in demo chain) | "file" | "local" (a node on this machine) | "live" (a connected node)
+const SOURCE_TEXT = {
+  demo: ["Demo", "डेमो"],
+  file: ["File", "फ़ाइल"],
+  local: ["Local node", "स्थानीय नोड"],
+  live: ["Live node", "लाइव नोड"],
+};
+function sourceBadge() {
+  const p = SOURCE_TEXT[currentSource] || SOURCE_TEXT.demo;
+  return el("span", "srcbadge", T("Data: ", "डेटा: ") + T(p[0], p[1]));
+}
+function isLocalNode(u) {
+  try { const h = new URL(u).hostname; return h === "127.0.0.1" || h === "localhost" || h === "[::1]"; }
+  catch { return /127\.0\.0\.1|localhost|\[::1\]/.test(u); }
+}
 function renderVerdict(c, r) {
   const box = $("result"); box.replaceChildren(); box.hidden = false;
   const anyFail = r.fails.length > 0; const sigsSkipped = r.cats.sig.unsup > 0;
   const producerSkipped = r.cats.producer.unsup > 0;   // v9: never claim a check this page does not do
   const v = el("div", "verdict " + (anyFail ? "bad" : (sigsSkipped || producerSkipped) ? "warn" : "ok"));
+  v.append(sourceBadge());
   v.append(el("div", "big", anyFail ? T("Problems found in the chain", "चेन में गड़बड़ी मिली") :
     producerSkipped ? T("hash and state verify; producer signatures were not checked", "hash और state सही, producer हस्ताक्षर जाँचे नहीं गए") :
     sigsSkipped ? T("hash and state verify; signatures were not checked", "hash और state सही, हस्ताक्षर जाँचे नहीं गए") : T("The chain verifies", "चेन सही है")));
@@ -551,7 +569,7 @@ function renderAssets(box, r) {
   box.append(el("p", "note", T("only the document's hash is on the chain; this is a record on the chain, not proof of legal ownership.", "सिर्फ़ दस्तावेज़ का hash चेन पर है; यह कानूनी स्वामित्व का सबूत नहीं, चेन पर एक रिकॉर्ड है।")));
 }
 function renderAccounts(c, r) {
-  $("accounts-panel").hidden = false; const box = $("accounts"); box.replaceChildren();
+  $("accounts-panel").hidden = false; const box = $("accounts"); box.replaceChildren(); box.append(sourceBadge());
   if (r.stateBroken) box.append(el("p", "note", T("the chain has problems, so the balances below are not trustworthy.", "चेन में गड़बड़ी है, इसलिए नीचे के बैलेंस भरोसे लायक नहीं हैं।")));
   const rows = [...r.S.acc.entries()].sort((a, b) => (b[1].bal > a[1].bal ? 1 : b[1].bal < a[1].bal ? -1 : 0));
   for (const [addr, a] of rows) {
@@ -675,7 +693,7 @@ function blockCard(b) {
 }
 function renderBlocks(c, more) {
   const box = $("blocks"); $("blocks-panel").hidden = false;
-  if (!more) { box.replaceChildren(); shown = 0; }
+  if (!more) { box.replaceChildren(); shown = 0; box.append(sourceBadge()); }
   const order = c.blocks.slice().reverse();
   for (const b of order.slice(shown, shown + PAGE)) box.append(blockCard(b));
   shown = Math.min(order.length, shown + PAGE); $("btn-more").hidden = shown >= order.length;
@@ -727,20 +745,22 @@ async function fetchLiveChain(baseUrl, fetcher = fetch) {
 }
 
 function renderLiveView(status, blocks, baseUrl) {
+  currentSource = isLocalNode(baseUrl) ? "local" : "live";
   const label = $("node-status");
   $("result").hidden = false;
   const v = el("div", "verdict ok");
+  v.append(sourceBadge());
   v.append(el("div", "big", T("Connected to a running node", "चलता हुआ नोड कनेक्ट है")));
   v.append(el("p", "", "API: " + baseUrl + " · Chain: " + status.chain_id));
   v.append(el("p", "", "Node-reported height: " + status.height + " · API blocks loaded: " + blocks.length));
   $("result").replaceChildren(v);
   $("accounts-panel").hidden = true; $("stmt-panel").hidden = true;
   $("blocks-panel").hidden = false;
-  const box = $("blocks"); box.replaceChildren();
+  const box = $("blocks"); box.replaceChildren(); box.append(sourceBadge());
   for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block));
   $("btn-more").hidden = true;
   const txCount = blocks.reduce((n, b) => n + (b.transactions || []).length, 0);
-  label.textContent = "LIVE API · height " + status.height + " · " + txCount + T(" transactions loaded. Live data comes from the API; the read-only API does not give genesis balances/params, so the export-file verifier's verdict does not apply to this view.", " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।");
+  label.textContent = (currentSource === "local" ? T("LOCAL", "स्थानीय") : T("LIVE", "लाइव")) + T(" API · height ", " नोड API · ऊँचाई ") + status.height + " · " + txCount + T(" transactions loaded. Live data comes from the API; the read-only API does not give genesis balances/params, so the export-file verifier's verdict does not apply to this view.", " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।");
 }
 
 async function showLiveNode(baseUrl) {
@@ -753,11 +773,12 @@ async function showLiveNode(baseUrl) {
   } catch (e) {
     label.textContent = T("Node unavailable: ", "नोड उपलब्ध नहीं: ") + (e && e.message ? e.message : e) + T(" · showing the safe demo data.", " · सुरक्षित डेमो डेटा दिखाया जा रहा है।");
     window.__tazveraLiveSnapshot = null;
-    await openChain($("demo-data").textContent);
+    await openChain($("demo-data").textContent, "demo");
   }
 }
 
-async function openChain(text) {
+async function openChain(text, source = "demo") {
+  currentSource = source;
   const result = $("result"); result.hidden = false; result.replaceChildren(el("p", "muted", T("Verifying…", "जाँच चल रही है…")));
   for (const id of ["accounts-panel", "stmt-panel", "blocks-panel"]) $(id).hidden = true;
   current = null;
@@ -768,7 +789,7 @@ async function openChain(text) {
     renderVerdict(chain, report); renderAccounts(chain, report); renderBlocks(chain, false);
     $("stmt-panel").hidden = false; $("stmt-out").replaceChildren(); $("stmt-input").value = "";
   } catch (e) {
-    const v = el("div", "verdict bad"); v.append(el("div", "big", T("The file could not be verified", "फ़ाइल जाँची नहीं जा सकी")));
+    const v = el("div", "verdict bad"); v.append(sourceBadge()); v.append(el("div", "big", T("The file could not be verified", "फ़ाइल जाँची नहीं जा सकी")));
     v.append(el("p", "", e instanceof FormatError ? e.message : T("Unexpected error: ", "अनपेक्षित गलती: ") + (e && e.message ? e.message : e)));
     result.replaceChildren(v);
   }
@@ -781,28 +802,28 @@ $("node-form").addEventListener("submit", (ev) => {
 
 $("file-input").addEventListener("change", async (ev) => {
   const f = ev.target.files[0]; if (!f) return;
-  if (f.size > 20 * 1024 * 1024) { openChain("{"); return; }
-  openChain(await f.text()); ev.target.value = "";
+  if (f.size > 20 * 1024 * 1024) { openChain("{", "file"); return; }
+  openChain(await f.text(), "file"); ev.target.value = "";
 });
-$("btn-demo").addEventListener("click", () => openChain($("demo-data").textContent));
-$("btn-safety").addEventListener("click", () => openChain($("demo-safety").textContent));
+$("btn-demo").addEventListener("click", () => openChain($("demo-data").textContent, "demo"));
+$("btn-safety").addEventListener("click", () => openChain($("demo-safety").textContent, "demo"));
 function tamper(id) {
   const j = JSON.parse($(id).textContent);
   const t = j.blocks.flatMap((b) => b.transactions).find((x) => x.kind === undefined || x.kind === "0");
   t.amount = (BigInt(t.amount) + 1n).toString();
-  openChain(JSON.stringify(j));
+  openChain(JSON.stringify(j), "demo");
 }
 $("btn-tamper").addEventListener("click", () => tamper("demo-data"));
-$("btn-recovery").addEventListener("click", () => openChain($("demo-recovery").textContent));
+$("btn-recovery").addEventListener("click", () => openChain($("demo-recovery").textContent, "demo"));
 $("btn-tamper-recovery").addEventListener("click", () => { // flip the new address in the first recovery vote
   const j = JSON.parse($("demo-recovery").textContent);
   const t = j.blocks.flatMap((b) => b.transactions).find((x) => x.kind === "4"); t.new_owner = t.from;
-  openChain(JSON.stringify(j));
+  openChain(JSON.stringify(j), "demo");
 });
 $("btn-tamper-safety").addEventListener("click", () => tamper("demo-safety"));
 $("stmt-form").addEventListener("submit", (ev) => { ev.preventDefault(); showStatement($("stmt-input").value); });
 $("btn-more").addEventListener("click", () => current && renderBlocks(current.chain, true));
-openChain($("demo-data").textContent);
+openChain($("demo-data").textContent, "demo");
 
 /* ---------- language switch: English is the default on every visit; the header buttons swap it ---------- */
 function applyLang() {
