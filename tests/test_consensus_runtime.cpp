@@ -658,6 +658,6 @@ int main() {
     test_restart_sweep();
     test_stopped_runtime_has_no_outbox_messages();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (11 cases)\n";
+    std::cout << "consensus runtime tests: all passed (12 cases)\n";
     return 0;
 }
