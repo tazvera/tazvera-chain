@@ -93,6 +93,10 @@ bool start_node(Net& net, std::size_t i, std::string* why = nullptr) {
     Node* self = &n;
     Net* world = &net;
     cfg.persist_chain = [self, world](std::string* e) {
+        if (self->fail_chain_persist) {
+            if (e) *e = "injected chain persistence failure";
+            return false;
+        }
         // A new block is going to the chain file: the record must already say that height is committed (durable first).
         if (self->rt && self->chain.height() > self->saved_height && self->chain.height() == self->rt->safety_record().height &&
             !self->rt->safety_record().height_committed)
@@ -350,6 +354,205 @@ void test_runtime_stops_when_vote_cannot_be_persisted() {
     cleanup(*net);
 }
 
+void test_runtime_stops_when_commit_record_cannot_be_persisted() {
+    auto net = make_net("commit_record_persist_failure");
+    for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
+
+    int steps = 0;
+    std::string proposal_payload;
+    std::string certificate_payload;
+    while ((net->nodes[0]->chain.height() < 1 || proposal_payload.empty() || certificate_payload.empty()) &&
+           steps++ < 1000) {
+        net->ms += 100;
+        for (auto& node : net->nodes)
+            if (node->up) node->rt->tick(net->clock());
+
+        // Capture messages before exchange() consumes the proposer's outbox.
+        for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+            if (message.type == kMsgConsensusProposal && proposal_payload.empty())
+                proposal_payload = message.payload;
+            if (message.type == kMsgConsensusCertificate && certificate_payload.empty())
+                certificate_payload = message.payload;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (std::size_t a = 0; a < 4; ++a)
+                for (std::size_t b = 0; b < 4; ++b)
+                    if (a != b) exchange(*net, a, b);
+    }
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    CHECK(!proposal_payload.empty());
+    CHECK(!certificate_payload.empty());
+
+    Node& receiver = *net->nodes[3];
+    CHECK(start_node(*net, 3));
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.rt->safety_record().has_prevote);
+
+    // Make the safety-record destination unreplaceable after startup. The valid commit certificate
+    // will reach mark_height_committed(), where durable persistence must succeed before chain mutation.
+    std::error_code ec;
+    fs::remove(receiver.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(receiver.safety_path, ec);
+    CHECK(!ec);
+
+    why.clear();
+    CHECK(receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.chain.height() == 0);
+    CHECK(!receiver.rt->safety_record().height_committed);
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
+void test_runtime_stops_when_committed_chain_cannot_be_persisted() {
+    auto net = make_net("chain_persist_failure");
+    for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
+
+    int steps = 0;
+    std::string proposal_payload;
+    std::string certificate_payload;
+    while ((net->nodes[0]->chain.height() < 1 || proposal_payload.empty() || certificate_payload.empty()) &&
+           steps++ < 1000) {
+        net->ms += 100;
+        for (auto& node : net->nodes)
+            if (node->up) node->rt->tick(net->clock());
+
+        // Capture messages before exchange() consumes the proposer's outbox.
+        for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+            if (message.type == kMsgConsensusProposal && proposal_payload.empty())
+                proposal_payload = message.payload;
+            if (message.type == kMsgConsensusCertificate && certificate_payload.empty())
+                certificate_payload = message.payload;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (std::size_t a = 0; a < 4; ++a)
+                for (std::size_t b = 0; b < 4; ++b)
+                    if (a != b) exchange(*net, a, b);
+    }
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    CHECK(!proposal_payload.empty());
+    CHECK(!certificate_payload.empty());
+
+    Node& receiver = *net->nodes[3];
+    CHECK(start_node(*net, 3));
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.rt->safety_record().has_prevote);
+
+    receiver.fail_chain_persist = true;
+    why.clear();
+    CHECK(receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+
+    // The safety marker is durable and the in-memory chain has the block, but the chain file is still old.
+    CHECK(receiver.rt->safety_record().height_committed);
+    CHECK(receiver.chain.height() == 1);
+    CHECK(receiver.saved_height == 0);
+
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
+void test_restart_recovers_after_committed_chain_persist_failure() {
+    auto net = make_net("restart_chain_persist_failure");
+    for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
+
+    int steps = 0;
+    std::string proposal_payload;
+    std::string certificate_payload;
+    while ((net->nodes[0]->chain.height() < 1 || proposal_payload.empty() || certificate_payload.empty()) &&
+           steps++ < 1000) {
+        net->ms += 100;
+        for (auto& node : net->nodes)
+            if (node->up) node->rt->tick(net->clock());
+
+        // Capture messages before exchange() consumes the proposer's outbox.
+        for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+            if (message.type == kMsgConsensusProposal && proposal_payload.empty())
+                proposal_payload = message.payload;
+            if (message.type == kMsgConsensusCertificate && certificate_payload.empty())
+                certificate_payload = message.payload;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (std::size_t a = 0; a < 4; ++a)
+                for (std::size_t b = 0; b < 4; ++b)
+                    if (a != b) exchange(*net, a, b);
+    }
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    CHECK(!proposal_payload.empty());
+    CHECK(!certificate_payload.empty());
+
+    Node& receiver = *net->nodes[3];
+    CHECK(start_node(*net, 3));
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    receiver.fail_chain_persist = true;
+    CHECK(receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(receiver.rt->safety_record().height == 1);
+    CHECK(receiver.rt->safety_record().height_committed);
+    CHECK(receiver.chain.height() == 1);
+    CHECK(receiver.saved_height == 0);
+
+    // Simulate power loss: the committed safety record survived, but the old chain file did not advance.
+    kill_node(*net, 3);
+    CHECK(receiver.chain.height() == 0);
+    CHECK(start_node(*net, 3, &why));
+    CHECK(receiver.rt->safety_record().height == 1);
+    CHECK(receiver.rt->safety_record().height_committed);
+
+    // Sync restores the committed block; reconciliation must advance to the next height without
+    // releasing another vote for the already committed height.
+    sync_blocks(net->nodes[0]->chain, receiver.chain);
+    // The peer may have advanced beyond height 1 while this validator was down. Catch-up must
+    // restore the peer's current tip, not assume the network is still exactly at height 1.
+    CHECK(receiver.chain.height() >= 1);
+    CHECK(receiver.chain.height() == net->nodes[0]->chain.height());
+    for (int i = 0; i < 5; ++i) {
+        net->ms += 100;
+        receiver.rt->tick(net->clock());
+    }
+    CHECK(receiver.chain.height() == net->nodes[0]->chain.height());
+    CHECK(receiver.rt->safety_record().height >= 2);
+    CHECK(!receiver.rt->safety_record().height_committed);
+    cleanup(*net);
+}
+
+void test_runtime_stops_when_round_advance_cannot_be_persisted() {
+    auto net = make_net("round_advance_persist_failure");
+    CHECK(start_node(*net, 3)); // validator 3 is not the height-1, round-0 proposer
+
+    Node& node = *net->nodes[3];
+    CHECK(node.rt->safety_record().round == 0);
+
+    // Force the next durable round update to fail after the proposal timeout.
+    std::error_code ec;
+    fs::remove(node.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(node.safety_path, ec);
+    CHECK(!ec);
+
+    net->ms += kTimeoutMs + 100;
+    node.rt->tick(net->clock());
+
+    CHECK(node.rt->safety_record().round == 0);
+    std::string why;
+    CHECK(!node.rt->on_message(99, "ignored", net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -414,9 +617,13 @@ int main() {
     test_proposal_only_from_the_proposer();
     test_refusals();
     test_runtime_stops_when_vote_cannot_be_persisted();
+    test_runtime_stops_when_commit_record_cannot_be_persisted();
+    test_runtime_stops_when_round_advance_cannot_be_persisted();
+    test_runtime_stops_when_committed_chain_cannot_be_persisted();
+    test_restart_recovers_after_committed_chain_persist_failure();
     test_restart_sweep();
     test_stopped_runtime_has_no_outbox_messages();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (6 cases)\n";
+    std::cout << "consensus runtime tests: all passed (11 cases)\n";
     return 0;
 }
