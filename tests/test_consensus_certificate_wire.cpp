@@ -23,7 +23,11 @@ Fixture fixture(){Fixture f;for(auto&k:f.keys)k=make_key();std::sort(f.keys.begi
 Hash32 genesis(){Hash32 h{};h[0]=0x42;h[31]=0x24;return h;}
 Hash32 target(std::uint8_t n=0x91){Hash32 h{};h[0]=n;h[31]=static_cast<std::uint8_t>(n^0xa5);return h;}
 VoteMessage make_vote(const Fixture&f,std::size_t i,std::uint64_t height=12,std::uint32_t round=3,Hash32 hash=target()){
- VoteMessage v;v.chain_id=std::string(CHAIN_ID);v.genesis_commitment=genesis();v.height=height;v.round=round;v.step=VoteStep::Precommit;v.block_hash=hash;v.timestamp_seconds=1800000000+static_cast<std::int64_t>(i);v.timestamp_nanos=static_cast<std::uint32_t>(i);v.validator_address=f.keys[i].address;v.validator_index=static_cast<std::uint32_t>(i);if(!sign_vote(v,f.keys[i].seed))std::exit(2);return v;
+ // VoteMessage::is_nil defaults to true (a nil vote). These are real precommit votes over a
+ // nonzero block hash, so the nil flag is cleared explicitly; otherwise valid_shape() rejects
+ // the vote (a nil vote must have an all-zero block hash) and sign_vote() fails before any
+ // case runs. The certificate cases below that build nil votes set block_hash to zero on purpose.
+ VoteMessage v;v.is_nil=false;v.chain_id=std::string(CHAIN_ID);v.genesis_commitment=genesis();v.height=height;v.round=round;v.step=VoteStep::Precommit;v.block_hash=hash;v.timestamp_seconds=1800000000+static_cast<std::int64_t>(i);v.timestamp_nanos=static_cast<std::uint32_t>(i);v.validator_address=f.keys[i].address;v.validator_index=static_cast<std::uint32_t>(i);if(!sign_vote(v,f.keys[i].seed))std::exit(2);return v;
 }
 CommitCertificate make_cert(const Fixture&f,std::size_t n=3){CommitCertificate c;c.height=12;c.round=3;c.block_hash=target();for(std::size_t i=0;i<n;++i)c.votes.push_back(make_vote(f,i));return c;}
 std::vector<std::uint8_t> bytes(const CommitCertificate&c){std::vector<std::uint8_t>b;CHECK(encode_commit_certificate(c,b));return b;}
