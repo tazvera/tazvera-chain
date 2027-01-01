@@ -346,15 +346,27 @@ void test_runtime_stops_when_commit_record_cannot_be_persisted() {
     for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
 
     int steps = 0;
-    while (net->nodes[0]->chain.height() < 1 && steps++ < 1000) step(*net);
-    CHECK(net->nodes[0]->chain.height() >= 1);
-
     std::string proposal_payload;
     std::string certificate_payload;
-    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
-        if (message.type == kMsgConsensusProposal) proposal_payload = message.payload;
-        if (message.type == kMsgConsensusCertificate) certificate_payload = message.payload;
+    while ((net->nodes[0]->chain.height() < 1 || proposal_payload.empty() || certificate_payload.empty()) &&
+           steps++ < 1000) {
+        net->ms += 100;
+        for (auto& node : net->nodes)
+            if (node->up) node->rt->tick(net->clock());
+
+        // Capture messages before exchange() consumes the proposer's outbox.
+        for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox()) {
+            if (message.type == kMsgConsensusProposal && proposal_payload.empty())
+                proposal_payload = message.payload;
+            if (message.type == kMsgConsensusCertificate && certificate_payload.empty())
+                certificate_payload = message.payload;
+        }
+        for (int pass = 0; pass < 2; ++pass)
+            for (std::size_t a = 0; a < 4; ++a)
+                for (std::size_t b = 0; b < 4; ++b)
+                    if (a != b) exchange(*net, a, b);
     }
+    CHECK(net->nodes[0]->chain.height() >= 1);
     CHECK(!proposal_payload.empty());
     CHECK(!certificate_payload.empty());
 
