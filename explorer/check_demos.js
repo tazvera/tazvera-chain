@@ -170,6 +170,24 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Accessibility: labelled inputs, live regions for status changes, and WCAG AA contrast for the
+  // theme variable pairs in both light and dark (QUALITY-GATES #74 follow-on).
+  const pageSrc = fs.readFileSync(path.join(__dirname, "page.src.html"), "utf8");
+  const css = (pageSrc.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  for (const m of pageSrc.matchAll(/<input\b[^>]*>/g)) assert(/aria-label=/.test(m[0]), "every input has an aria-label");
+  for (const id of ["accounts-panel", "stmt-panel", "blocks-panel"])
+    assert(new RegExp('id="' + id + '"[^>]*aria-live="polite"').test(pageSrc), id + " announces changes (aria-live)");
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const themeVars = (block) => { const out = {}; for (const m of block.matchAll(/--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2]; return out; };
+  const themes = [["light", (css.match(/:root\s*\{([^}]*)\}/) || [])[1] || ""], ["dark", (css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/) || [])[1] || ""]];
+  for (const [name, block] of themes) {
+    const v = themeVars(block);
+    for (const [fg, bg] of [["ink", "bg"], ["ink", "surface"], ["ink", "surface-2"], ["muted", "bg"], ["muted", "surface-2"], ["accent", "bg"], ["accent-ink", "accent"], ["ok", "ok-bg"], ["bad", "bad-bg"], ["warn", "warn-bg"]])
+      assert(v[fg] && v[bg] && ratio(v[fg], v[bg]) >= 4.5,
+        name + " contrast " + fg + " on " + bg + " = " + (v[fg] && v[bg] ? ratio(v[fg], v[bg]).toFixed(2) : "missing"));
+  }
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();

@@ -169,7 +169,7 @@ header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); co
   <section class="panel" aria-labelledby="load-h">
     <h2 id="load-h"><span class="i18n-en">Open a chain</span><span class="i18n-hi" lang="hi" hidden>चेन खोलें</span></h2>
     <div class="group">
-      <label class="filebtn"><span class="i18n-en">Choose file (.json)</span><span class="i18n-hi" lang="hi" hidden>फ़ाइल चुनें (.json)</span><input type="file" id="file-input" accept=".json,application/json"></label>
+      <label class="filebtn"><span class="i18n-en">Choose file (.json)</span><span class="i18n-hi" lang="hi" hidden>फ़ाइल चुनें (.json)</span><input type="file" id="file-input" accept=".json,application/json" aria-label="Chain file (.json)"></label>
       <button type="button" id="btn-demo" class="primary"><span class="i18n-en">Demo chain</span><span class="i18n-hi" lang="hi" hidden>डेमो चेन</span></button>
       <button type="button" id="btn-safety" class="primary"><span class="i18n-en">Demo with safety rules</span><span class="i18n-hi" lang="hi" hidden>सुरक्षा नियमों वाली डेमो</span></button>
       <button type="button" id="btn-recovery" class="primary"><span class="i18n-en">Demo with family recovery</span><span class="i18n-hi" lang="hi" hidden>परिवार से वापसी वाली डेमो</span></button>
@@ -185,12 +185,12 @@ header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); co
 
   <section id="result" hidden class="list" aria-live="polite"></section>
 
-  <section id="accounts-panel" hidden class="panel" aria-labelledby="acc-h">
+  <section id="accounts-panel" hidden class="panel" aria-labelledby="acc-h" aria-live="polite">
     <h2 id="acc-h"><span class="i18n-en">Accounts</span><span class="i18n-hi" lang="hi" hidden>खाते</span></h2>
     <div id="accounts" class="list"></div>
   </section>
 
-  <section id="stmt-panel" hidden class="panel" aria-labelledby="stmt-h">
+  <section id="stmt-panel" hidden class="panel" aria-labelledby="stmt-h" aria-live="polite">
     <h2 id="stmt-h"><span class="i18n-en">Wallet statement</span><span class="i18n-hi" lang="hi" hidden>वॉलेट स्टेटमेंट</span></h2>
     <form id="stmt-form" class="row">
       <input type="text" id="stmt-input" placeholder="address (40 hex chars)" data-ph-en="address (40 hex chars)" data-ph-hi="पता (40 अक्षर, hex)" autocomplete="off" spellcheck="false" aria-label="wallet address" data-aria-en="wallet address" data-aria-hi="वॉलेट का पता">
@@ -199,7 +199,7 @@ header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); co
     <div id="stmt-out" class="list"></div>
   </section>
 
-  <section id="blocks-panel" hidden class="panel" aria-labelledby="blk-h">
+  <section id="blocks-panel" hidden class="panel" aria-labelledby="blk-h" aria-live="polite">
     <h2 id="blk-h"><span class="i18n-en">Blocks</span><span class="i18n-hi" lang="hi" hidden>ब्लॉक</span></h2>
     <div id="blocks" class="list"></div>
     <div><button type="button" id="btn-more" hidden><span class="i18n-en">Show more blocks</span><span class="i18n-hi" lang="hi" hidden>और ब्लॉक दिखाएँ</span></button></div>
