@@ -170,6 +170,16 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // False claims (explorer pages): no "coming soon", audit claims, quantum claims, or price/prediction
+  // text — the chain is a devnet prototype and the pages must never say otherwise.
+  const banned = ["coming soon", "audited", "quantum-proof", "quantum-safe", "prediction", "guaranteed", "price"];
+  for (const [name, text] of [["index.html", fs.readFileSync(path.join(__dirname, "index.html"), "utf8")],
+                              ["testnet.html", fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8")]]) {
+    const lower = text.toLowerCase();
+    for (const term of banned)
+      assert(!lower.includes(term), name + " contains banned claim text: " + term);
+  }
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();
