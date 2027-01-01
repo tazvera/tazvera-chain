@@ -218,9 +218,9 @@ allowlist. Mukta's files remain from the pre-Noto era; the products no longer lo
 <li><strong>Fonts are exact.</strong> A product's <code>fonts/</code> folder must hold exactly <code>lib.font_files()</code> —
   no missing file, no extra file — and each file must be byte-identical to <code>brand/fonts/</code>.</li>
 <li><strong>No hand-rolled branding.</strong> A product's builder must <code>import lib</code>; a product page may not
-  carry its own <code>@font-face</code> (<code>url(fonts/</code> is refused), may not repeat the brand colour
-  values (<code>bg</code>, <code>orange</code> of the site theme), and may not embed the logo path (the first 40
-  characters of each mark path are searched in the product sources).</li>
+  declare its own font faces (a local font URL in a product page is refused), may not repeat
+  the brand colour values (<code>bg</code>, <code>orange</code> of the site theme), and may not embed the logo path
+  (the first 40 characters of each mark path are searched in the product sources).</li>
 <li><strong>Icons are rendered, then measured.</strong> Every size in <code>SIZES["sizes"]</code> is exported through
   <code>rsvg-convert</code> and measured with PIL: exact pixel size, a visible background margin of at
   least 12 % on all four sides (except the 400 px master), and — where the size spec says
