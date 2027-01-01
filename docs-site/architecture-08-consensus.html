@@ -1,0 +1,1012 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 8 of 100: consensus · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture-08-consensus.html" aria-current="page">Tazvera Chain — architecture, part 8 of 100: consensus</a></aside><article><h1 id="tazvera-chain-architecture-part-8-of-100-consensus">Tazvera Chain — architecture, part 8 of 100: consensus</h1>
+<p>This is the eighth of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does
+today, not a plan. Part 1 is the map; part 2 is the transaction; part 3 is the state;
+part 4 is the block; part 5 is the chain file; part 6 is the chain object and fork
+choice; part 7 is finality; this part is the room called "consensus".</p>
+<p>Consensus here is the protocol-4 loop that turns signed votes into the commit
+certificates finality checks: who proposes, when validators prevote and precommit,
+how a round advances on timeout, how a certificate is assembled and applied, and how
+<code>taznode --serve</code> moves those messages between validators. It is a fixed four-validator,
+equal-power, CometBFT-style protocol. Part 7 describes the wire formats, validator-set
+commitment, durable safety record format and gossip cache; this part describes the
+state machine and runtime that drive them and the node wiring that carries them.</p>
+<p>This is a local development capability. It is not a public-network readiness claim;
+the design document's operational boundary and the known gaps below apply.</p>
+<h2 id="files-and-responsibilities">Files and responsibilities</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+<th>Role in this part</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/consensus_runtime.hpp</code>, <code>src/consensus_runtime.cpp</code></td>
+<td><code>ConsensusWireMessage</code>, <code>ConsensusClock</code>, <code>ConsensusRuntimeConfig</code>, <code>ConsensusRuntime</code></td>
+<td>The socket-free consensus loop for one validator: drives the state machine, safety store, gossip cache and <code>Chain</code>.</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_safety.hpp</code>, <code>src/consensus_safety.cpp</code></td>
+<td><code>ConsensusPhase</code>, <code>ConsensusStateSnapshot</code>, <code>ConsensusStateMachine</code>; also <code>DurableSafetyStore</code></td>
+<td>The offline phase/transition engine and the durable anti-double-sign store the runtime persists through.</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_vote.hpp</code>, <code>src/consensus_vote.cpp</code></td>
+<td><code>VoteStep</code>, <code>VoteMessage</code>, signing/encoding/validation</td>
+<td>The signed vote primitive; the runtime creates and signs every local vote through it.</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_validator_set.hpp</code>, <code>src/consensus_validator_set.cpp</code></td>
+<td><code>ValidatorSetManifest</code>, validation, canonical encoding, hash</td>
+<td>The fixed four-validator set; index order comes from the manifest held by the chain.</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_certificate.hpp</code>, <code>src/consensus_certificate.cpp</code></td>
+<td><code>CommitCertificate</code>, quorum/size constants, validation, block metadata check</td>
+<td>The 3-of-4 precommit certificate the runtime assembles and applies.</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_gossip.hpp</code>, <code>src/consensus_gossip.cpp</code></td>
+<td><code>ConsensusGossipCache</code>, limits, send/receive helpers</td>
+<td>Runtime uses the cache to accept/validate/deduplicate votes and certificates and to restore its floor from the safety record.</td>
+</tr>
+<tr>
+<td><code>include/taz/chain.hpp</code>, <code>src/chain.cpp</code></td>
+<td><code>protocol4()</code>, <code>validator_set()</code>, <code>append_block_certified()</code>, <code>accept_block()</code>, <code>finalize_tip()</code>, <code>finalized_height()</code>, <code>truncate_to()</code></td>
+<td>The chain-side hooks the runtime reads and calls on every proposal and commit.</td>
+</tr>
+<tr>
+<td><code>include/taz/block.hpp</code>, <code>src/block.cpp</code></td>
+<td>protocol-4 block fields and hash</td>
+<td>A proposal carries <code>consensus_round</code>, <code>validator_set_hash</code> and the parent's <code>last_commit_certificate</code>.</td>
+</tr>
+<tr>
+<td><code>include/taz/net.hpp</code>, <code>src/net.cpp</code></td>
+<td>message types 10–13, payload limits, framing/chunking</td>
+<td>Transports proposals, votes, certificates and the consensus end marker.</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td><code>--consensus-*</code> options, validator seat from <code>--identity</code>, serve-loop tick/dial/exchange, chain saving</td>
+<td>The only production caller of <code>ConsensusRuntime</code>.</td>
+</tr>
+<tr>
+<td><code>docs/DESIGN-CONSENSUS.md</code>, root <code>OPEN-DECISIONS.md</code>, <code>docs/CHAIN-REQUIREMENTS.md</code></td>
+<td>design slices, decisions and status notes</td>
+<td>Record the intended protocol and the open gaps; this document describes the source and tests present on this branch.</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_runtime.cpp</code>, <code>tests/test_node_consensus.cpp</code>, <code>tests/test_consensus_safety.cpp</code>, <code>tests/test_consensus_gossip.cpp</code>, <code>tests/test_consensus_vote.cpp</code>, <code>tests/test_consensus_certificate.cpp</code>, <code>tests/test_consensus_validator_set.cpp</code>, <code>tests/test_chain_finality.cpp</code>, <code>tests/test_chain_p4_simulation.cpp</code>, <code>tests/test_chain_genesis_validators.cpp</code></td>
+<td>tests</td>
+<td>Evidence listed under "Tests" at the end.</td>
+</tr>
+</tbody>
+</table>
+<p>Constants used by this part (detailed byte layouts and the safety-record encoding are
+in part 7):</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Where it matters here</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kProtocol4ValidatorCount</code></td>
+<td><code>4</code></td>
+<td>fixed validator count; proposer rotation modulo 4</td>
+</tr>
+<tr>
+<td><code>kCommitCertificateQuorum</code></td>
+<td><code>3</code></td>
+<td>prevote/precommit quorum and certificate threshold</td>
+</tr>
+<tr>
+<td>voting power</td>
+<td><code>1</code> each</td>
+<td>fixed by <code>validate_validator_set()</code></td>
+</tr>
+<tr>
+<td><code>kMsgConsensusVote</code> / <code>kMsgConsensusCertificate</code> / <code>kMsgConsensusProposal</code> / <code>kMsgConsensusEnd</code></td>
+<td><code>10</code> / <code>11</code> / <code>12</code> / <code>13</code></td>
+<td>network message types used by the node exchange</td>
+</tr>
+<tr>
+<td><code>kMaxConsensusVoteMessageBytes</code></td>
+<td><code>234</code></td>
+<td>exact vote payload; vote must be one frame</td>
+</tr>
+<tr>
+<td><code>kMinConsensusCertificateMessageBytes</code> / <code>kMaxConsensusCertificateMessageBytes</code></td>
+<td><code>752</code> / <code>986</code></td>
+<td>certificate payload bounds; certificate must be one frame</td>
+</tr>
+<tr>
+<td><code>kMaxConsensusProposalBytes</code></td>
+<td><code>1048576</code> (1 MiB)</td>
+<td>one proposal block in export JSON; checked by runtime and node; larger proposal payloads are not framed by consensus limits and are refused on receipt</td>
+</tr>
+<tr>
+<td><code>kMaxPayloadBytes</code> / <code>kMaxWireMessageBytes</code></td>
+<td><code>8 MiB</code> / <code>64 KiB</code></td>
+<td>existing framing limits; proposals over the single-frame ceiling use <code>kMsgChunk</code>, while votes/certificates must not be chunked</td>
+</tr>
+<tr>
+<td><code>kMaxBodiesPerHeight</code></td>
+<td><code>16</code></td>
+<td>runtime cap on distinct proposal bodies for the current height</td>
+</tr>
+<tr>
+<td><code>kMaxVotesPerHeight</code></td>
+<td><code>512</code></td>
+<td>runtime cap on rememberable votes for the current height</td>
+</tr>
+<tr>
+<td><code>kMaxRememberedConsensusVotes</code> / <code>kMaxRememberedCommitCertificates</code></td>
+<td><code>4096</code> / <code>1024</code></td>
+<td>gossip cache capacity</td>
+</tr>
+<tr>
+<td><code>kMaxGossipPeersPerMessage</code> / <code>kMaxIgnoredConsensusMessagesPerRead</code></td>
+<td><code>64</code> / <code>32</code></td>
+<td>cache peer-reference cap and gossip reader skip cap</td>
+</tr>
+<tr>
+<td><code>timeout_base_ms</code> default</td>
+<td><code>3000</code> ms</td>
+<td><code>ConsensusRuntimeConfig</code>, overridden by <code>--consensus-timeout-ms</code></td>
+</tr>
+<tr>
+<td>CLI timeout range</td>
+<td><code>100..60000</code> ms</td>
+<td>accepted <code>--consensus-timeout-ms</code></td>
+</tr>
+<tr>
+<td>phase timeout formula</td>
+<td><code>base * 2^min(round, 6)</code> ms</td>
+<td>runtime timer; see timeout gap below</td>
+</tr>
+<tr>
+<td><code>drive()</code> cap</td>
+<td><code>256</code> steps</td>
+<td>runtime loop bound per <code>start</code>/<code>tick</code>/<code>on_message</code></td>
+</tr>
+<tr>
+<td><code>start()</code> reconcile cap</td>
+<td><code>4096</code> iterations</td>
+<td>runtime alignment loop bound</td>
+</tr>
+<tr>
+<td>default safety record path</td>
+<td><code>&lt;chain file&gt;.consensus</code></td>
+<td>node default for <code>--consensus-state</code></td>
+</tr>
+<tr>
+<td>node consensus tick</td>
+<td>every <code>50</code> ms</td>
+<td>serve-loop timer</td>
+</tr>
+<tr>
+<td>node consensus dial cadence</td>
+<td><code>200</code> ms after a completed attempt, <code>1000</code> ms after a failed attempt</td>
+<td>per configured <code>--consensus-peer</code></td>
+</tr>
+<tr>
+<td>node consensus exchange receive cap / deadline</td>
+<td><code>256</code> messages / <code>10</code> seconds</td>
+<td>one exchange after sync/relay</td>
+</tr>
+<tr>
+<td>node consensus listener</td>
+<td>backlog <code>16</code>, reuse-address requested</td>
+<td>only when a consensus runtime is active; reuse is ignored on Windows</td>
+</tr>
+<tr>
+<td>node consensus limits</td>
+<td><code>600</code> attempts per 60-second window per source IP and per proven key; IP failure cooldown after <code>50</code> failures</td>
+<td>consensus node replaces the ordinary peer rate limiter</td>
+</tr>
+</tbody>
+</table>
+<h2 id="one-height-end-to-end">One height, end to end</h2>
+<ul>
+<li><strong>Preconditions.</strong> Consensus runs only on a protocol-4 chain (a chain with
+  <code>Chain::validator_set()</code> installed at genesis), only for a node whose <code>--identity</code>
+  public key is one of the four validators, and only in <code>taznode --serve</code>. The local
+  index is the position of that key in the manifest stored by the chain; the local
+  address is derived from the key. The chain ID used in votes is the compile-time
+  <code>CHAIN_ID</code>, and the genesis commitment is <code>chain.genesis_commitment()</code>.</li>
+<li><strong>Start.</strong> <code>ConsensusRuntime::start()</code> loads the safety record. If the record's
+  height is 0, the store advances it to <code>chain.height() + 1</code> at round 0. Otherwise the
+  runtime reconciles the recorded height with the chain (below) and rebuilds a
+  <code>ConsensusStateMachine</code> from the durable record. A fresh height always starts in
+  <code>Propose</code> at round 0.</li>
+<li><strong>Proposer.</strong> For height <code>h &gt;= 1</code> and round <code>r</code>, the proposer index is
+  <code>(h - 1 + r) % 4</code> over the manifest's validator order. The state machine does not
+  compute this; the caller passes both the claimed proposer index and the expected
+  index, and the machine requires them to match.</li>
+<li><strong>Proposal.</strong> A proposer builds a block only on a copy of the chain: it calls
+  <code>trial.append_block_certified({}, stamp, round, parent_cert_bytes, nullptr, nullptr,
+  max_ts())</code> with an empty transaction list, `stamp = max(clock.unix_seconds, tip_time</li>
+<li>1)<code>, and for</code>h &gt;= 2<code>the encoded</code>last_cert<code>certificate of the current tip. It
+  requires</code>tip_cert_known()<code>for</code>h &gt;= 2<code>; otherwise it does not propose. If the state
+  machine already holds a valid block whose body is in the runtime's body map, the
+  proposer re-offers that exact body instead of building a new one and passes</code>valid_round = state.valid_round`.</li>
+<li><strong>Receiving proposals.</strong> An authenticated validator may send a proposal block for
+  the current recorded height. The body is stored in a bounded map (at most 16 distinct
+  hashes per height). The sender's <code>direct</code> entry records the newest body that sender
+  itself offered (strictly higher <code>consensus_round</code> replaces it). Only the current
+  round's deterministic proposer's <code>direct</code> body is considered the proposal; a block
+  relayed by another validator is stored data, not a proposal. A proposal is valid here
+  when its height is <code>chain.height() + 1</code>, a trial <code>accept_block()</code> on a copy of the
+  chain succeeds with the current future-timestamp bound, and its <code>consensus_round &lt;=
+  current round</code>.</li>
+<li><strong>Phase flow.</strong> <code>Propose -&gt; Prevote -&gt; Precommit -&gt; Commit</code> for the current height
+  and round. Three of four matching non-nil prevotes form a polka, set the valid block
+  and lock, and move the round to non-nil <code>Precommit</code>; three nil prevotes move to nil
+  <code>Precommit</code>; three matching non-nil precommits move to <code>Commit</code>. Timeouts move
+  <code>Propose -&gt; Prevote</code>, <code>Prevote -&gt; Precommit (nil)</code> and <code>Precommit -&gt; next round
+  Propose</code>; a committed height cannot time out.</li>
+<li><strong>Persistence before release.</strong> Before any local vote is put in the outbox, the
+  runtime signs it, calls <code>DurableSafetyStore::persist_vote()</code> and only then registers
+  it with the state machine and remembers it for outbox. A failed persist stops the
+  runtime.</li>
+<li><strong>Commit.</strong> In <code>Commit</code>, the runtime gathers the 3 or 4 non-nil precommits for the
+  committed block and round from its vote map, validates the assembled
+  <code>CommitCertificate</code>, and applies it: it checks the body is present, matches height
+  and hash, and passes a trial <code>accept_block()</code>; it advances the safety record's round
+  if needed and calls <code>mark_height_committed()</code> <strong>before</strong> changing the chain; then it
+  calls <code>chain.accept_block()</code> and <code>chain.finalize_tip()</code>, records <code>last_cert =
+  cert</code>, calls <code>cfg.persist_chain</code>, and logs the committed height/round/block/finalized
+  height.</li>
+<li><strong>Next height.</strong> Once the safety record is marked committed and the chain contains
+  the committed block, the next loop iteration advances the safety record to
+  <code>record.height + 1</code> at round 0, clears the per-height runtime state, rebuilds the
+  state machine and starts <code>Propose</code>.</li>
+</ul>
+<p>Round skipping is not implemented: a validator behind a higher round catches up by its
+own phase timeouts, not by adopting higher-round votes. A locked block is re-offered by
+its body, but the proposal message does not carry <code>valid_round</code>; a receiver derives it
+from its own state.</p>
+<h2 id="consensusstatemachine-offline-transition-rules"><code>ConsensusStateMachine</code>: offline transition rules</h2>
+<h3 id="state-carried">State carried</h3>
+<p><code>ConsensusStateSnapshot</code> has <code>height</code>, <code>round</code>, <code>phase</code>, proposal fields
+(<code>has_proposal</code>, <code>proposal_block</code>, <code>proposal_valid</code>), nil-precommit fields
+(<code>precommit_nil</code>, <code>precommit_decided</code>), committed block fields (<code>has_committed_block</code>,
+<code>committed_block</code>, <code>commit_round</code>), lock fields (<code>has_locked_block</code>, <code>locked_block</code>,
+<code>locked_round</code>), and valid-round fields (<code>has_valid_block</code>, <code>valid_block</code>,
+<code>valid_round</code>). Internally the machine also holds <code>prevotes_</code> and <code>precommits_</code> maps
+from round to four validator slots, and an optional <code>proposal_valid_round_</code>.</p>
+<p>The constructor stores the chain ID, genesis commitment, validator set and local index.
+It derives <code>validator_keys_</code> from the manifest only when <code>validate_validator_set()</code>
+passes; otherwise it remains empty and every operation that needs keys fails.</p>
+<h3 id="restorerecord"><code>restore(record)</code></h3>
+<p><code>restore()</code> rejects a record unless:</p>
+<ul>
+<li>the validator set has exactly four keys and the local index is <code>&lt; 4</code>;</li>
+<li><code>record.chain_id == chain_id_</code>, <code>record.genesis_commitment ==
+  genesis_commitment_</code>, <code>record.height != 0</code>, <code>record.sequence != 0</code>, height fits
+  <code>int64_t</code> and round fits <code>int32_t</code>;</li>
+<li>if a prevote is stored: it is at the local index, validates against the set/chain/
+  genesis, and has step <code>Prevote</code>, matching height and round;</li>
+<li>if a precommit is stored: same checks for step <code>Precommit</code>, and a prevote must be
+  stored too; a non-nil precommit must match a stored lock;</li>
+<li>lock/valid fields are consistent: no lock without valid state, <code>valid_round &gt;=
+  locked_round</code>, <code>locked_round &lt;= round</code>, nonzero locked/valid block hashes, and
+  <code>valid_round &lt;= round</code>;</li>
+<li>commit marker fields are consistent: when <code>height_committed</code>, <code>commit_round &lt;=
+  round</code> and <code>committed_block</code> is nonzero; when not committed, <code>commit_round == 0</code> and
+  <code>committed_block</code> is all zero.</li>
+</ul>
+<p>The corresponding error strings are <code>"durable consensus record belongs to a different
+chain or has invalid position"</code>, <code>"durable PREVOTE cannot restore the local consensus
+state"</code>, <code>"durable PRECOMMIT cannot restore the local consensus state"</code>, <code>"durable lock
+and valid-round state are inconsistent"</code>, <code>"durable valid block or round is invalid"</code>,
+<code>"durable non-NIL PRECOMMIT does not match the lock"</code>, <code>"durable commit marker is
+invalid"</code>, <code>"uncommitted state contains commit data"</code>, and <code>"consensus state machine has
+an invalid validator set or local index"</code>.</p>
+<p>On success it rebuilds the snapshot and the local vote slots from the record:</p>
+<ul>
+<li>phase <code>Commit</code> if <code>height_committed</code> (with <code>precommit_decided=true</code>, committed
+  block/round set, <code>precommit_nil</code> if the stored precommit was nil);</li>
+<li>else phase <code>Precommit</code> if a precommit is stored;</li>
+<li>else phase <code>Precommit</code> (non-nil) if a prevote is stored, a lock is present, and
+  <code>locked_round == round</code>; this is the restored current-round polka case;</li>
+<li>else phase <code>Prevote</code> if a prevote is stored or a current-round lock is present;</li>
+<li>else phase <code>Propose</code>.</li>
+</ul>
+<p>A stored non-nil prevote also restores <code>has_proposal=true</code>, <code>proposal_block</code> equal to
+that hash, and <code>proposal_valid=true</code>; if the stored valid block matches that hash and
+<code>valid_round &lt; round</code>, <code>proposal_valid_round_</code> is restored too. Remote votes are not in
+the record and are not restored.</p>
+<h3 id="start_heightheight"><code>start_height(height)</code></h3>
+<p>Accepts <code>height &gt;= 1</code>; if the machine already has a height, the new height must be
+exactly <code>state.height + 1</code> and the current phase must be <code>Commit</code>. Otherwise it fails
+with <code>"consensus height must advance exactly one step"</code>, <code>"next height cannot start
+before the current height commits"</code>, or the invalid-set error above. On success it
+resets the snapshot to that height, round 0, <code>Propose</code>, and clears vote maps and
+<code>proposal_valid_round_</code>. The runtime does not call <code>start_height()</code>; it rebuilds a
+fresh machine from the restored safety record after the record advances.</p>
+<h3 id="accept_proposalheight-round-proposer_index-expected_proposer_index-block_hash-block_valid-valid_round"><code>accept_proposal(height, round, proposer_index, expected_proposer_index, block_hash, block_valid, valid_round)</code></h3>
+<p>Requires phase <code>Propose</code>, matching height and round, <code>proposer_index &lt; 4</code> and equal to
+the expected index, and a nonzero block hash. Errors: <code>"proposal does not match the
+current PROPOSE state"</code>, <code>"proposal was not sent by the deterministic proposer"</code>,
+<code>"proposal block hash must not be zero"</code>.</p>
+<p>It records <code>has_proposal</code>, <code>proposal_block</code>, <code>proposal_valid</code>, then moves to <code>Prevote</code>
+with <code>precommit_nil=true</code> and <code>precommit_decided=false</code>. It stores
+<code>proposal_valid_round_</code> only when <code>block_valid</code>, a supplied <code>valid_round</code> is present,
+that round is strictly less than the current round, and <code>has_prevote_quorum(valid_round,
+block_hash)</code> is true. <code>has_prevote_quorum()</code> is true when the state's own valid block
+already equals this block at that round, or when at least three non-nil prevotes for
+that round and block are stored. It then calls <code>evaluate_current_round_votes()</code>.</p>
+<h3 id="observe_votevote"><code>observe_vote(vote)</code></h3>
+<p>Requires an active height, the vote's height and round equal the machine's, and
+<code>validate_vote()</code> against the local set/chain/genesis; failures use the validator's
+error messages or <code>"vote is not for the current height and round"</code>. It selects the
+prevote or precommit table by <code>vote.step</code>. If a slot for that validator already holds
+a vote, re-encoding both votes is compared: identical bytes return true (idempotent
+retransmission); different bytes fail with <code>"validator sent conflicting votes for the
+same height, round, and step"</code>.</p>
+<p>For a local vote it enforces the decision predicates before storing: a local prevote
+must satisfy <code>may_prevote_nil()</code> (for nil) or <code>may_prevote(hash)</code> (for a block), else
+<code>"local PREVOTE violates the current proposal or lock"</code>; a local precommit must find
+<code>precommit_decided</code>, the same nil flag, and for non-nil the locked block, else <code>"local
+PRECOMMIT violates the decided block or NIL outcome"</code>. It stores the vote and calls
+<code>evaluate_current_round_votes()</code>.</p>
+<h3 id="evaluate_current_round_votes"><code>evaluate_current_round_votes()</code></h3>
+<p>Works on the current round's prevote and precommit tables:</p>
+<ol>
+<li>If the phase is <code>Prevote</code>, the local slot has a prevote, and the state already has
+   both a valid block and a lock at the current round (<code>valid_round == locked_round ==
+   round</code>), it moves to <code>Precommit</code> with <code>precommit_nil=false</code> and
+   <code>precommit_decided=true</code>.</li>
+<li>If the phase is <code>Prevote</code> or <code>Precommit</code>, it looks at current-round prevotes:</li>
+<li>if three nil prevotes are present, that branch is taken: a <code>Prevote</code> phase moves
+     to <code>Precommit</code> with <code>precommit_nil=true</code> and <code>precommit_decided=true</code> only if no
+     decision was made yet and the local prevote is recorded, and the non-nil polka
+     scan below is skipped for this call;</li>
+<li>otherwise it scans slots in validator-index order for the first non-nil block with
+     three matching prevotes. If found, it sets <code>has_valid_block</code>/<code>valid_block</code>/
+     <code>valid_round=round</code> and <code>has_locked_block</code>/<code>locked_block</code>/<code>locked_round=round</code>
+     unconditionally; if no decision was made yet and the local prevote is recorded, it
+     moves to <code>Precommit</code> with <code>precommit_nil=false</code> and <code>precommit_decided=true</code>. The
+     lock/valid fields are updated even before the local prevote is recorded and even
+     after a decision is already made; that does not change an existing nil decision.</li>
+<li>If the phase is <code>Precommit</code>, it scans current-round precommits for three matching
+   non-nil votes; the first such block moves to <code>Commit</code> with <code>has_committed_block</code>,
+   <code>committed_block</code> and <code>commit_round = round</code>.</li>
+</ol>
+<p>Once <code>precommit_decided</code> is true, a later polka cannot change a nil precommit decision.</p>
+<h3 id="on_timeout"><code>on_timeout()</code></h3>
+<ul>
+<li><code>Propose</code>: moves to <code>Prevote</code>, sets <code>proposal_valid=false</code> (keeping proposal fields
+  as they are), <code>precommit_nil=true</code>, and calls <code>evaluate_current_round_votes()</code>.</li>
+<li><code>Prevote</code>: requires the local prevote for the current round to be recorded (otherwise
+  <code>"local PREVOTE must be durably recorded before its phase timeout"</code>); moves to
+  <code>Precommit</code> with <code>precommit_nil=true</code>, <code>precommit_decided=true</code>, then evaluates.</li>
+<li><code>Precommit</code>: requires the local precommit for the current round (otherwise <code>"local
+  PRECOMMIT must be durably recorded before advancing the round"</code>); refuses at round
+  <code>INT32_MAX</code> with <code>"consensus round is exhausted"</code>; otherwise calls `enter_round(round</li>
+<li>1)<code>.</code>enter_round()<code>sets the new round, clears both vote maps, clears proposal
+  fields and</code>proposal_valid_round_<code>, and returns to</code>Propose`; lock and valid fields
+  are retained across rounds.</li>
+<li><code>Commit</code>: fails with <code>"a committed height cannot advance by timeout"</code>.</li>
+<li>height 0 fails with <code>"no active consensus height"</code>.</li>
+</ul>
+<h3 id="decision-predicates">Decision predicates</h3>
+<ul>
+<li><code>may_prevote(hash)</code>: only in <code>Prevote</code>. With a lock: if there is a valid proposal for
+  a different block and its stored <code>proposal_valid_round_ &gt;= locked_round</code>, only that
+  proposal block may be prevoted; otherwise only the locked block may be prevoted. With
+  no lock: only a valid proposal matching <code>hash</code>.</li>
+<li><code>may_prevote_nil()</code>: only in <code>Prevote</code>, with no lock, and with no proposal or an
+  invalid proposal.</li>
+<li><code>may_precommit(hash)</code>: only in <code>Precommit</code>, not on a nil decision, with a lock, and
+  only for the locked block.</li>
+</ul>
+<h2 id="consensusruntime-the-socket-free-loop"><code>ConsensusRuntime</code>: the socket-free loop</h2>
+<h3 id="interface-configuration-and-clock">Interface, configuration and clock</h3>
+<p><code>ConsensusWireMessage { type, payload }</code> carries a message type (proposal, vote or
+certificate) and its bytes/text. <code>ConsensusClock { monotonic_ms, unix_seconds }</code>
+supplies monotonic time for timers and wall time for block/vote timestamps.
+<code>ConsensusRuntimeConfig</code> holds <code>safety_path</code>, the signing <code>PrivKey</code> and <code>PubKey</code>,
+<code>timeout_base_ms</code> (default 3000), an optional <code>persist_chain(std::string*)</code> callback
+that returns false to stop consensus, and an optional <code>log(const std::string&amp;)</code>
+callback.</p>
+<p>The runtime has no sockets, threads or clock of its own. The caller supplies
+messages, time and a way to save the chain. <code>ConsensusRuntime</code> is non-copyable and
+pimpl-backed. Its public methods are <code>start</code>, <code>tick</code>, <code>on_message</code>, <code>outbox</code>,
+<code>is_validator</code>, <code>active</code>, <code>height</code>, <code>round</code>, <code>phase</code>, <code>safety_record</code>, <code>local_index</code>,
+and static <code>proposer_index(height, round)</code> (<code>(height - 1 + round) % 4</code>).</p>
+<p>Internal state in <code>Impl</code>:</p>
+<ul>
+<li>the chain reference, config, copied chain ID/genesis/validator set, local address and
+  index;</li>
+<li><code>DurableSafetyStore</code>, <code>ConsensusStateMachine</code>, <code>ConsensusGossipCache</code>, current
+  <code>ConsensusClock</code>;</li>
+<li><code>aligned</code>: whether the state machine stands at <code>chain.height() + 1</code>;</li>
+<li><code>votes</code>: map <code>(round, step, validator index) -&gt; VoteMessage</code> for the current recorded
+  height, including the local votes and every received vote;</li>
+<li><code>bodies</code>: map <code>block hash -&gt; Block</code> for the current recorded height (cap 16);</li>
+<li><code>direct</code>: map validator index -&gt; newest body that validator itself sent (highest
+  <code>consensus_round</code>, first one wins ties);</li>
+<li><code>pending_commit</code>: a certificate for the current recorded height waiting for its body;</li>
+<li><code>last_cert</code>: the certificate of the chain tip when known;</li>
+<li>timer key <code>(height, round, phase)</code>, deadline in monotonic milliseconds, and
+  <code>stopped</code>.</li>
+</ul>
+<h3 id="init-and-start"><code>init()</code> and <code>start()</code></h3>
+<p><code>init()</code> checks, with these exact error strings:</p>
+<ul>
+<li><code>"the chain is not a protocol-4 chain (it has no validator set)"</code> if <code>!chain.protocol4()</code>
+  or <code>chain.validator_set()</code> is null;</li>
+<li><code>"this node's key is not one of the chain's validators"</code> if no manifest entry has
+  <code>cfg.public_key</code>;</li>
+<li><code>"the validator key is inconsistent: the public key does not belong to the private
+  seed"</code> if <code>public_from_private(cfg.key)</code> is not <code>cfg.public_key</code>.</li>
+</ul>
+<p>It then constructs <code>DurableSafetyStore(cfg.safety_path, chain_id, genesis,
+local_address, local_index, set)</code> and <code>ConsensusGossipCache(chain_id, genesis, set)</code>,
+calls <code>store-&gt;load()</code> (returning false on a load error), and if the loaded record has
+height 0 advances it to <code>chain.height() + 1</code>, round 0.</p>
+<p><code>start(clock)</code> sets <code>started_</code> true only after <code>init()</code> succeeds, runs
+<code>reconcile()</code> in a loop capped at 4096 changes, calls <code>rebuild_machine_if_ready()</code>,
+logs <code>consensus: started as validator N at height=H round=R</code> with optional
+<code>(prevote recorded)</code> / <code>(precommit recorded)</code> fields and <code>chain_height=</code>, and calls
+<code>drive()</code>. It returns <code>false</code> for the init/load checks above; a state-machine or gossip
+restore failure during later alignment sets <code>stopped</code> and leaves <code>start()</code> returning
+true (the runtime then refuses messages and its outbox is empty).</p>
+<h3 id="alignment-with-the-chain-reconcile">Alignment with the chain (<code>reconcile()</code>)</h3>
+<p>The safety record and the chain can differ after a crash, a sync, or a peer committing
+a height this node had not yet applied:</p>
+<ul>
+<li>If <code>chain.height() &lt; record.height</code>, the recorded block is not in the chain yet. The
+  runtime calls <code>rebuild_machine_if_ready()</code> when the chain reaches <code>record.height - 1</code>;
+  otherwise it waits.</li>
+<li>Once the block at <code>record.height</code> is in the chain, the height is decided. If
+  <code>record.height_committed</code> is false, the runtime obtains the certificate:</li>
+<li>if <code>record.height &lt; chain.height()</code>, it decodes the certificate from block
+    <code>record.height + 1</code>'s <code>last_commit_certificate</code>; failure logs and stops;</li>
+<li>else if <code>tip_cert_known()</code> (a <code>last_cert</code> matching the exact chain tip hash), it
+    uses that;</li>
+<li>else it clears <code>aligned</code> and waits for a peer's tip certificate.
+  It advances the safety record's round to <code>cert.round</code> if the certificate round is
+  higher, calls <code>mark_height_committed(cert.votes)</code> (failure logs/stops), and if
+  <code>record.height == chain.height()</code> calls <code>chain.finalize_tip(cert)</code> (on success
+  stores <code>last_cert = cert</code>; a failure is ignored without logging or stopping). It
+  returns true so the caller loops.</li>
+<li>If <code>record.height_committed</code> is true, it calls <code>store-&gt;advance_to(record.height + 1,
+  0)</code>, resets per-height runtime state, rebuilds the machine, logs <code>consensus: height H
+  round 0 started</code>, and returns true. Failure logs/stops.</li>
+</ul>
+<p><code>rebuild_machine()</code> constructs a fresh <code>ConsensusStateMachine(chain_id, genesis, set,
+local_index)</code>, calls <code>restore(store-&gt;record())</code>, then
+<code>cache-&gt;restore_safety_record(store-&gt;record())</code>; either failure logs, sets
+<code>stopped=true</code> and <code>aligned=false</code>. On success it sets <code>aligned=true</code> and calls
+<code>remember_vote()</code> for the record's stored local prevote and precommit (which also
+feeds them into the gossip cache).</p>
+<h3 id="timers">Timers</h3>
+<p><code>timer_expired(state)</code> keys a timer on <code>(height, round, phase)</code>. The first time a key
+is seen it sets <code>timer_deadline_ms = clock.monotonic_ms + phase_timeout(round)</code> and
+returns false; later calls return whether <code>clock.monotonic_ms &gt;= deadline</code>.
+<code>phase_timeout(round) = timeout_base_ms * (1 &lt;&lt; min(round, 6))</code>. The timer is not
+persisted; after a restart it starts fresh for the restored phase/height/round. A
+phase, round or height change produces a new key and therefore a new deadline.</p>
+<h3 id="step-and-drive"><code>step()</code> and <code>drive()</code></h3>
+<p><code>drive()</code> runs <code>step()</code> at most 256 times and stops at the first false return.
+<code>step()</code> returns true only when it changed something (so the loop continues). In
+order, <code>step()</code>:</p>
+<ol>
+<li>returns false if <code>stopped</code>;</li>
+<li>runs <code>reconcile()</code> and returns true if it changed anything;</li>
+<li>returns false if not <code>aligned</code>;</li>
+<li>clears <code>aligned</code> and returns false if <code>chain.height() + 1 != record.height</code>;</li>
+<li>snapshots the state machine (<code>st</code>) and safety record (<code>rec</code>);</li>
+<li>applies <code>pending_commit</code> if present and <code>apply_commit()</code> succeeds;</li>
+<li>if <code>st.round &gt; rec.round</code>, calls <code>store-&gt;advance_to(st.height, st.round)</code>, restores
+   the gossip cache floor from the new record (ignoring its error return), feeds
+   current-round votes from the runtime's <code>votes</code> map back into the state machine, logs
+   <code>consensus: round R started at height H</code>, and returns true; a store failure logs and
+   stops;</li>
+<li>computes <code>expired = timer_expired(st)</code>;</li>
+<li>switches on <code>st.phase</code>.</li>
+</ol>
+<p>Phase behavior in <code>step()</code>:</p>
+<ul>
+<li><strong><code>Propose</code></strong>: if the local index is the deterministic proposer, calls <code>try_propose()</code>
+  (returns true on success); otherwise calls <code>try_accept_proposal()</code> (returns true on
+  success). If neither changed anything and the timer expired, calls
+  <code>machine-&gt;on_timeout()</code> and logs <code>consensus: propose timeout, round R</code>, returning
+  true.</li>
+<li><strong><code>Prevote</code></strong>: if the safety record has no local prevote, tries in order: a valid
+  proposal (<code>st.has_proposal &amp;&amp; may_prevote(st.proposal_block)</code>), the locked block
+  (<code>st.has_locked_block &amp;&amp; may_prevote(st.locked_block)</code>), or nil
+  (<code>may_prevote_nil()</code>), casting the first one that applies. If none applies, it
+  returns false without timing out. Once a local prevote exists, an expired timer calls
+  <code>on_timeout()</code> and returns true.</li>
+<li><strong><code>Precommit</code></strong>: computes <code>polka = st.has_locked_block &amp;&amp; st.locked_round ==
+  st.round &amp;&amp; !st.precommit_nil</code>. If <code>polka</code> is true but the durable record does not
+  already hold the same lock at this round, it collects the current-round non-nil
+  prevotes for <code>st.locked_block</code> from the runtime vote map, calls
+  <code>store-&gt;persist_prevote_proof(proof)</code> (failure logs/stops), and returns true to loop.
+  If the record has no local precommit, it casts the non-nil precommit when <code>polka &amp;&amp;
+  may_precommit(st.locked_block)</code>, otherwise casts a nil precommit when
+  <code>st.precommit_nil</code> is true; if neither applies it returns false. Once a local
+  precommit exists, an expired timer calls <code>on_timeout()</code> (advancing to the next round)
+  and returns true.</li>
+<li><strong><code>Commit</code></strong>: if there is no <code>pending_commit</code>, calls <code>assemble_commit()</code>; if that
+  succeeds or a certificate was already pending, calls <code>apply_commit()</code> and returns its
+  result.</li>
+</ul>
+<p><code>try_propose()</code>:</p>
+<ul>
+<li>refuses before building when <code>h &gt;= 2 &amp;&amp; !tip_cert_known()</code> (returns false);</li>
+<li>if the state machine has a valid block whose body is in <code>bodies</code>, reuses that body
+  and sets <code>valid_round = st.valid_round</code>; otherwise builds an empty block on a trial
+  copy with <code>append_block_certified({}, stamp, st.round, cert_bytes, nullptr, nullptr,
+  max_ts())</code>, where <code>cert_bytes</code> is the encoded <code>last_cert</code> for <code>h &gt;= 2</code>, and
+  <code>max_ts() = clock.unix_seconds + chain.max_future_seconds()</code>. A build failure logs
+  <code>consensus: cannot build a block: &lt;error&gt;</code> and returns false;</li>
+<li>stores the body in <code>bodies</code>, sets <code>direct[local_index] = hash</code>, calls
+  <code>machine-&gt;accept_proposal(h, st.round, local_index, proposer_index(h, st.round),
+  hash, true, valid_round)</code>; if that call refuses, it logs <code>consensus: our own
+  proposal was refused: &lt;why&gt;</code> and returns false while leaving the body and <code>direct</code>
+  entry stored; otherwise it logs <code>consensus: proposed &lt;short hash&gt; height=...
+  round=...</code> and returns true. An <code>encode_commit_certificate()</code> failure for <code>h &gt;= 2</code>
+  returns false silently.</li>
+</ul>
+<p><code>try_accept_proposal()</code>:</p>
+<ul>
+<li>looks up <code>direct[proposer_index(st.height, st.round)]</code> and its body; returns false if
+  either is absent;</li>
+<li>computes <code>valid = block_acceptable(body) &amp;&amp; body.consensus_round &lt;= st.round</code>, where
+  <code>block_acceptable()</code> first requires <code>block.height == chain.height() + 1</code> and then
+  tests <code>accept_block(block, max_ts())</code> on a copy of the chain;</li>
+<li>derives <code>valid_round</code> only when <code>st.has_valid_block &amp;&amp; st.valid_block == hash &amp;&amp;
+  st.valid_round &lt; st.round</code> (then it passes <code>st.valid_round</code>);</li>
+<li>calls <code>machine-&gt;accept_proposal(st.height, st.round, proposer, proposer, hash, valid,
+  valid_round)</code>; logs either <code>consensus: proposal &lt;short hash&gt; from validator N
+  height=H round=R</code> or with <code>(invalid)</code> after the hash; a refusal logs <code>consensus:
+  proposal refused: &lt;why&gt;</code>.</li>
+</ul>
+<p><code>cast_vote(step, nil, block)</code>:</p>
+<ul>
+<li>builds a <code>VoteMessage</code> with the chain ID, genesis commitment, current height/round,
+  step, nil flag, zero hash for nil or the given block, <code>clock.unix_seconds</code> and
+  <code>timestamp_nanos = 0</code>, local address and index;</li>
+<li>signs it with <code>sign_vote()</code>; failure logs <code>consensus: cannot sign a vote</code> and stops;</li>
+<li>calls <code>store-&gt;persist_vote(vote)</code> before anything else; failure logs <code>consensus: the
+  safety record refused our vote: &lt;why&gt;</code> and stops (the vote is never released);</li>
+<li>calls <code>machine-&gt;observe_vote(vote)</code> (failure logs <code>consensus: the state machine
+  refused our own vote: &lt;why&gt;</code> and returns false without stopping);</li>
+<li>calls <code>remember_vote(vote)</code> and logs <code>consensus: prevote|precommit &lt;nil or short
+  hash&gt; height=H round=R</code>.</li>
+</ul>
+<p><code>remember_vote()</code> stores the vote in <code>votes</code> unless the 512 cap is reached for a new
+key, and calls <code>cache-&gt;accept_vote(vote, cfg.public_key, ...)</code>; its result is ignored
+after the cache validates the already local vote. <code>feed_round_votes()</code> feeds all votes
+in <code>votes</code> for the machine's current height/round back through <code>machine-&gt;observe_vote()</code>
+and ignores failures (already-known or conflicting votes change nothing).</p>
+<h3 id="commit-assembly-and-application">Commit assembly and application</h3>
+<p><code>assemble_commit()</code> creates a <code>CommitCertificate</code> for <code>st.height</code>, <code>st.commit_round</code>
+and <code>st.committed_block</code>, fills <code>votes</code> with the runtime's non-nil precommits for that
+round and block in validator index order (<code>votes_for()</code>), requires at least
+<code>kCommitCertificateQuorum</code> votes (fewer returns false silently), validates it with
+<code>validate_commit_certificate()</code> (failure logs <code>consensus: assembled certificate is
+invalid: &lt;why&gt;</code> and returns false), and stores it in <code>pending_commit</code>. Neither failure
+leaves a pending certificate.</p>
+<p><code>apply_commit()</code> requires a pending certificate and its body in <code>bodies</code>. It checks
+<code>cert.height == chain.height() + 1</code>, <code>body.height == cert.height</code> and <code>body.hash() ==
+cert.block_hash</code>; mismatch clears <code>pending_commit</code> and returns false. It tests
+<code>block_acceptable(body)</code>; an unacceptable certified block logs <code>consensus: a certified
+block is not acceptable on this chain; refusing to apply it</code>, clears the pending
+certificate and returns false. If the safety record is not already committed for this
+height, it advances the record's round to <code>cert.round</code> when the certificate round is
+higher, then calls <code>mark_height_committed(cert.votes)</code>; failures log and return false
+without touching the chain. Then:</p>
+<ol>
+<li><code>chain.accept_block(body, max_ts())</code>; failure logs <code>consensus: chain refused the
+   committed block: &lt;error&gt;</code> and stops;</li>
+<li><code>chain.finalize_tip(cert)</code>; failure logs <code>consensus: finalize_tip: &lt;error&gt;</code> (does not
+   stop);</li>
+<li><code>last_cert = cert</code>, clears <code>pending_commit</code>;</li>
+<li>calls <code>cfg.persist_chain</code> if provided; failure logs <code>consensus: cannot write the
+   chain: &lt;error&gt;</code> and stops;</li>
+<li>logs <code>consensus: committed height=H round=R block=&lt;short hash&gt; finalized=F</code> and
+   returns true.</li>
+</ol>
+<p>If the safety record already says this height is committed (for example from an
+earlier crash between the record write and the chain write), the mark step is skipped
+and the block is still accepted and finalized.</p>
+<h3 id="message-handlers-and-outbox">Message handlers and <code>outbox()</code></h3>
+<p><code>on_message(type, payload, authenticated_peer, clock, why)</code>:</p>
+<ul>
+<li>refuses when <code>!started</code> (<code>"consensus is not running"</code>) or <code>stopped</code> (<code>"consensus is
+  stopped after a safety persistence failure"</code>);</li>
+<li>requires <code>is_validator(peer)</code> else <code>"the peer is not one of the chain's validators"</code>;</li>
+<li>dispatches only vote, certificate and proposal, else <code>"not a consensus message
+  type"</code>;</li>
+<li>on a handler success calls <code>drive()</code>. A message that is merely old, duplicate or not
+  for this height returns true; a malformed, conflicting or non-validator message
+  returns false.</li>
+</ul>
+<p><code>on_vote()</code> decodes the vote, returns true for a different height, a committed record,
+or a round below the record's round. It then calls <code>cache-&gt;accept_vote(vote, peer, ...)</code>
+(which validates the sender is a validator, the vote signature/content, stale floors
+and duplicate/conflict rules); errors return false. A duplicate returns true. A new
+vote is refused with <code>"too many votes for one height"</code> if <code>votes</code> is at the 512 cap;
+otherwise stored under <code>(round, step, validator_index)</code>. If <code>aligned</code> and the vote's
+round is the machine's current round, it is passed to <code>machine-&gt;observe_vote()</code>; a
+rejection is logged as <code>consensus: vote not used: &lt;why&gt;</code> but the message still returns
+true.</p>
+<p><code>on_certificate()</code> decodes and fully validates the certificate against the chain ID,
+genesis and validator set. It then handles two cases:</p>
+<ul>
+<li><strong>Tip certificate:</strong> if <code>cert.height + 1 == rec.height</code> or (<code>cert.height ==
+  chain.height()</code> and <code>chain.height() &gt;= 1</code>), it checks the certificate names the exact
+  current chain tip (otherwise returns true); if the tip certificate is already known,
+  returns true; otherwise calls <code>chain.finalize_tip(cert)</code> (failure returns false with
+  <code>"certificate for the tip refused: &lt;error&gt;"</code>), stores <code>last_cert</code>, optionally calls
+  <code>cfg.persist_chain</code> (the return value is ignored on this path), logs <code>consensus:
+  received certificate for the tip, height=H finalized=F</code>, and returns true.</li>
+<li><strong>Current-height certificate:</strong> a certificate for another height returns true. If
+  the record already says committed and the chain already has that height, returns
+  true. Otherwise it calls <code>cache-&gt;accept_certificate(cert, peer, ...)</code>; a duplicate
+  with a pending certificate returns true; otherwise stores it as <code>pending_commit</code> and
+  logs the received certificate's height/round/block.</li>
+</ul>
+<p><code>on_proposal()</code> refuses a payload larger than <code>kMaxConsensusProposalBytes</code>
+(<code>"proposal is larger than the limit"</code>), parses the block with <code>parse_block_text()</code>
+(failure returns false), and returns true if <code>block.height != record.height</code>. It finds
+the sender's validator index by matching the authenticated peer key against the set,
+computes the block hash, stores the body if new (refusing a 17th distinct body with
+<code>"too many block bodies for one height"</code>), and updates <code>direct[sender]</code> only when the
+sender has no direct body yet or the existing body's <code>consensus_round</code> is strictly
+lower than this block's. It logs the received block and returns true.</p>
+<p><code>outbox()</code> returns an empty vector when not started or stopped. Otherwise it returns,
+for the same set every time:</p>
+<ol>
+<li>proposal messages for every body whose <code>block_to_json()</code> text is at most
+   <code>kMaxConsensusProposalBytes</code>, with the current proposer's <code>direct</code> body first (when
+   aligned) and the remaining <code>bodies</code> after it;</li>
+<li>vote messages for every vote in <code>votes</code> whose encoding succeeds;</li>
+<li>a certificate message for <code>pending_commit</code> if present, then for <code>last_cert</code> if
+   present.</li>
+</ol>
+<p>The runtime does not call <code>should_forward_vote()</code> or <code>should_forward_certificate()</code>;
+<code>taznode</code> sends this whole outbox to each connected validator peer after sync/relay.</p>
+<h3 id="public-status">Public status</h3>
+<p><code>started_</code> is set once <code>start()</code> passes init. <code>height()</code>/<code>round()</code> return the safety
+record's values when started, else 0. <code>phase()</code> returns the state machine's phase when
+started and aligned, else <code>Propose</code>. <code>safety_record()</code> returns the live record when
+started, else an empty static record. <code>active()</code> returns <code>started_</code> (not whether the
+runtime has stopped on a fault); <code>is_validator()</code> checks the set. A stopped runtime has
+<code>active() == true</code> but returns no outbox messages and refuses <code>on_message</code>.</p>
+<h2 id="node-integration-in-taznode">Node integration in <code>taznode</code></h2>
+<h3 id="options-and-validation">Options and validation</h3>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--consensus-peer &lt;ipv4&gt;:&lt;port&gt;</code></td>
+<td>repeatable; validated by <code>is_ipv4_address()</code> and port parsing; each becomes an outbound dial target</td>
+</tr>
+<tr>
+<td><code>--consensus-timeout-ms &lt;n&gt;</code></td>
+<td>at most once; decimal amount <code>100..60000</code>; default <code>3000</code></td>
+</tr>
+<tr>
+<td><code>--consensus-state &lt;path&gt;</code></td>
+<td>at most once; default <code>&lt;chain file&gt;.consensus</code></td>
+</tr>
+</tbody>
+</table>
+<p>Any of the three sets <code>consensus_flags</code>. When set, all of these checks apply, each a
+usage error (exit 2):</p>
+<ul>
+<li><code>--serve</code> must be present (<code>"--consensus-peer, --consensus-timeout-ms and
+  --consensus-state only mean something with --serve"</code>);</li>
+<li>the chain must be protocol 4 (<code>"the consensus options need a protocol-4 chain (one
+  made with --validators); this chain has no validator set"</code>);</li>
+<li>TLS must be off (<code>"the consensus options cannot be combined with TLS yet"</code>);</li>
+<li><code>--produce-every</code> must be off (<code>"--produce-every and the consensus options are
+  different ways to make blocks; pick one"</code>);</li>
+<li>each peer spec must parse as <code>&lt;IPv4 address&gt;:&lt;port&gt;</code>; each timeout in range.</li>
+</ul>
+<p>Separately, on every protocol-4 chain, one-shot production and <code>--produce-every</code> are
+refused before mode dispatch (exit 3) with <code>"protocol-4 blocks must be produced through
+the validator consensus runtime; one-shot production and --produce-every are refused"</code>.
+Protocol-3 serve behavior is unchanged and prints nothing about consensus.</p>
+<h3 id="validator-seat-and-runtime-creation">Validator seat and runtime creation</h3>
+<p>Before the network starts, <code>--identity</code> is read and its key consistency checked.
+For a protocol-4 chain with <code>--serve</code>:</p>
+<ul>
+<li>if the identity public key is not one of the chain's validators:</li>
+<li>with consensus flags, usage error <code>"the consensus options need --identity with the
+    key of one of the chain's validators"</code> (exit 2);</li>
+<li>without them, stderr note <code>taznode: note: this is a protocol-4 chain and this node
+    has no validator key (--identity); it syncs but takes no part in consensus</code>;</li>
+<li>if the identity key is a validator (whether or not consensus flags were given), the
+  node creates a <code>ConsensusRuntime</code> with:</li>
+<li><code>safety_path</code> = <code>--consensus-state</code> or <code>chain_file + ".consensus"</code>;</li>
+<li><code>key</code>/<code>public_key</code> from <code>--identity</code> (<code>--key-file</code> is not used for consensus);</li>
+<li><code>timeout_base_ms</code> = parsed timeout or 3000;</li>
+<li><code>persist_chain</code> = <code>save_chain_json(chain, chain_file, error)</code>;</li>
+<li><code>log</code> = stdout lines prefixed <code>taznode:</code>.
+  Calls <code>start(consensus_clock(), &amp;why)</code>; a failure prints <code>taznode: cannot start
+  consensus: &lt;why&gt;</code> and exits 3. The clock is
+  <code>{steady_clock milliseconds since epoch, now_seconds()}</code>.</li>
+</ul>
+<p>The root <code>OPEN-DECISIONS.md</code> states that the safety file is the validator's
+anti-double-sign record and must not be deleted while the chain lives.</p>
+<h3 id="serve-loop-ticking-dialing-listening">Serve loop: ticking, dialing, listening</h3>
+<p>When a consensus runtime exists:</p>
+<ul>
+<li>the listener uses backlog 16 and requests reuse-address (ignored on Windows);</li>
+<li>unless <code>--max-peers</code> is given, the node stays unlimited (same as a block-producing
+  node);</li>
+<li>each serve-loop wait also wakes for <code>next_consensus_tick</code>; a tick calls
+  <code>consensus-&gt;tick(clock)</code> under the exclusive chain lock;</li>
+<li>the loop then tries each configured <code>--consensus-peer</code> whose <code>next_dial</code> time is due:
+  <code>connect_to(address, port, socket)</code>, wrap in <code>PlainTransport</code>, call <code>handle_peer(
+  transport, true, now + 3 seconds, address)</code>, then set <code>next_dial = now +
+  (dial_ok ? 200 ms : 1000 ms)</code>, and call <code>consensus-&gt;tick(clock)</code> again under the
+  exclusive chain lock;</li>
+<li>after each tick pass, <code>next_consensus_tick = now + 50 ms</code>;</li>
+<li>the serve loop is single-threaded for chain writes: a peer exchange runs to
+  completion before the next tick, so long exchanges delay consensus ticks.</li>
+</ul>
+<p>Inbound connections pass the inbound authentication deadline (<code>now + 10 seconds</code>), and
+if the node has a consensus runtime it uses dedicated limiters: <code>PeerRateLimiter</code> with
+600 attempts per window and 50 failures before cooldown for source IPs, and
+<code>AuthenticatedPeerSyncLimiter</code> with 600 attempts per window for proven keys. A peer is
+a consensus peer only when <code>consensus</code> exists, its identity key was proven on this
+connection, and the key is one of the validators. Only such a peer gets the consensus
+exchange and only such a peer's messages are passed to <code>consensus-&gt;on_message()</code>.</p>
+<h3 id="consensus-exchange-after-syncrelay">Consensus exchange after sync/relay</h3>
+<p><code>handle_peer()</code> performs the authenticated hello/auth handshake, then block sync, then
+<code>relay_transactions()</code>, which calls <code>relay_transactions_only()</code> (transaction relay)
+followed by <code>consensus_exchange()</code>. The safe-sync paths (already in sync, send blocks,
+receive blocks, fork resolution) all end through <code>relay_transactions()</code>, so a
+validator-to-validator connection always reaches the consensus exchange once per
+connection exchange.</p>
+<p><code>consensus_exchange()</code>:</p>
+<ul>
+<li>does nothing if the peer is not a consensus peer;</li>
+<li>uses one 10-second deadline for the exchange;</li>
+<li>sends every <code>consensus-&gt;outbox()</code> message with <code>send_message()</code>, then an empty
+  <code>kMsgConsensusEnd</code>;</li>
+<li>receives up to 256 messages: <code>kMsgConsensusEnd</code> ends the batch; any other message is
+  passed to <code>consensus-&gt;on_message(type, payload, peer_key, consensus_clock(), &amp;why)</code>
+  under the exclusive chain lock; a refusal prints <code>taznode: consensus message
+  refused: &lt;why&gt;</code> and fails the connection; a 257th message prints <code>consensus peer sent
+  too many messages</code> and fails;</li>
+<li>the connector (<code>we_speak_first</code>) sends first then receives; the accepter receives
+  first then sends. This lets either side deliver what it has without waiting for the
+  other to send first.</li>
+</ul>
+<p>If the connection never reaches consensus (non-validator peer, no proven identity, or
+protocol-3), the exchange is skipped and the ordinary sync/relay behavior remains.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_consensus_runtime.cpp</code></td>
+<td>seven in-process test functions over four simulated validators, each with its own chain and safety file, exchanging <code>outbox()</code> bytes through <code>on_message()</code>. 1) all four commit three heights with identical tips, no refused messages, no <code>persist_chain</code> before the safety record says committed, <code>finalized_height() &gt;= 2</code>, safety height &gt;= 3. 2) validator 0 never starts (it is height 1 round 0 proposer); validators 1–3 still commit height 3 and agree, with block 1's <code>consensus_round &gt;= 1</code>. 3) restart sweep kills/restarts a validator at many cut points: the safety position <code>(height, round, sequence)</code> never goes backward, a released prevote/precommit is never replaced, a committed marker is preserved, and the network reaches height 4 agreeing. 4) a proposal counts only from the proposer itself; a relayed block is stored but a validator waits for timeout and prevotes nil. 5) refusals: outsider sender, garbage vote/proposal/certificate bytes, unknown message type, and a correctly signed vote for another chain. 6) a vote-persist failure (safety destination replaced by a directory) leaves no prevote in outbox and stops the runtime (<code>on_message</code> then reports <code>stopped after a safety persistence failure</code>); the stopped runtime has an empty outbox and the other validators progress. <code>main()</code> runs the seven functions but prints <code>all passed (6 cases)</code>.</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_safety.cpp</code></td>
+<td><code>s01</code>–<code>s13</code> cover the durable store (separate prevote/precommit, conflicting replay, old height/round, restart restore, lock/unlock proof, corrupt/truncated/wrong-chain/wrong-validator/missing record, write failure/post-write fault, two instances, commit restart and next-height gate). <code>sm01</code>–<code>sm04</code> cover this part's state machine: propose/prevote/precommit/commit transitions and idempotent retransmission; wrong proposer and invalid proposal; timeout advancement requiring local vote and late polka not revising a nil decision; current-round polka lock and prior valid-round proof controlling local prevote.</td>
+</tr>
+<tr>
+<td><code>tests/test_node_consensus.cpp</code></td>
+<td>real <code>taznode</code> processes: 1) four processes on one protocol-4 chain, each given its seat only through <code>--identity</code>, each dialing the later validators with <code>--consensus-timeout-ms 1000</code>, all reach height &gt;= 3, log received prevotes and precommits from peers and <code>peer identity=</code>, load chain files with <code>finalized_height() &gt;= 2</code>, non-empty certificates from height 2, and agree on hashes 1..common. 2) POSIX-only restart (<code>#ifndef _WIN32</code>): kill node 3 with SIGKILL after height 2, restart on the same files, require start position <code>(height, round)</code> at or after its prior position, require it to commit again above its previous highest height, log receipt of a tip certificate, never release two different votes for the same step/height/round across the kill, and agree with node 0 on hashes. 3) protocol-3 unchanged: consensus flags are refused (exit 2) and file unchanged; plain protocol-3 serve exits 0 and its log contains no <code>consensus</code>.</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_gossip.cpp</code></td>
+<td><code>g01</code>–<code>g11</code> cover the gossip cache used by the runtime: authenticated validator sender, vote content/signer mismatch, relay of another validator's vote, duplicate/loop suppression, conflicting vote/certificate rejection, malformed/oversized payloads, chunk rejection, unknown message skipping, safety-record floor/restart, duplicate skip limit, committed-block survival, half-mesh relay and non-validator refusal. The dedicated <code>receive_consensus_gossip()</code> reader is tested here; <code>taznode</code> uses <code>recv_message()</code> directly with its own exchange loop.</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_vote.cpp</code>, <code>tests/test_consensus_validator_set.cpp</code>, <code>tests/test_consensus_certificate.cpp</code></td>
+<td>primitive validation, signing bytes, encodings and block metadata (listed in detail in part 7): vote round-trip/signing/field binding/canonical bounds/nil canonical form; four-validator set encode/decode/hash/order/commitment; certificate quorum/duplicates/mixed fields/canonical bounds/block hash metadata.</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_finality.cpp</code>, <code>tests/test_chain_p4_simulation.cpp</code>, <code>tests/test_chain_genesis_validators.cpp</code></td>
+<td>chain acceptance and finality hooks the runtime calls: protocol-3 unchanged, validator-set rules, parent-certificate gate, <code>finalize_tip</code> and truncation guards, replay/load checking, cached protocol-4 chain simulation with adversarial blocks and periodic save/load (including the known in-memory tip-certificate reload gap), genesis commitment/file round trip and tamper refusal.</td>
+</tr>
+</tbody>
+</table>
+<p>The project's own status notes add two caveats: <code>docs/DESIGN-CONSENSUS.md</code> says the
+Slice-8 delayed-validator fault-injection work (PR #222) is open and reported failing,
+and <code>docs/CHAIN-REQUIREMENTS.md</code> records <code>tests/test_node_consensus_tests.cpp</code> (the
+file in this tree is <code>tests/test_node_consensus.cpp</code>) as still flaky and says consensus
+under restart is not fully proven; those notes were measured at earlier commits and are
+reported here rather than re-measured.</p>
+<h2 id="where-consensus-meets-the-rest-of-the-system">Where consensus meets the rest of the system</h2>
+<ul>
+<li><strong>Finality primitives (part 7):</strong> vote/certificate encoding and validation,
+  validator-set hash, durable safety record format and gossip cache details are defined
+  there. The runtime consumes them through the public APIs; for example it never
+  constructs or reads safety-record bytes itself, and it relies on <code>persist_vote()</code>,
+  <code>persist_prevote_proof()</code>, <code>mark_height_committed()</code> and <code>advance_to()</code> for its
+  ordering guarantees.</li>
+<li><strong>Block and chain (parts 4 and 6):</strong> a proposal is built on a trial copy through
+  <code>append_block_certified()</code>, then accepted through the same <code>accept_block()</code> checks as
+  any peer block. <code>finalize_tip()</code> records the tip's own certificate in memory; the
+  nested-parent certificate is in the next block's <code>last_commit_certificate</code>.</li>
+<li><strong>Chain file (part 5):</strong> <code>persist_chain</code> calls <code>save_chain_json()</code> after a commit and
+  after a received tip certificate. The chain file stores the validator manifest and
+  protocol-4 metadata, but not the tip's own certificate; the runtime's <code>last_cert</code> is
+  memory only.</li>
+<li><strong>Network (node/network parts):</strong> consensus uses message types 10–13 over the
+  existing framed transport. Votes and certificates are single-frame and size checked
+  in <code>net.cpp</code>; proposals are export-JSON blocks capped at 1 MiB by the runtime and can
+  use the existing chunked framing when larger than one frame. The authenticated peer
+  key from the connection handshake is the sender identity passed to the runtime.</li>
+<li><strong>Node loop:</strong> <code>taznode --serve</code> owns the only production integration: seat from
+  <code>--identity</code>, safety file next to the chain file by default, 50 ms ticks, outbound
+  validator dials, exchange after sync/relay, and dedicated rate limits/listener
+  settings. One-shot and <code>--produce-every</code> block production are refused on protocol-4
+  chains.</li>
+<li><strong>Persistence and API:</strong> <code>taznode</code>'s mempool and <code>POST /tx</code> are not wired into
+  consensus blocks; protocol-4 consensus blocks are empty. A consensus-mode <code>--serve</code>
+  node also cannot start the HTTP API in this build: <code>--api</code> with <code>--serve</code> requires
+  <code>--produce-every</code>, and protocol-4 production is refused.</li>
+<li><strong>Status/design notes:</strong> <code>docs/DESIGN-CONSENSUS.md</code> records the intended CometBFT
+  v0.40.0 semantics, slices and operational boundary; root <code>OPEN-DECISIONS.md</code> records
+  the decisions taken for the node loop; <code>docs/CHAIN-REQUIREMENTS.md</code> records evidence
+  and open rows.</li>
+</ul>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Byte layouts, magic/version fields, signing-byte construction, validator-set
+  encoding/hash details, certificate encoding details, safety-record binary layout and
+  checksum, and gossip-cache internals: part 7.</li>
+<li>Transaction shape/signing/state rules: parts 2 and 3.</li>
+<li>Block fields/hash/size limits: part 4.</li>
+<li>Chain-file grammar/loader/saver details: part 5.</li>
+<li>Chain object internals, fork choice and rollback: part 6.</li>
+<li>General peer handshake, TLS, sync framing, tx relay, HTTP API and the rest of the
+  <code>taznode</code> CLI: the node/network parts.</li>
+<li>A formal safety/liveness proof, cross-machine consensus, partition behavior, or
+  TLS-enabled consensus: not implemented or not verified here.</li>
+</ul>
+<h2 id="observations-and-known-gaps-recorded-without-guessing-intent">Observations and known gaps (recorded without guessing intent)</h2>
+<ul>
+<li><strong>Local development capability, not public readiness.</strong> <code>docs/DESIGN-CONSENSUS.md</code>
+  states consensus mode refuses TLS, protocol-4 consensus blocks are empty, deep
+  multi-block fork reorganization is not implemented, a reproducible cross-machine
+  validator run with consensus and TLS has not been established, four local processes
+  are not four independent administrative operators, and the prototype must not be
+  described as a public testnet or mainnet. Those are status statements from the
+  project's design document.</li>
+<li><strong>Empty consensus blocks.</strong> <code>try_propose()</code> calls
+  <code>append_block_certified({}, ...)</code> with an empty transaction list and no producer key.
+  <code>docs/CHAIN-REQUIREMENTS.md</code> lists mempool transactions inside consensus blocks as
+  open and states a consensus node does not take transactions.</li>
+<li><strong>Proposer rotation is not the F7 slot rule.</strong> Source <code>proposer_index()</code> is
+  <code>(height - 1 + round) % 4</code>; it has no timestamp/slot input and no skipped-slot
+  calculation. <code>docs/DESIGN-CONSENSUS.md</code> Slice 4 describes an F7 round-0 base with
+  skipped slots then a round offset; root <code>OPEN-DECISIONS.md</code> records the implemented
+  rule as a simple rotation and says replacing it is open. Round skipping is also not
+  implemented: a lagging validator advances rounds only by its own timeouts.</li>
+<li><strong>Combined producers and validators are not verified here.</strong> If a protocol-4 chain
+  also has a producer list, <code>append_block_certified()</code> refuses null producer keys with
+  <code>"this chain has producers: the block must be signed"</code>. The runtime's proposal path
+  passes nullptr for both producer keys, so a chain with both a validator set and
+  producers would fail to build proposals; the tests reviewed build protocol-4 chains
+  without producers. This combination is not verified.</li>
+<li><strong>Timeout formula differs from the design text.</strong> Source computes
+  <code>timeout_base_ms * 2^min(round, 6)</code> without a 96-second cap. With the default base
+  3000 ms the per-phase values are 3, 6, 12, 24, 48, 96, then 192 seconds for round 6
+  and later; with a non-default base (CLI allows 100..60000) the maximum is
+  <code>64 * base</code>. <code>docs/DESIGN-CONSENSUS.md</code> Slice 4 specifies <code>min(3 * 2^round, 96)</code>
+  seconds, which is 96 seconds from round 5 onward. The implementation caps the
+  exponent, not the duration.</li>
+<li><strong>Proposals are unsigned and <code>valid_round</code> is not on the wire.</strong> The runtime header
+  says proposals are not signed yet (see <code>OPEN-DECISIONS.md</code>), and root
+  <code>OPEN-DECISIONS.md</code> says a proposal counts only when the proposer itself sent it and
+  signed proposals are open. A proposal message carries only the block export JSON;
+  the receiver derives <code>valid_round</code> from its own state (valid block hash and
+  <code>valid_round &lt; round</code>). A relayed block is stored in <code>bodies</code> but not treated as the
+  proposer's proposal.</li>
+<li><strong>Tip finality is still held in memory.</strong> <code>tip_certificate_</code> in <code>Chain</code> and
+  <code>last_cert</code> in the runtime are not in the chain file. Root <code>OPEN-DECISIONS.md</code>
+  describes the runtime closing the restart gap at run time: a restarted validator
+  receives its tip's certificate from peers, calls <code>finalize_tip()</code>, and until then
+  does not propose at height &gt;= 2 because <code>try_propose()</code> requires <code>tip_cert_known()</code>.
+  Storing the tip certificate in the file remains an open option. Also, the
+  tip-certificate path in <code>on_certificate()</code> calls <code>cfg.persist_chain</code> but ignores its
+  return value, while the commit path stops the runtime on a persist failure.</li>
+<li><strong>Restart coverage is split.</strong> <code>tests/test_node_consensus.cpp</code> wraps its restart test
+  in <code>#ifndef _WIN32</code>; the in-process restart sweep in
+  <code>tests/test_consensus_runtime.cpp</code> runs on the test platform. <code>docs/CHAIN-REQUIREMENTS.md</code>
+  records the real-process test as flaky and restart consensus as not fully proven at
+  its measured commit; that is not re-measured here.</li>
+<li><strong>Fault-injection and partition work is open.</strong> <code>docs/DESIGN-CONSENSUS.md</code> reports
+  Slice 8's delayed/faulty-validator suite (PR #222) as open and its delayed-validator
+  scenario as failing, not passed. Two unavailable validators halting finality,
+  partitions and healing, delayed/reordered messages, and separate-machine runs are
+  listed as not yet written in <code>docs/CHAIN-REQUIREMENTS.md</code>; only one silent validator
+  (in-process) and round change are tested.</li>
+<li><strong>Gossip forwarding is not what the node uses.</strong> <code>ConsensusRuntime</code> uses the gossip
+  cache for validation/dedup and floor restoration; <code>outbox()</code> returns all current
+  bodies, votes and certificates and <code>taznode</code> sends that whole batch to each validator
+  peer. The cache's <code>should_forward_*</code> helpers and the dedicated
+  <code>receive_consensus_gossip()</code> reader are covered by <code>test_consensus_gossip.cpp</code> but are
+  not called from the runtime/node exchange.</li>
+<li><strong>Remote votes are not persisted.</strong> <code>DurableSafetyStore</code> stores the local prevote and
+  precommit, lock/valid state and commit marker; the state machine restores only those
+  local votes plus lock/valid/commit fields. Other validators' current votes are
+  repopulated from peers' outbox messages after reconnect.</li>
+<li><strong>One connection carries both directions.</strong> The node help text and root
+  <code>OPEN-DECISIONS.md</code> say each consensus connection carries both directions and each
+  pair should be listed on one side only; two validators dialing each other at the same
+  moment wait on each other up to the 3-second dial deadline. This is an operational
+  constraint, not a test assertion in this part.</li>
+<li><strong>Listener reuse and dedicated limits.</strong> The consensus node requests listener
+  reuse-address (ignored on Windows), uses backlog 16, and replaces the ordinary peer
+  rate limiter with 600-attempt/60-second budgets per source/IP and proven key with a
+  50-failure IP cooldown. The node tests exercise the localhost path; wider exposure is
+  not verified here.</li>
+<li><strong>Paper-trail caveats.</strong> <code>docs/DESIGN-CONSENSUS.md</code>'s status header says it was
+  reviewed at <code>1f5b96d</code>; <code>docs/CHAIN-REQUIREMENTS.md</code> statuses were measured at
+  <code>6e7c2a7</code>; root <code>OPEN-DECISIONS.md</code> records decisions at the time of the consensus
+  loop. This document records the source and tests present on this branch; it does not
+  claim a fresh pass of every test on current <code>main</code>.</li>
+</ul></article></div></body></html>
