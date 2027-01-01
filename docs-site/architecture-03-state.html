@@ -1,0 +1,799 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 3 of 100: the state · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular-devanagari.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-SemiBold-devanagari.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Mukta",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html" aria-current="page">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a></aside><article><h1 id="tazvera-chain-architecture-part-3-of-100-the-state">Tazvera Chain — architecture, part 3 of 100: the state</h1>
+<p>This is the third of 100 short documents that describe the whole system: what each part does,
+what it may depend on, and where it lives. It describes what the code does today, not a plan.
+Part 1 is the map; part 2 is the transaction; this part is the room called "state".</p>
+<p>The state is the set of facts a node keeps after executing a block: who holds how much money,
+which nonces have been used, which safety rules and guardians an account chose, which transfers
+are waiting in hold, which recoveries are pending, which addresses were retired, and which
+assets are registered. It lives in <code>include/taz/state.hpp</code> and <code>src/state.cpp</code>. Transactions
+enter through <code>State::apply()</code>; holds, delayed changes and recoveries mature through
+<code>State::begin_block()</code>; <code>State::state_root()</code> turns the whole thing into one SHA-256 hash that
+a block commits to.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/state.hpp</code></td>
+<td><code>SafetyConfig</code>, <code>PendingSafety</code>, <code>GuardianConfig</code>, <code>PendingGuardians</code>, <code>PendingRecovery</code>, <code>Vote</code>, <code>Account</code>, <code>AssetRecord</code>, <code>HeldTransfer</code>, <code>HeldEvent</code>, <code>RecoveryEvent</code>, <code>BlockEvents</code>, <code>ApplyResult</code>, and the <code>State</code> class</td>
+</tr>
+<tr>
+<td><code>src/state.cpp</code></td>
+<td>every <code>State</code> method: canonical accounts, <code>begin_block()</code>, <code>apply()</code>, <code>state_root()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/tx.hpp</code>, <code>src/tx.cpp</code></td>
+<td><code>Transaction</code>, <code>TxKind</code> 0..8, <code>asset_id()</code>; part 2 describes the transaction rules</td>
+</tr>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td>the constants and byte-array types below</td>
+</tr>
+<tr>
+<td><code>include/taz/crypto.hpp</code></td>
+<td><code>sha256()</code> and the Ed25519 verification used by <code>apply()</code></td>
+</tr>
+<tr>
+<td><code>src/chain.cpp</code></td>
+<td>the caller: copies a <code>State</code> per candidate block, calls <code>begin_block()</code> then <code>apply()</code> per transaction, and compares the resulting root with the block's claimed root</td>
+</tr>
+<tr>
+<td><code>tests/test_*.cpp</code></td>
+<td>the tests listed under "Tests" at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Constants from <code>include/taz/types.hpp</code> used by the state code:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Amount</code></td>
+<td><code>std::uint64_t</code></td>
+<td>balances, fees, limits, amounts</td>
+</tr>
+<tr>
+<td><code>Address</code></td>
+<td>20 bytes</td>
+<td>account keys, map keys, holders, guardians, targets</td>
+</tr>
+<tr>
+<td><code>Hash32</code></td>
+<td>32 bytes</td>
+<td>txids of held transfers, asset ids, document hashes</td>
+</tr>
+<tr>
+<td><code>FEE_TRANSFER_V1</code></td>
+<td><code>1000</code></td>
+<td>the fee burned by every successful transaction</td>
+</tr>
+<tr>
+<td><code>LIMIT_WINDOW_BLOCKS</code></td>
+<td><code>1000</code></td>
+<td>length of the daily-limit window (<code>height / 1000</code>)</td>
+</tr>
+<tr>
+<td><code>MAX_HOLD_BLOCKS</code></td>
+<td><code>100000</code></td>
+<td>longest allowed hold (checked in the transaction shape)</td>
+</tr>
+<tr>
+<td><code>SAFETY_DELAY_BLOCKS</code></td>
+<td><code>500</code></td>
+<td>delay for loosening safety rules and for changing guardians</td>
+</tr>
+<tr>
+<td><code>MAX_GUARDIANS</code></td>
+<td><code>5</code></td>
+<td>largest guardian list (checked in the transaction shape)</td>
+</tr>
+<tr>
+<td><code>RECOVERY_DELAY_BLOCKS</code></td>
+<td><code>300</code></td>
+<td>delay between an agreed recovery and the move</td>
+</tr>
+<tr>
+<td><code>VETO_POSTPONE_BLOCKS</code></td>
+<td><code>300</code></td>
+<td>how long the veto key may postpone an agreed recovery, once</td>
+</tr>
+<tr>
+<td><code>VOTE_EXPIRY_BLOCKS</code></td>
+<td><code>1000</code></td>
+<td>a guardian vote counts through block <code>V + 1000</code></td>
+</tr>
+</tbody>
+</table>
+<p>A note on units: all <code>std::uint64_t</code> values written into the state root are big-endian;
+<code>u8</code> is one byte; addresses and hashes are raw bytes with no prefix.</p>
+<h2 id="what-the-state-stores">What the state stores</h2>
+<p><code>State</code> has four maps/sets and one counter (<code>include/taz/state.hpp</code>, private members):</p>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Type</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>accounts_</code></td>
+<td><code>std::map&lt;Address, Account&gt;</code></td>
+<td>every stored account, sorted by address</td>
+</tr>
+<tr>
+<td><code>held_</code></td>
+<td><code>std::map&lt;Hash32, HeldTransfer&gt;</code></td>
+<td>held transfers keyed by the transfer's txid, sorted by txid</td>
+</tr>
+<tr>
+<td><code>assets_</code></td>
+<td><code>std::map&lt;Hash32, AssetRecord&gt;</code></td>
+<td>registered assets keyed by asset id, sorted by asset id</td>
+</tr>
+<tr>
+<td><code>retired_</code></td>
+<td><code>std::set&lt;Address&gt;</code></td>
+<td>addresses emptied by a recovery; closed for good</td>
+</tr>
+<tr>
+<td><code>burned_</code></td>
+<td><code>Amount</code></td>
+<td>total fees burned so far, starts at 0</td>
+</tr>
+</tbody>
+</table>
+<p><code>std::map</code> and <code>std::set</code> give the same iteration order on every node, independent of the order
+in which entries were inserted. That is what makes the state root deterministic.</p>
+<h3 id="account">Account</h3>
+<p><code>Account</code> (<code>include/taz/state.hpp</code>) contains:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>balance</code></td>
+<td><code>Amount</code></td>
+<td>0</td>
+<td>spendable balance</td>
+</tr>
+<tr>
+<td><code>nonce</code></td>
+<td><code>std::uint64_t</code></td>
+<td>0</td>
+<td>number of successful transactions sent by this account</td>
+</tr>
+<tr>
+<td><code>safety</code></td>
+<td><code>SafetyConfig</code></td>
+<td>all zero</td>
+<td>active daily limit, hold threshold and hold length</td>
+</tr>
+<tr>
+<td><code>window_index</code></td>
+<td><code>std::uint64_t</code></td>
+<td>0</td>
+<td>which <code>height / LIMIT_WINDOW_BLOCKS</code> window <code>window_spent</code> belongs to</td>
+</tr>
+<tr>
+<td><code>window_spent</code></td>
+<td><code>Amount</code></td>
+<td>0</td>
+<td>amount sent in that window while a daily limit is active</td>
+</tr>
+<tr>
+<td><code>pending</code></td>
+<td><code>PendingSafety</code></td>
+<td>inactive</td>
+<td>a loosening of <code>safety</code> waiting for its ready height</td>
+</tr>
+<tr>
+<td><code>guardians</code></td>
+<td><code>GuardianConfig</code></td>
+<td>empty / 0 / zero address</td>
+<td>active guardian list, threshold and veto key</td>
+</tr>
+<tr>
+<td><code>veto_offer</code></td>
+<td><code>Address</code></td>
+<td>zero</td>
+<td>a named veto key that has not accepted yet; it has no power</td>
+</tr>
+<tr>
+<td><code>pending_guardians</code></td>
+<td><code>PendingGuardians</code></td>
+<td>inactive</td>
+<td>a change of the guardian configuration waiting for its ready height</td>
+</tr>
+<tr>
+<td><code>votes</code></td>
+<td><code>std::map&lt;Address, Vote&gt;</code></td>
+<td>empty</td>
+<td>guardian address -&gt; the recovery vote he cast</td>
+</tr>
+<tr>
+<td><code>recovery</code></td>
+<td><code>PendingRecovery</code></td>
+<td>inactive</td>
+<td>an agreed recovery waiting out its delay</td>
+</tr>
+</tbody>
+</table>
+<p>The small structs:</p>
+<ul>
+<li><code>SafetyConfig { Amount daily_limit; Amount hold_threshold; std::uint64_t hold_blocks; }</code>;
+  <code>is_default()</code> is true when all three are zero; equality is field-wise.</li>
+<li><code>PendingSafety { bool active; SafetyConfig config; std::uint64_t ready_height; }</code>.</li>
+<li><code>GuardianConfig { std::vector&lt;Address&gt; list; std::uint64_t threshold; Address veto; }</code>;
+  <code>list</code> is strictly ascending; <code>is_default()</code> is <code>list.empty() &amp;&amp; threshold == 0 &amp;&amp; veto ==
+  Address{}</code>.</li>
+<li><code>PendingGuardians { bool active; GuardianConfig config; std::uint64_t ready_height; }</code>.</li>
+<li><code>PendingRecovery { bool active; Address target; std::uint64_t ready_height; bool veto_postponed; }</code>;
+  <code>target</code> is the new owner, <code>veto_postponed</code> records that the veto key already used its one
+  postponement.</li>
+<li><code>Vote { Address target; std::uint64_t height; }</code>; <code>height</code> is the block the vote was cast in.</li>
+</ul>
+<p>Three helpers on <code>Account</code> decide whether anything besides money and nonce is stored:</p>
+<ul>
+<li><code>has_safety_extension()</code> is <code>!safety.is_default() || window_spent != 0 || pending.active</code>.</li>
+<li><code>has_guardian_extension()</code> is <code>!guardians.is_default() || pending_guardians.active ||
+  !votes.empty() || recovery.active</code>.</li>
+<li><code>has_extension()</code> is either of the above.</li>
+<li><code>is_default()</code> is <code>balance == 0 &amp;&amp; nonce == 0 &amp;&amp; !has_extension()</code>.</li>
+</ul>
+<p>Two details follow directly from those expressions: <code>window_index</code> alone does not make a
+safety extension, and <code>veto_offer</code> alone does not make a guardian extension. A <code>veto_offer</code> is
+only installed together with a non-default guardian list (see <code>install_guardians</code>), so in
+states produced by <code>State</code> methods an offer always travels with a guardian extension; the
+state root also hashes offers explicitly (see below).</p>
+<h3 id="other-stored-records">Other stored records</h3>
+<ul>
+<li><code>AssetRecord { Address owner; std::uint8_t asset_kind; Hash32 doc_hash; std::uint64_t
+  created_at; }</code> — <code>created_at</code> is the height of the block that registered the asset. A
+  transfer changes only <code>owner</code>; <code>asset_id</code> (the map key), <code>asset_kind</code>, <code>doc_hash</code> and
+  <code>created_at</code> stay.</li>
+<li><code>HeldTransfer { Address from; Address to; Amount amount; std::uint64_t release_height; }</code>
+  — the map key is the transfer's txid. <code>release_height</code> is the height at the start of which
+  the transfer is released.</li>
+<li><code>HeldEvent { Hash32 txid; Address from; Address to; Amount amount; bool refunded; }</code> — one
+  event for a released hold (whether paid to the receiver or refunded to the sender) and one
+  for each outgoing hold cancelled by a recovery.</li>
+<li><code>RecoveryEvent { Address from; Address to; Amount amount; bool moved; std::uint64_t
+  asset_count; }</code> — <code>amount</code> is balance plus outgoing held funds; <code>moved</code> is true only when
+  the transfer to the target actually happened; <code>asset_count</code> counts assets whose owner
+  changed (0 when nothing moved).</li>
+<li><code>BlockEvents { std::vector&lt;HeldEvent&gt; held; std::vector&lt;RecoveryEvent&gt; recoveries; }</code> — what
+  <code>begin_block()</code> returns.</li>
+<li><code>ApplyResult { bool ok; std::string error; Amount burned; bool held; }</code> — what <code>apply()</code>
+  returns; on success <code>burned</code> is the fee and <code>held</code> is true only for a held <code>Transfer</code>.</li>
+</ul>
+<h2 id="canonical-form-and-the-public-api">Canonical form and the public API</h2>
+<p>The comment in <code>include/taz/state.hpp</code> states the rule: an account with nothing in it is never
+stored, so "absent" and "empty" always produce the same state root on every node. In the code:</p>
+<ul>
+<li><code>State::set_balance(address, amount)</code>: if the account is absent and <code>amount != 0</code>, inserts it
+  with that balance; if absent and <code>amount == 0</code>, does nothing. If the account is present, sets
+  its balance and erases it when <code>is_default()</code> is then true. <code>set_balance</code> never touches
+  <code>nonce</code> or extensions.</li>
+<li><code>State::balance(address)</code> returns 0 for an absent account.</li>
+<li><code>State::nonce(address)</code> returns 0 for an absent account.</li>
+<li><code>State::find(address)</code> returns <code>const Account*</code>, or <code>nullptr</code> when absent.</li>
+<li><code>State::account_count()</code> returns <code>accounts_.size()</code>.</li>
+<li><code>State::burned_total()</code> returns <code>burned_</code>.</li>
+<li><code>State::circulating()</code> sums <code>balance</code> over all stored accounts, throwing
+  <code>std::overflow_error("circulating supply overflow")</code> if the sum would overflow <code>Amount</code>.</li>
+<li><code>State::held_total()</code> sums <code>amount</code> over <code>held_</code>, throwing
+  <code>std::overflow_error("held total overflow")</code> on overflow.</li>
+<li><code>State::held()</code> returns <code>const std::map&lt;Hash32, HeldTransfer&gt;&amp;</code>.</li>
+<li><code>State::find_asset(id)</code> returns <code>const AssetRecord*</code>, or <code>nullptr</code> when absent.</li>
+<li><code>State::asset_count()</code> returns <code>assets_.size()</code>.</li>
+<li><code>State::assets()</code> returns <code>const std::map&lt;Hash32, AssetRecord&gt;&amp;</code>.</li>
+<li><code>State::is_retired(address)</code> returns whether the address is in <code>retired_</code>.</li>
+<li><code>State::begin_block(height)</code> starts a block and returns <code>BlockEvents</code>.</li>
+<li><code>State::apply(tx, current_height)</code> applies one transaction and returns <code>ApplyResult</code>.</li>
+<li><code>State::state_root()</code> returns a <code>Hash32</code>.</li>
+</ul>
+<p>Tests pin the canonical form (<code>tests/test_core.cpp</code>): <code>set_balance(x, 0)</code> on an empty state
+leaves <code>account_count() == 0</code> and the same root as an empty state; growing an account and
+emptying it again returns the empty root; inserting two accounts in either order gives the
+same root; a genesis with an explicit zero balance equals one without that account; and the
+same address cannot appear twice in genesis.</p>
+<p>The <code>State</code> rules also keep the supply identity used throughout the tests and the loader
+fuzzer:</p>
+<pre><code>circulating() + held_total() + burned_total() == genesis total
+</code></pre>
+<p>Every successful transaction burns its fee (<code>burned_ += tx.fee</code>); fees are not credited to
+anyone. Held transfers move money from the sender's balance into <code>held_</code> and later either to
+the receiver or back to the sender; a recovery moves balance plus outgoing held amounts and
+assets to the target. A failed transaction changes nothing.</p>
+<h2 id="statebegin_blockheight"><code>State::begin_block(height)</code></h2>
+<p><code>begin_block()</code> runs once at the start of every block, before the block's transactions. It
+returns the events that happened there. The steps, in code order:</p>
+<h3 id="1-release-due-holds">1. Release due holds</h3>
+<p>Collect every entry in <code>held_</code> whose <code>release_height &lt;= height</code>, as pairs
+<code>(release_height, txid)</code>, and sort them. Sorting is by release height, then txid bytes, so the
+order is fixed on every node.</p>
+<p>For each due entry, in that order:</p>
+<ul>
+<li>take the <code>HeldTransfer</code>, erase it from <code>held_</code>;</li>
+<li>create <code>HeldEvent{txid, from, to, amount, refunded=false}</code>;</li>
+<li>find the receiver's current balance (<code>have</code>, 0 if absent);</li>
+<li>if the receiver is in <code>retired_</code>, or <code>amount &gt; UINT64_MAX - have</code> (crediting would
+  overflow), add <code>amount</code> to the sender's balance and set <code>refunded = true</code>;</li>
+<li>otherwise set the receiver's balance to <code>have + amount</code>;</li>
+<li>append the event to <code>events.held</code>.</li>
+</ul>
+<p>A released hold is credited before any transaction of the block runs, so the receiver can
+spend it in the same block (tested in <code>tests/test_safety.cpp</code>). A hold whose receiver was
+retired while it waited is refunded to the sender (tested in <code>tests/test_recovery.cpp</code>).</p>
+<h3 id="2-apply-due-safety-and-guardian-changes">2. Apply due safety and guardian changes</h3>
+<p>Walk every account in address order (the <code>std::map</code> order):</p>
+<ul>
+<li><strong>Safety:</strong> if <code>pending.active &amp;&amp; pending.ready_height &lt;= height</code>, set <code>safety =
+  pending.config</code>, reset <code>pending</code> to inactive, and if the new <code>safety.daily_limit == 0</code>, set
+  <code>window_index = 0</code> and <code>window_spent = 0</code>.</li>
+<li><strong>Guardians:</strong> if <code>pending_guardians.active &amp;&amp; pending_guardians.ready_height &lt;= height</code>:</li>
+<li>if the account has an active recovery, discard the pending change (<code>pending_guardians =
+    PendingGuardians{}</code>) without installing it;</li>
+<li>otherwise install it with <code>install_guardians(account,
+    pending_guardians.config)</code>, reset <code>pending_guardians</code> to inactive, and clear <code>votes</code>
+    (votes belonged to the old guardian list).</li>
+</ul>
+<p><code>install_guardians(account, cfg)</code> (local helper in <code>src/state.cpp</code>) clears <code>veto_offer</code>; if
+<code>cfg.veto</code> is non-zero and differs from the account's current active <code>guardians.veto</code>, it
+stores that address in <code>veto_offer</code> and sets <code>cfg.veto</code> to zero (so the named key has no
+power until it sends <code>AcceptVeto</code>); it then moves <code>cfg</code> into <code>account.guardians</code>.</p>
+<h3 id="2b-drop-expired-guardian-votes">2b. Drop expired guardian votes</h3>
+<p>For every account, erase each vote where</p>
+<pre><code>height - vote.height &gt; VOTE_EXPIRY_BLOCKS
+</code></pre>
+<p>A vote cast in block <code>V</code> therefore counts through block <code>V + 1000</code> and is gone at <code>V + 1001</code>.
+The anonymous comment in <code>src/state.cpp</code> notes that an account with votes always has
+guardians, so this loop cannot turn an account into an empty one.</p>
+<h3 id="3-execute-due-recoveries">3. Execute due recoveries</h3>
+<p>Collect every account whose <code>recovery.active &amp;&amp; recovery.ready_height &lt;= height</code> as pairs
+<code>(ready_height, address)</code> and sort them by that pair, so multiple recoveries due in the same
+block run in a fixed order: ascending ready height, then ascending address. Tested in
+<code>tests/test_recovery.cpp</code>: two recoveries due in one block run in address order, so the first
+one's recipient can receive the second one's funds too.</p>
+<p>For each due account <code>addr</code> in that order:</p>
+<ul>
+<li>read <code>target = recovery.target</code>;</li>
+<li>sum <code>held_out</code> = every held transfer whose <code>from == addr</code>;</li>
+<li><code>amount = account.balance + held_out</code>;</li>
+<li>reset the account's <code>recovery</code> to inactive and clear <code>votes</code>;</li>
+<li>build <code>RecoveryEvent{addr, target, amount, moved=false}</code>;</li>
+<li>if <code>target</code> is <strong>not</strong> in <code>retired_</code> and <code>amount &lt;= UINT64_MAX - target_balance</code>:</li>
+<li>cancel every held transfer whose <code>from == addr</code>, appending a <code>HeldEvent</code> with
+    <code>refunded=true</code> for each (their money is part of <code>amount</code>);</li>
+<li>if <code>amount != 0</code>, set the old account's balance to 0 and set the target's balance to
+    <code>have + amount</code>;</li>
+<li>for every asset record whose <code>owner == addr</code>, set <code>owner = target</code> and increment
+    <code>asset_count</code>; only the owner changes, the registry keeps its size, and other owners'
+    assets are untouched;</li>
+<li>clear the old account's <code>guardians</code>, <code>veto_offer</code> and <code>pending_guardians</code>;</li>
+<li>insert <code>addr</code> into <code>retired_</code>;</li>
+<li>set <code>moved = true</code> in the event;</li>
+<li>if the old account is now <code>is_default()</code>, erase it from <code>accounts_</code>;</li>
+<li>append the event to <code>events.recoveries</code>.</li>
+</ul>
+<p>Consequences visible in the code and tests:</p>
+<ul>
+<li>If the target is retired or the balance would overflow, <strong>nothing moves</strong>: the recovery ends
+  (<code>recovery</code> is inactive and votes are cleared), but the old account keeps its balance,
+  outgoing holds, assets and guardians. <code>moved</code> is false and <code>asset_count</code> is 0.</li>
+<li>If the move happens, the old address is retired even when the balance is zero; its outgoing
+  holds are cancelled (refunded to it as part of the move); its guardians are cleared; its
+  safety rules and nonce are not cleared by this block. The account stays stored if it still
+  has a nonce or safety extension.</li>
+<li>An account with assets but zero balance still moves: the balance check is <code>0 &lt;= ...</code>, and
+  all its assets change owner in the same moved branch. When the balance cannot move, the
+  assets stay too (tested in <code>tests/test_recovery_assets.cpp</code>).</li>
+<li>A retired address is permanent for future transactions: <code>apply()</code> refuses it as sender,
+  as transfer receiver and as <code>new_owner</code> of a recovery vote (part 2 lists the exact strings).</li>
+<li>The recovery event amount includes outgoing holds even if the target could not receive
+  them; in that failed case the holds are not cancelled and remain in <code>held_</code>.</li>
+</ul>
+<p><code>tests/test_recovery.cpp</code> calls <code>begin_block()</code> directly on hand-built <code>State</code> objects to
+test the overflow and empty-account branches, including a recovery that fails to move and a
+recovery of an empty account.</p>
+<h2 id="stateapplytx-height"><code>State::apply(tx, height)</code></h2>
+<p><code>apply()</code> takes one transaction at a given height. Its complete per-kind rules and rejection
+messages are in part 2; here is the state side.</p>
+<p>Order of checks before any kind-specific work:</p>
+<ol>
+<li><code>validate_tx_shape(tx)</code> — shape error returned unchanged.</li>
+<li><code>tx.expiry_height != 0 &amp;&amp; height &gt; tx.expiry_height</code> -&gt; <code>transaction expired</code>.</li>
+<li>Ed25519 <code>verify(tx.pubkey, tx.signable_bytes(), tx.signature)</code> fails -&gt;
+   <code>invalid Ed25519 signature</code>.</li>
+<li><code>retired_.contains(tx.from)</code> -&gt; <code>this address was retired by a recovery</code>.</li>
+<li>For <code>Transfer</code> and <code>TransferAsset</code>, <code>retired_.contains(tx.to)</code> -&gt;
+   <code>receiver address was retired by a recovery</code>.</li>
+<li>For <code>RecoveryVote</code>, <code>retired_.contains(tx.new_owner)</code> -&gt;
+   <code>new address was retired by a recovery</code>.</li>
+<li>Copy the sender account (or a default <code>Account{}</code> if absent). <code>tx.nonce !=
+   sender.nonce</code> -&gt; <code>bad nonce</code>.</li>
+<li><code>sender.nonce == UINT64_MAX</code> -&gt; <code>nonce overflow</code>.</li>
+<li><code>tx.fee &gt; UINT64_MAX - burned_</code> -&gt; <code>burn total overflow</code>.</li>
+<li><code>sender.balance &lt; tx.fee</code> -&gt; <code>insufficient balance</code>.</li>
+</ol>
+<p>Then the switch on <code>tx.kind</code> runs the per-kind checks (part 2) and, only after all checks for
+that kind have passed, writes the changed accounts/records into the maps. All balance changes
+use checked arithmetic; local copies of the sender and, where needed, the other account are
+modified first and stored at the end. On failure <code>fail(...)</code> returns an <code>ApplyResult</code> with
+<code>ok == false</code> and the error string, and no map or counter has been written. On success the
+common tail runs:</p>
+<pre><code>burned_ += tx.fee;
+result.ok = true;
+result.burned = tx.fee;
+</code></pre>
+<p>so every successful transaction burns exactly its fee and increments its sender's nonce by
+one (the per-kind cases do the increment before writing). A held <code>Transfer</code> sets
+<code>result.held = true</code>.</p>
+<p>State changes by transaction kind, summarized from <code>src/state.cpp</code>:</p>
+<ul>
+<li><strong>Transfer:</strong> requires <code>balance &gt;= amount + fee</code>; checks the daily limit when
+  <code>safety.daily_limit != 0</code> using window <code>height / LIMIT_WINDOW_BLOCKS</code> and <code>window_spent</code>
+  only when <code>window_index == window</code>; if <code>safety.hold_threshold != 0 &amp;&amp; amount &gt;=
+  hold_threshold</code>, inserts a <code>HeldTransfer</code> at <code>height + hold_blocks</code> keyed by the txid and
+  rejects a duplicate id; otherwise credits the receiver after checking overflow. A limited
+  account's <code>window_index</code>/<code>window_spent</code> are updated by the sent <code>amount</code>, not by the fee.</li>
+<li><strong>SetSafety:</strong> stores the new <code>SafetyConfig</code> immediately if tightening/unchanged/first-time
+  (cancelling any pending loosening), or as <code>pending</code> at <code>height + SAFETY_DELAY_BLOCKS</code> if
+  <code>is_loosening(old, new)</code> is true. <code>is_loosening</code> returns false when the old config is
+  default, so a first-time setup is immediate. Switching the daily limit to 0 resets the
+  window fields.</li>
+<li><strong>CancelHeld:</strong> finds <code>tx.ref</code> in <code>held_</code> and requires <code>from == tx.from</code>; checks refund
+  overflow; returns the held amount to the sender (fee is still burned); erases the hold.</li>
+<li><strong>SetGuardians:</strong> refuses while <code>sender.recovery.active</code>; first-time setup is immediate;
+  re-sending the same configuration (comparing against <code>veto_offer</code> as the current veto when
+  an offer exists) cancels a pending change; any other change goes to <code>pending_guardians</code> for
+  <code>height + SAFETY_DELAY_BLOCKS</code>.</li>
+<li><strong>RecoveryVote:</strong> target must exist with non-default guardians, sender must be in the
+  target's sorted list, target must not already have an active recovery; records or replaces
+  the sender's vote at <code>height</code>; if votes pointing at the same <code>new_owner</code> reach
+  <code>guardians.threshold</code>, sets <code>recovery = {true, new_owner, height +
+  RECOVERY_DELAY_BLOCKS}</code> and clears the votes.</li>
+<li><strong>RecoveryCancel:</strong> empty <code>to</code> is the account cancelling its own recovery (refused if it
+  has an active veto key, or if neither recovery nor votes exist); non-zero <code>to</code> is the veto
+  key of that account (must match <code>guardians.veto</code>); an active recovery can be postponed once
+  by <code>VETO_POSTPONE_BLOCKS</code> from <code>max(ready_height, height)</code> (sets <code>veto_postponed</code>), a
+  second attempt is refused; if only votes exist, they are cleared. See part 2 for the exact
+  strings.</li>
+<li><strong>AcceptVeto:</strong> <code>veto_offer</code> of target must equal sender, target must have no active
+  recovery; sets <code>guardians.veto = sender</code> and clears <code>veto_offer</code>. The accepting key pays
+  the fee.</li>
+<li><strong>RegisterAsset:</strong> computes <code>asset_id(chain_id, owner, nonce)</code>, refuses if already in
+  <code>assets_</code>, burns fee, increments nonce, stores <code>AssetRecord{owner, asset_kind, doc_hash,
+  height}</code>.</li>
+<li><strong>TransferAsset:</strong> asset must exist and its owner must equal <code>tx.owner</code>; sender must have
+  no active recovery; burns fee, increments nonce, changes only <code>record.owner</code> to <code>tx.to</code>.</li>
+</ul>
+<p>The caller <code>Chain::execute()</code> (in <code>src/chain.cpp</code>) calls <code>candidate.begin_block(height)</code>
+before applying any transaction, then calls <code>candidate.apply(tx, height)</code> for each. If any
+transaction fails, the whole block is refused and the error is returned as
+<code>tx &lt;index&gt;: &lt;error&gt;</code>. <code>Chain::prepare_block()</code> and <code>Chain::verify()</code> work on a copy
+<code>State candidate = state_</code>, so a failed block leaves the live state untouched; tests check
+that a failed block leaves the state root and nonce unchanged.</p>
+<h2 id="statestate_root"><code>State::state_root()</code></h2>
+<p><code>state_root()</code> hashes a canonical byte string with SHA-256. It chooses one of four domain
+strings depending on which extensions are present; a chain that never uses an extension keeps
+its old root byte for byte.</p>
+<h3 id="which-layout-is-chosen">Which layout is chosen</h3>
+<p>The code computes:</p>
+<pre><code>safety_ext   = !held_.empty() || any account.has_safety_extension()
+guardian_ext = any account.has_guardian_extension()
+asset_ext    = !assets_.empty()
+</code></pre>
+<ul>
+<li>If <code>!safety_ext &amp;&amp; !guardian_ext &amp;&amp; !asset_ext</code>: the <strong>V1</strong> layout.</li>
+<li>Otherwise the domain is:</li>
+<li><strong>V4</strong> if <code>asset_ext</code>;</li>
+<li>else <strong>V3</strong> if <code>guardian_ext</code>;</li>
+<li>else <strong>V2</strong>.</li>
+<li>For V4, the guardian fields are included (V4 carries V3's per-account guardian section
+  even when no account has guardians, because the asset registry needs a new layout).</li>
+</ul>
+<p>The domain strings are raw ASCII with no length prefix:</p>
+<table>
+<thead>
+<tr>
+<th>Layout</th>
+<th>Domain string</th>
+<th>What it adds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>V1</td>
+<td><code>TAZVERA-STATE-V1</code></td>
+<td>accounts' address, balance, nonce, and burned total</td>
+</tr>
+<tr>
+<td>V2</td>
+<td><code>TAZVERA-STATE-V2</code></td>
+<td>safety fields, window fields, pending safety; burned, holds</td>
+</tr>
+<tr>
+<td>V3</td>
+<td><code>TAZVERA-STATE-V3</code></td>
+<td>V2 plus guardian, pending guardian, vote and recovery fields per account</td>
+</tr>
+<tr>
+<td>V4</td>
+<td><code>TAZVERA-STATE-V4</code></td>
+<td>V3 plus the asset registry</td>
+</tr>
+</tbody>
+</table>
+<p>Each domain string is 16 bytes; <code>src/state.cpp</code> has a <code>static_assert</code> on the V4 domain
+length with the comment that the domain length is part of the hashed bytes.</p>
+<p>All integers are big-endian: <code>u64</code> is 8 bytes, <code>u8</code> is 1 byte. <code>Address</code> is 20 raw bytes and
+<code>Hash32</code> is 32 raw bytes. List/map counts are written as <code>u64</code> before their elements, except
+that V1 has no counts at all.</p>
+<h3 id="v1-layout">V1 layout</h3>
+<pre><code>raw  "TAZVERA-STATE-V1"               16 bytes
+for each account in std::map&lt;Address, Account&gt; order:
+     raw  address                    20 bytes
+     u64  balance
+     u64  nonce
+u64  burned_
+</code></pre>
+<p>V1 has no account count, no safety/guardian fields, no held section, no asset section and no
+offers. It is selected only when there are no accounts with safety or guardian extensions and
+no held transfers and no assets, so none of those sections could contribute a value.</p>
+<h3 id="v2-v3-and-v4-common-layout">V2, V3 and V4 common layout</h3>
+<pre><code>raw  domain (V2, V3 or V4)            16 bytes
+u64  accounts_.size()
+for each account in std::map&lt;Address, Account&gt; order:
+     raw  address                    20 bytes
+     u64  balance
+     u64  nonce
+     u64  safety.daily_limit
+     u64  safety.hold_threshold
+     u64  safety.hold_blocks
+     u64  window_index
+     u64  window_spent
+     u8   pending.active ? 1 : 0
+     u64  pending.config.daily_limit
+     u64  pending.config.hold_threshold
+     u64  pending.config.hold_blocks
+     u64  pending.ready_height
+     [V3 and V4 only: guardian section, below]
+u64  burned_
+u64  held_.size()
+for each held transfer in std::map&lt;Hash32, HeldTransfer&gt; order:
+     raw  txid                       32 bytes
+     raw  from                       20 bytes
+     raw  to                         20 bytes
+     u64  amount
+     u64  release_height
+[V4 only: asset section, below]
+[if any account has veto_offer != zero: offer section, below]
+</code></pre>
+<p>The guardian section, present in V3 and V4 for every account (even one with default
+guardians):</p>
+<pre><code>u64  guardians.list.size()
+for each guardian address:
+     raw  guardian                   20 bytes
+u64  guardians.threshold
+raw  guardians.veto                  20 bytes
+u8   pending_guardians.active ? 1 : 0
+u64  pending_guardians.config.list.size()
+for each pending guardian address:
+     raw  guardian                   20 bytes
+u64  pending_guardians.config.threshold
+raw  pending_guardians.config.veto   20 bytes
+u64  pending_guardians.ready_height
+u64  votes.size()
+for each vote in std::map&lt;Address, Vote&gt; order:
+     raw  guardian address           20 bytes
+     raw  vote.target                20 bytes
+     u64  vote.height
+u8   recovery.active ? 1 : 0
+raw  recovery.target                 20 bytes
+u64  recovery.ready_height
+u8   recovery.veto_postponed ? 1 : 0
+</code></pre>
+<p>The asset section, present only in V4:</p>
+<pre><code>u64  assets_.size()
+for each asset in std::map&lt;Hash32, AssetRecord&gt; order:
+     raw  asset_id                   32 bytes
+     raw  owner                      20 bytes
+     u8   asset_kind
+     raw  doc_hash                   32 bytes
+     u64  created_at
+</code></pre>
+<p>The offer section, present in V2, V3 and V4 only when at least one account has a non-zero
+<code>veto_offer</code>:</p>
+<pre><code>raw  "VETOOFFER"                      9 bytes, no length prefix
+u64  number of accounts with an offer
+for each such account in address order:
+     raw  account address            20 bytes
+     raw  veto_offer                 20 bytes
+</code></pre>
+<p>No other fields are hashed: <code>pending_guardians.config</code> when inactive (all zero), <code>safety</code>
+configs' equality helpers, and the account helpers' derived booleans are not separate bytes,
+and <code>retired_</code> is not written into the state root in this version. The chain file replays
+blocks to reconstruct <code>retired_</code>; the state root itself does not commit to it.</p>
+<h3 id="what-changes-the-root">What changes the root</h3>
+<p>From the layout and the tests:</p>
+<ul>
+<li>address, balance, nonce, burned total (all layouts);</li>
+<li>safety rules, window fields, pending loosening (V2 and above);</li>
+<li>guardian list, threshold, active veto, pending guardian change, each vote including the
+  vote's block height, active recovery including <code>target</code>, <code>ready_height</code> and
+  <code>veto_postponed</code> (V3/V4);</li>
+<li>every held transfer's txid, from, to, amount and release height (V1 has none because
+  <code>held_</code> empty implies V1 is not chosen; V2+ writes the held section);</li>
+<li>every asset's id, owner, kind, document hash and creation height (V4);</li>
+<li>any open veto offer (offer section in V2+).</li>
+</ul>
+<p>Tests pin these properties in <code>tests/test_safety.cpp</code>, <code>tests/test_recovery.cpp</code>,
+<code>tests/test_security82.cpp</code>, <code>tests/test_asset_registry.cpp</code> and
+<code>tests/test_asset_transfer.cpp</code>: two equal states have equal roots; different safety rules,
+holds, guardian thresholds, votes, vote targets, vote heights, pending guardian changes,
+offers, active vetoes, assets and asset ownership give different roots; insertion order of
+accounts does not matter; a state copied from another has the same root; and a chain with no
+extensions keeps the old root.</p>
+<h2 id="interaction-with-chain-genesis-persistence-and-export">Interaction with chain, genesis, persistence and export</h2>
+<ul>
+<li><code>Chain::init_genesis()</code> checks that the two genesis addresses differ and that the two
+  balances fit in <code>Amount</code>, builds a <code>State</code> with <code>set_balance</code> for both, and stores its
+  <code>state_root()</code> in block 0. Zero-balance genesis accounts are not stored in <code>State</code> but are
+  still recorded in <code>genesis_balances_</code> for export/reload and covered by the genesis
+  commitment.</li>
+<li><code>Chain::execute()</code> is the only production caller of <code>begin_block()</code> and <code>apply()</code>: block
+  height is passed in, <code>begin_block(height)</code> runs first, then transactions in order. Block
+  transaction count limit (<code>MAX_BLOCK_TXS</code>) and block/transaction rules belong to parts 2 and
+  4.</li>
+<li><code>Chain::verify()</code> recomputes the candidate state from the parent state and compares its
+  <code>state_root()</code> with the block's <code>state_root</code>; a mismatch returns <code>state root mismatch</code>.</li>
+<li><code>src/export.cpp</code> exports balances and state roots; the chain file format and load rules are
+  part 5. <code>tests/test_persist.cpp</code> checks that a saved and reloaded chain has the same state
+  root and held total, and <code>tests/fuzz/fuzz_load_chain.cpp</code> checks on every loaded chain that
+  supply is conserved (<code>circulating + held + burned == genesis total</code>) and that re-export
+  reloads to the same root.</li>
+</ul>
+<h3 id="notes-on-arithmetic-and-hand-built-states">Notes on arithmetic and hand-built states</h3>
+<p>The state rules use checked arithmetic for transaction balance changes, refunds, credits and
+recovery credits, but two lines in <code>begin_block()</code> do not check overflow:</p>
+<ul>
+<li>releasing a hold refunds the sender with <code>accounts_[h.from].balance += h.amount</code>;</li>
+<li>a recovery computes <code>const Amount amount = old.balance + held_out;</code>.</li>
+</ul>
+<p>Likewise <code>State::apply()</code> has no overflow guard on <code>height + sender.safety.hold_blocks</code>,
+<code>height + SAFETY_DELAY_BLOCKS</code> or <code>height + RECOVERY_DELAY_BLOCKS</code>; only the veto postponement
+in <code>RecoveryCancel</code> checks <code>base &gt; UINT64_MAX - VETO_POSTPONE_BLOCKS</code>. In a chain built from a
+valid genesis the total supply is at most <code>UINT64_MAX</code> and the tests check conservation, but
+whether every directly constructed <code>State</code> or extreme height is safe from these is not
+verified by this part. The tests explicitly construct non-conserving states with
+<code>set_balance</code> to exercise <code>begin_block()</code>'s overflow branches for recovery.</p>
+<h2 id="tests">Tests</h2>
+<p>State behaviour is covered by these files under <code>tests/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_core.cpp</code></td>
+<td>canonical form (zero balance, emptied account, insertion order, zero genesis account, duplicate genesis), state root changes, block validation and rejection leaves state unchanged</td>
+</tr>
+<tr>
+<td><code>tests/test_safety.cpp</code></td>
+<td>daily limit windows and per-block sharing, hold and release timing, cancel rules, delayed loosening, atomic failed block, roots with safety and holds, statements match state, deterministic 900-step random run with follower root equality and conservation</td>
+</tr>
+<tr>
+<td><code>tests/test_recovery.cpp</code></td>
+<td>recovery scheduling and execution, <code>begin_block()</code> order when two recoveries are due, overflow/empty edges, held funds, retired addresses, outgoing holds cancelled by recovery, root covers guardian/vote/recovery/waiting-change data, veto and approval paths, random recovery run</td>
+</tr>
+<tr>
+<td><code>tests/test_security82.cpp</code></td>
+<td>vote expiry boundaries, vote height in the root, recovery/veto behavior, restart in the middle of a recovery, file and transaction fuzzing with state-root and conservation checks</td>
+</tr>
+<tr>
+<td><code>tests/test_asset_registry.cpp</code></td>
+<td>asset registry state, fee burn, duplicate refusal, state-root sensitivity to registry contents, save/load root equality</td>
+</tr>
+<tr>
+<td><code>tests/test_asset_transfer.cpp</code></td>
+<td>owner-only transfer, no double sale, blocked during recovery, retired address refusal, only owner changes, state root sensitivity, save/load</td>
+</tr>
+<tr>
+<td><code>tests/test_recovery_assets.cpp</code></td>
+<td>recovery moves all assets with the balance, nothing moves when balance cannot, assets move with zero balance, save/load after recovery</td>
+</tr>
+<tr>
+<td><code>tests/test_persist.cpp</code></td>
+<td>state root and held total survive save/load; reloaded blocks reproduce the root</td>
+</tr>
+<tr>
+<td><code>tests/test_fork.cpp</code></td>
+<td>state roots differ across forks and match after replaying the same blocks</td>
+</tr>
+<tr>
+<td><code>tests/fuzz/fuzz_load_chain.cpp</code></td>
+<td>any loaded chain conserves supply and reloads to the same root</td>
+</tr>
+<tr>
+<td><code>tests/fuzz/fuzz_tx.cpp</code></td>
+<td>transaction shape/signing fuzzing (state side is reached through the transaction tests above)</td>
+</tr>
+</tbody>
+</table>
+<p>The exact public methods, field names, domain strings and byte layout above are taken from
+<code>include/taz/state.hpp</code>, <code>src/state.cpp</code>, <code>src/chain.cpp</code> and <code>include/taz/types.hpp</code> at
+this commit. Anything not exercised by the named tests is not verified by this part.</p>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Transaction fields, signing bytes and kind-specific refusal strings: part 2.</li>
+<li>Block shape, hashing, timestamps and the block transaction limit: part 4.</li>
+<li>The chain file format, load and save validation: part 5.</li>
+<li>Wallet statements and JSON export internals: the export part.</li>
+<li>HTTP endpoints that read state (<code>/balance/</code>, <code>/assets</code>, <code>/asset/</code>, <code>/pending/</code>): the API
+  part.</li>
+<li>Consensus, mempool and network behavior around state changes: their own parts.</li>
+</ul>
+<p>The <code>retired_</code> set is not included in the state-root bytes; this is a fact of the current
+code, and whether that is intended is not recorded in the files read for this part.</p></article></div></body></html>
