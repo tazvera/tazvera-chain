@@ -170,6 +170,10 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Help block: the short reading guide (sources, finality, units) must be present.
+  const builtNow = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert(builtNow.includes('id="help-h"') && builtNow.includes("1,000,000 utzv"), "the how-to-read help block is present");
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();
