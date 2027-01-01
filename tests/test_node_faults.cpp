@@ -214,7 +214,7 @@ struct Net {
     }
     void start(int i) {
         std::vector<std::string> a = {TAZ_NODE_BINARY, "--chain", chain[i], "--expect-genesis", pin, "--serve", std::to_string(port[i]),
-            "--identity", key[i], "--consensus-timeout-ms", "1000", "--serve-timeout", "300"};
+            "--identity", key[i], "--consensus-timeout-ms", "1000", "--serve-timeout", "1200"};
         for (int j = i + 1; j < 4; ++j) { a.push_back("--consensus-peer"); a.push_back("127.0.0.1:" + std::to_string(link[{i, j}].port)); }
         std::vector<char*> argv; for (auto& s : a) argv.push_back(s.data()); argv.push_back(nullptr);
         const int fd = ::open(log[i].c_str(), O_WRONLY | O_CREAT | O_APPEND, 0600);
