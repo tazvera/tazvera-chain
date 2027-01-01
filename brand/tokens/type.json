@@ -2,7 +2,7 @@
  "_note": "Families and the files that carry them. Change a family here and every product follows after python3 brand/build.py.",
  "families": {
   "sans": {
-   "css": "\"General Sans\",\"Mukta\",system-ui,-apple-system,\"Segoe UI\",sans-serif",
+   "css": "\"General Sans\",\"Noto Sans Devanagari\",system-ui,-apple-system,\"Segoe UI\",sans-serif",
    "faces": [
     {
      "family": "General Sans",
@@ -25,21 +25,21 @@
      "weight": 700
     },
     {
-     "family": "Mukta",
-     "file": "Mukta-Regular-devanagari.woff2",
-     "weight": 500,
+     "family": "Noto Sans Devanagari",
+     "file": "NotoSansDevanagari-Regular-devanagari.woff2",
+     "weight": 400,
      "range": "U+0900-097F,U+200C,U+200D,U+20B9"
     },
     {
-     "family": "Mukta",
-     "file": "Mukta-SemiBold-devanagari.woff2",
-     "weight": 700,
+     "family": "Noto Sans Devanagari",
+     "file": "NotoSansDevanagari-Regular-devanagari.woff2",
+     "weight": 600,
      "range": "U+0900-097F,U+200C,U+200D,U+20B9"
     }
    ]
   },
   "display": {
-   "css": "\"Clash Display\",\"General Sans\",\"Mukta\",system-ui,sans-serif",
+   "css": "\"Clash Display\",\"General Sans\",\"Noto Sans Devanagari\",system-ui,sans-serif",
    "note": "big headings",
    "faces": [
     {
@@ -80,7 +80,7 @@
   "GeneralSans-ITF-FFL.txt",
   "ClashDisplay-ITF-FFL.txt",
   "Britney-ITF-FFL.txt",
-  "Mukta-OFL.txt",
+  "NotoSansDevanagari-OFL.txt",
   "IBMPlexMono-OFL.txt"
  ]
 }
