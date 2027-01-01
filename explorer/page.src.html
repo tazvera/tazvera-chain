@@ -2,7 +2,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <style>
 /* Brand fonts, served from this folder (explorer/fonts/) so the page still needs no network:
-   General Sans (text), Clash Display (headings), IBM Plex Mono (addresses, hashes, amounts), Mukta (Hindi). */
+   General Sans (text), Clash Display (headings), IBM Plex Mono (addresses, hashes, amounts), Noto Sans Devanagari (Hindi). */
 @font-face{font-family:"General Sans";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/GeneralSans-Regular.woff2) format("woff2");}
 @font-face{font-family:"General Sans";font-weight:500;font-style:normal;font-display:swap;src:url(fonts/GeneralSans-Medium.woff2) format("woff2");}
 @font-face{font-family:"General Sans";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");}
@@ -10,8 +10,8 @@
 @font-face{font-family:"Clash Display";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");}
 @font-face{font-family:"Clash Display";font-weight:700;font-style:normal;font-display:swap;src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");}
 @font-face{font-family:"IBM Plex Mono";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");}
-@font-face{font-family:"Mukta";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/Mukta-Regular-devanagari.woff2) format("woff2");unicode-range:U+0900-097F,U+200C,U+200D,U+20B9;}
-@font-face{font-family:"Mukta";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/Mukta-SemiBold-devanagari.woff2) format("woff2");unicode-range:U+0900-097F,U+200C,U+200D,U+20B9;}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:400;font-style:normal;font-display:swap;src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");unicode-range:U+0900-097F,U+200C,U+200D,U+20B9;}
+@font-face{font-family:"Noto Sans Devanagari";font-weight:600;font-style:normal;font-display:swap;src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");unicode-range:U+0900-097F,U+200C,U+200D,U+20B9;}
 /* One narrow column, top to bottom: what was loaded, then the verdict, then the data behind it. */
 :root {
   --bg: #eef2f6; --surface: #ffffff; --surface-2: #f6f9fb; --ink: #101a23; --muted: #5b6b7a;
@@ -53,7 +53,7 @@ header.brand h1 { font-size: 21px; line-height: 1.2; letter-spacing: -.015em; fo
 header.brand p { font-size: 13.5px; color: var(--muted); max-width: 62ch; }
 h1, h2 { margin: 0; font-weight: 650; }
 p { margin: 0; }
-.muted { font-family: "Mukta", system-ui, sans-serif; color: var(--muted); }
+.muted { font-family: "Noto Sans Devanagari", system-ui, sans-serif; color: var(--muted); }
 
 /* sections */
 .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px;
