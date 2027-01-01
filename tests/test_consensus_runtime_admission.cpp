@@ -368,8 +368,8 @@ int main() {
     admission_06_wrong_chain_and_wrong_genesis_are_rejected();
     admission_07_forged_index_or_address_is_rejected();
     admission_08_modified_signature_is_rejected();
-    admission_09_stale_and_future_heights_do_not_change_safety_record();
-    admission_10_stale_round_does_not_replace_current_round_vote();
+    admission_09_future_height_does_not_change_safety_record();
+    admission_10_future_round_does_not_change_durable_vote_state();
     admission_11_malformed_payload_and_unknown_type_are_refused();
     admission_12_nil_vote_is_a_real_vote_slot();
 
