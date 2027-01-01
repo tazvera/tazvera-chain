@@ -170,6 +170,26 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Dead buttons (explorer pages): every button must do something — wired by id in the script,
+  // or acting as its form's submit button with the form wired. Empty handlers fail too.
+  const pageSrc = fs.readFileSync(path.join(__dirname, "page.src.html"), "utf8");
+  const testnetHtml = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  for (const m of pageSrc.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert(src.includes('$("' + id + '")'), "button #" + id + " has no handler");
+    else if (/type="submit"/.test(m[0])) {
+      const form = [...pageSrc.slice(0, m.index).matchAll(/<form[^>]*id="([^"]+)"/g)].pop();
+      assert(form && src.includes('$("' + form[1] + '")'), "submit button has no wired form");
+    } else assert(false, "button without id or submit type");
+  }
+  for (const m of testnetHtml.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert((testnetHtml.match(new RegExp(id, "g")) || []).length >= 2, "testnet button #" + id + " has no handler");
+  }
+  for (const [name, text] of [["script.src.js", src], ["testnet.html", testnetHtml]])
+    assert(!/\(\s*\)\s*=>\s*\{\s*\}\s*\)/.test(text) && !/function\s*\(\s*\)\s*\{\s*\}\s*\)/.test(text),
+      name + " contains an empty handler");
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();
