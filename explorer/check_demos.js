@@ -170,6 +170,13 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Testnet page consistency: the same EN | Hindi switch, the same remembered key, and its
+  // built-in data labelled Demo.
+  const testnetHtml = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  assert(testnetHtml.includes('id="lang-en"') && testnetHtml.includes('id="lang-hi"'), "testnet has the EN | Hindi switch");
+  assert(testnetHtml.includes("localStorage.getItem('tz_lang')"), "testnet remembers the language choice");
+  assert(testnetHtml.includes("chip_demo"), "the testnet page labels its data Demo");
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();
