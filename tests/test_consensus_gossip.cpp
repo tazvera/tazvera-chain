@@ -396,6 +396,47 @@ void g10_half_mesh_relays_a_vote_through_a_middle_validator() {
 }
 
 // Slice 7b: the sender must still be a validator, proven by the handshake key the caller passes in.
+void g12_gossip_safety_floor_rejects_rollback_atomically() {
+    auto set = make_set();
+    ConsensusGossipCache cache(std::string(CHAIN_ID), genesis(), set.manifest);
+    GossipDisposition disposition = GossipDisposition::Rejected;
+    std::string why;
+
+    const VoteMessage old_vote = make_vote(set, 0, VoteStep::Prevote, 8, 3);
+    const VoteMessage current_vote = make_vote(set, 1, VoteStep::Prevote, 8, 4);
+    CHECK(cache.accept_vote(make_vote(set, 2, VoteStep::Prevote, 7, 9),
+                            set.keys[2].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+
+    ConsensusSafetyRecord floor;
+    floor.chain_id = std::string(CHAIN_ID);
+    floor.genesis_commitment = genesis();
+    floor.height = 8;
+    floor.round = 4;
+    floor.sequence = 10;
+    CHECK(cache.restore_safety_record(floor, &why));
+
+    // A stale snapshot at the same height must not lower the round floor.
+    ConsensusSafetyRecord rollback = floor;
+    rollback.round = 3;
+    rollback.sequence = 11;
+    CHECK(!cache.restore_safety_record(rollback, &why));
+    CHECK(!cache.accept_vote(old_vote, set.keys[0].pub, disposition, &why));
+    CHECK(cache.accept_vote(current_vote, set.keys[1].pub, disposition, &why));
+    CHECK(disposition == GossipDisposition::New);
+
+    // Nor may a snapshot from an older height replace the already-restored floor.
+    ConsensusSafetyRecord older = floor;
+    older.height = 7;
+    older.round = 99;
+    older.sequence = 12;
+    CHECK(!cache.restore_safety_record(older, &why));
+    CHECK(!cache.accept_vote(make_vote(set, 3, VoteStep::Prevote, 8, 3),
+                             set.keys[3].pub, disposition, &why));
+    CHECK(cache.accept_vote(make_vote(set, 3, VoteStep::Prevote, 8, 4),
+                            set.keys[3].pub, disposition, &why));
+}
+
 void g11_sender_that_is_not_a_validator_is_refused() {
     auto set = make_set();
     Key stranger;
@@ -438,8 +479,9 @@ int main() {
     g09_committed_block_survives_gossip_cache_restart();
     g10_half_mesh_relays_a_vote_through_a_middle_validator();
     g11_sender_that_is_not_a_validator_is_refused();
+    g12_gossip_safety_floor_rejects_rollback_atomically();
     net_cleanup();
-    if (failures == 0) { std::cout << "consensus gossip tests: all passed (11 cases)\n"; return 0; }
+    if (failures == 0) { std::cout << "consensus gossip tests: all passed (12 cases)\n"; return 0; }
     std::cerr << "consensus gossip tests: " << failures << " failure(s)\n";
     return 1;
 }
