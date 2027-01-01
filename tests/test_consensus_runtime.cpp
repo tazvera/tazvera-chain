@@ -529,6 +529,39 @@ void test_restart_recovers_after_committed_chain_persist_failure() {
     cleanup(*net);
 }
 
+void test_runtime_stops_when_tip_certificate_persist_fails() {
+    auto net = make_net("tip_certificate_persist_failure");
+    for (std::size_t i = 0; i < 3; ++i) CHECK(start_node(*net, i));
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() < 1 && steps++ < 1000) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+
+    std::string certificate_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox())
+        if (message.type == kMsgConsensusCertificate) certificate_payload = message.payload;
+    CHECK(!certificate_payload.empty());
+
+    // This node already has the certified tip from block sync, but has not yet persisted its tip certificate.
+    Node& receiver = *net->nodes[3];
+    receiver.chain = net->nodes[0]->chain;
+    CHECK(start_node(*net, 3));
+    CHECK(receiver.rt->safety_record().height == receiver.chain.height() + 1);
+    receiver.fail_chain_persist = true;
+
+    std::string why;
+    CHECK(!receiver.rt->on_message(kMsgConsensusCertificate, certificate_payload,
+                                   net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("chain persistence failure") != std::string::npos);
+
+    // Once the tip-certificate write fails, the runtime must not keep accepting consensus traffic.
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, "{}", net->keys[0].pub,
+                                   net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_runtime_stops_when_round_advance_cannot_be_persisted() {
     auto net = make_net("round_advance_persist_failure");
     CHECK(start_node(*net, 3)); // validator 3 is not the height-1, round-0 proposer
@@ -619,6 +652,7 @@ int main() {
     test_runtime_stops_when_vote_cannot_be_persisted();
     test_runtime_stops_when_commit_record_cannot_be_persisted();
     test_runtime_stops_when_round_advance_cannot_be_persisted();
+    test_runtime_stops_when_tip_certificate_persist_fails();
     test_runtime_stops_when_committed_chain_cannot_be_persisted();
     test_restart_recovers_after_committed_chain_persist_failure();
     test_restart_sweep();
