@@ -26,3 +26,6 @@ Read this before changing the site.
 
 ## Changing fonts
 Edit `brand/tokens/type.json`, then run `python3 brand/build.py`, then the site, docs-site and explorer builds.
+
+## Phone icons
+`brand/build.py` exports them from the logo into `site/`; `site/site.webmanifest` lists them.

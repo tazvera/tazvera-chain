@@ -241,7 +241,7 @@ page = """<!doctype html>
 <meta name="description" content="TAZVERA Chain: a Layer-1 devnet with validator consensus and on-chain asset records.">
 <meta name="color-scheme" content="dark"><meta name="theme-color" content="__BG__">
 <meta property="og:title" content="TAZVERA Chain"><meta property="og:description" content="Validator consensus and on-chain asset records. Open node, wallet and explorer.">
-<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><link rel="manifest" href="site.webmanifest">
 <script>__JS__</script>
 <style>__CSS__</style></head><body>
 <a class="skip" href="#main">Skip to content</a>
