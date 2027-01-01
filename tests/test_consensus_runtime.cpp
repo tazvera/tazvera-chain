@@ -507,11 +507,15 @@ void test_restart_recovers_after_committed_chain_persist_failure() {
     // Sync restores the committed block; reconciliation must advance to the next height without
     // releasing another vote for the already committed height.
     sync_blocks(net->nodes[0]->chain, receiver.chain);
+    // The peer may have advanced beyond height 1 while this validator was down. Catch-up must
+    // restore the peer's current tip, not assume the network is still exactly at height 1.
+    CHECK(receiver.chain.height() >= 1);
+    CHECK(receiver.chain.height() == net->nodes[0]->chain.height());
     for (int i = 0; i < 5; ++i) {
         net->ms += 100;
         receiver.rt->tick(net->clock());
     }
-    CHECK(receiver.chain.height() == 1);
+    CHECK(receiver.chain.height() == net->nodes[0]->chain.height());
     CHECK(receiver.rt->safety_record().height >= 2);
     CHECK(!receiver.rt->safety_record().height_committed);
     cleanup(*net);
