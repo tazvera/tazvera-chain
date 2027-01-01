@@ -170,6 +170,16 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Static keyboard-accessibility checks on the page source (QUALITY-GATES #74):
+  // Tab order and Enter/Space are native for buttons/inputs/links/summary here; these pin the invariants.
+  const pageSrc = fs.readFileSync(path.join(__dirname, "page.src.html"), "utf8");
+  assert(/button:focus-visible[^}]*input:focus-visible[^}]*summary:focus-visible[^}]*a:focus-visible/.test(pageSrc.replace(/\s+/g, " ")),
+    "focus ring rule covers button, input, summary and links");
+  assert((pageSrc.match(/<button(?![^>]*type=)[^>]*>/g) || []).length === 0, "every <button> declares its type");
+  assert(pageSrc.includes('class="skip"') && pageSrc.includes('<main id="main">'), "skip link targets the main landmark");
+  assert(/id="lang-en"[^>]*aria-pressed/.test(pageSrc) && /id="lang-hi"[^>]*aria-pressed/.test(pageSrc), "language switch exposes its pressed state");
+  assert(src.includes('btn.type = "button"'), "dynamic account buttons are real buttons (Enter/Space works)");
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();

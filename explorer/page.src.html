@@ -72,7 +72,9 @@ button.primary, .filebtn { background: var(--accent); border-color: var(--accent
 button.primary:hover, .filebtn:hover { filter: brightness(1.08); color: var(--accent-ink); }
 button.danger { color: var(--bad); border-color: var(--bad); background: transparent; }
 button.danger:hover { background: var(--bad-bg); color: var(--bad); }
-button:focus-visible, .filebtn:focus-within, input:focus-visible, summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button:focus-visible, .filebtn:focus-within, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.skip { position: absolute; left: -9999px; top: 0; background: var(--accent); color: var(--accent-ink); padding: 10px 14px; border-radius: 0 0 9px 0; z-index: 10; }
+.skip:focus { left: 0; }
 .filebtn { display: inline-flex; align-items: center; position: relative; }
 .filebtn input { position: absolute; width: 1px; height: 1px; opacity: 0; }
 input[type="text"] { font: inherit; font-family: var(--font-mono); font-size: 13px; background: var(--surface-2); color: var(--ink);
@@ -139,7 +141,8 @@ header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); co
 .i18n-hi[hidden] { display: none; }
 </style>
 
-<main>
+<a class="skip" href="#main"><span class="i18n-en">Skip to content</span><span class="i18n-hi" lang="hi" hidden>सीधे मुख्य सामग्री पर जाएँ</span></a>
+<main id="main">
   <header class="brand">
     __LOGO_MARK__
     <div class="list">
