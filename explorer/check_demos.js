@@ -170,6 +170,33 @@ const report = (ok, label, detail) => {
   catch (e) { report(true, "tampered demo is refused (at parse time)", e && e.message); r = null; }
   if (r) report(r.fails.length > 0 || r.stateBroken, "tampered demo is refused", r.fails[0] || "no failure recorded");
 
+  // Dead internal links (explorer pages): fragments must exist in the same page, relative files
+  // must exist on disk, and site-absolute hrefs must be real routes from site/sitemap.json.
+  const builtHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const testnetHtml = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  const routes = new Set(["/"]);
+  const sm = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "site", "sitemap.json"), "utf8"));
+  for (const g of sm.architecture.groups) for (const i of g.items) { if (i.url) routes.add(i.url); if (i.page) routes.add(i.page); }
+  for (const s of Object.values(sm.sites || {})) if (s.url) routes.add(s.url);
+  for (const [name, htmlText] of [["index.html", builtHtml], ["testnet.html", testnetHtml]]) {
+    const ids = new Set([...htmlText.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    for (const m of htmlText.matchAll(/href="([^"]*)"/g)) {
+      const u = m[1];
+      if (u === "" || u === "#") { assert(false, name + ": empty link href"); continue; }
+      if (u.startsWith("#")) { assert(ids.has(u.slice(1)), name + ": dead fragment link " + u); continue; }
+      if (u.startsWith("/") && !u.startsWith("//")) {
+        const p = u.split("#")[0] || "/";
+        assert(routes.has(p) || routes.has(p.replace(/\.html$/, "")) || routes.has(p.replace(/\/$/, "")),
+          name + ": internal link is not a known site route: " + u);
+        continue;
+      }
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("//")) {
+        const file = u.split("#")[0].split("?")[0];
+        if (file) assert(fs.existsSync(path.join(__dirname, file)), name + ": broken relative link: " + u);
+      }
+    }
+  }
+
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
 })();
