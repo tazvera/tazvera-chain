@@ -583,7 +583,7 @@ bool ConsensusRuntime::on_message(std::uint8_t type, const std::string& payload,
 
 std::vector<ConsensusWireMessage> ConsensusRuntime::outbox() const {
     std::vector<ConsensusWireMessage> out;
-    if (!started_) return out;
+    if (!started_ || impl_->stopped) return out;
     const Impl& d = *impl_;
     // The block the current proposer offered first, then the rest.
     std::vector<Hash32> order;
