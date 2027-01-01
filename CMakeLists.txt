@@ -338,6 +338,11 @@ add_executable(taz_consensus_certificate_tests tests/test_consensus_certificate.
 target_link_libraries(taz_consensus_certificate_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_tests)
 
+# Adversarial protocol-4 certificate framing and validation-context regression tests.
+add_executable(taz_consensus_certificate_wire_tests tests/test_consensus_certificate_wire.cpp)
+target_link_libraries(taz_consensus_certificate_wire_tests PRIVATE tazcore)
+add_test(NAME taz_consensus_certificate_wire_tests COMMAND taz_consensus_certificate_wire_tests)
+
 # Consensus Slice 7: bounded authenticated vote/certificate gossip and restart/rejoin tests.
 add_executable(taz_consensus_gossip_tests tests/test_consensus_gossip.cpp)
 target_link_libraries(taz_consensus_gossip_tests PRIVATE tazcore Threads::Threads)
