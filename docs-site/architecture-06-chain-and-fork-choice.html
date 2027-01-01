@@ -1,0 +1,706 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 6 of 100: chain and fork choice · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html" aria-current="page">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a></aside><article><h1 id="tazvera-chain-architecture-part-6-of-100-chain-and-fork-choice">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</h1>
+<p>This is the sixth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not
+a plan. Part 1 is the map; part 2 is the transaction; part 3 is the state; part 4 is the
+block; part 5 is the chain file; this part is the room called "chain and fork choice".</p>
+<p><code>Chain</code> is the in-memory chain object. It owns the vector of accepted blocks, the two
+genesis accounts, the optional producer list and slot length, the optional protocol-4
+validator set, the optional tip certificate, and the current <code>State</code>. It creates genesis,
+enforces the producer/validator manifest, appends locally produced blocks, verifies and
+accepts blocks produced elsewhere, decides between two competing chains, and rolls a chain
+back to an earlier height so a fork choice can be acted on. The type is in
+<code>include/taz/chain.hpp</code>; the implementation is <code>src/chain.cpp</code>; the comparison rule is
+<code>choose_chain()</code> in <code>include/taz/fork.hpp</code> and <code>src/fork.cpp</code>; the node's use of both is in
+<code>tools/taznode/main.cpp</code>.</p>
+<p>The rule in <code>include/taz/fork.hpp</code> is stated plainly: the tie-break is deterministic, <strong>not
+consensus</strong>. It makes two nodes that see the same pair of chains pick the same one; it gives
+no security and no finality, and the code comments say calling it consensus would be a lie.
+Protocol-4 certificates and finality checks are wired into <code>Chain</code>, but their mechanics and
+voting rules belong to part 7; this part covers only where the chain object stores and
+exposes them, and how they constrain rollback.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/chain.hpp</code></td>
+<td><code>ChainResult</code>, <code>NO_TIMESTAMP_LIMIT</code>, <code>MIN_SLOT_SECONDS</code>, <code>MAX_SLOT_SECONDS</code>, the four <code>genesis_commitment_of()</code> overloads, and the complete <code>Chain</code> API and fields</td>
+</tr>
+<tr>
+<td><code>src/chain.cpp</code></td>
+<td>genesis creation, <code>genesis_commitment()</code>, <code>expected_producer()</code>, <code>max_future_seconds()</code>, <code>prepare_block()</code> / <code>commit_block()</code>, <code>append_block()</code>, <code>append_block_signed()</code>, <code>append_block_certified()</code>, <code>validate_block()</code>, <code>accept_block()</code>, <code>set_producers()</code>, <code>adopt_producer_set()</code>, <code>set_validator_set()</code>, <code>truncate_to()</code>, <code>finalized_height()</code>, <code>finalize_tip()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/fork.hpp</code>, <code>src/fork.cpp</code></td>
+<td><code>ForkChoice</code>, <code>ForkDecision</code>, <code>choose_chain()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/block.hpp</code>, <code>src/block.cpp</code></td>
+<td><code>Block</code> fields and <code>hash()</code>; the block rules themselves are part 4</td>
+</tr>
+<tr>
+<td><code>include/taz/state.hpp</code>, <code>src/state.cpp</code></td>
+<td><code>State</code>, <code>begin_block()</code> and <code>apply()</code>; the state rules are part 3</td>
+</tr>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td><code>Amount</code>, <code>Hash32</code>, <code>Address</code>, <code>PubKey</code>, <code>PrivKey</code>, <code>Signature</code>, <code>PROTOCOL_VERSION</code>, <code>CHAIN_ID</code>, <code>MAX_BLOCK_TXS</code></td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_validator_set.hpp</code>, <code>src/consensus_validator_set.cpp</code></td>
+<td><code>ValidatorSetManifest</code>, <code>validate_validator_set()</code>, <code>validator_set_hash()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_certificate.hpp</code>, <code>src/consensus_certificate.cpp</code></td>
+<td><code>CommitCertificate</code>, <code>validate_protocol4_block_metadata()</code>, <code>validate_commit_certificate()</code></td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>peer sync, the equal-height fork exchange, candidate construction by <code>truncate_to()</code>, <code>choose_chain()</code>, persistence of the winner, and re-submission of the abandoned block's transactions</td>
+</tr>
+<tr>
+<td><code>tests/test_fork.cpp</code>, <code>tests/test_core.cpp</code>, <code>tests/test_producer.cpp</code>, <code>tests/test_producer_slots.cpp</code>, <code>tests/test_chain_finality.cpp</code>, <code>tests/test_chain_p4_simulation.cpp</code>, <code>tests/test_chain_genesis_validators.cpp</code>, <code>tests/test_hardening91.cpp</code>, <code>tests/test_peer_limits.cpp</code></td>
+<td>the tests listed under "Tests" at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Constants used by this part:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Where used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROTOCOL_VERSION</code></td>
+<td><code>3</code></td>
+<td><code>Block</code> default protocol; a chain with no validator set accepts only protocol-3 blocks; the value hashed into every genesis commitment</td>
+</tr>
+<tr>
+<td><code>CHAIN_ID</code></td>
+<td><code>"tazvera-local-prototype-v1"</code></td>
+<td><code>Block</code> default chain ID; checked by <code>verify()</code>; hashed into the genesis commitment; part of the block-signing message</td>
+</tr>
+<tr>
+<td><code>NO_TIMESTAMP_LIMIT</code></td>
+<td><code>INT64_MAX</code></td>
+<td>default <code>max_timestamp</code> for production and acceptance; used by <code>truncate_to()</code> replay so history has no wall-clock bound</td>
+</tr>
+<tr>
+<td><code>MIN_SLOT_SECONDS</code> / <code>MAX_SLOT_SECONDS</code></td>
+<td><code>4</code> / <code>86400</code></td>
+<td>allowed nonzero producer-slot length</td>
+</tr>
+<tr>
+<td><code>MAX_BLOCK_TXS</code></td>
+<td><code>7000</code></td>
+<td>checked in <code>Chain::execute()</code></td>
+</tr>
+<tr>
+<td>producer count</td>
+<td><code>1..64</code></td>
+<td>hard-coded in <code>set_producers()</code> / <code>adopt_producer_set()</code>; the zero address and duplicates are refused</td>
+</tr>
+<tr>
+<td>future drift</td>
+<td><code>120</code> s without slots; <code>min(120, slot_seconds / 4)</code> with slots</td>
+<td><code>Chain::max_future_seconds()</code>, used by callers to compute the <code>max_timestamp</code> bound</td>
+</tr>
+<tr>
+<td>empty-chain height</td>
+<td><code>0</code></td>
+<td><code>Chain::height()</code> returns <code>0</code> when <code>blocks_</code> is empty</td>
+</tr>
+<tr>
+<td>empty genesis commitment</td>
+<td>32 zero bytes</td>
+<td><code>Chain::genesis_commitment()</code> returns <code>Hash32{}</code> when fewer or more than two genesis balances are recorded</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-chain-object">The chain object</h2>
+<p><code>Chain</code> holds:</p>
+<ul>
+<li><code>blocks_</code>: block 0 (genesis) and every accepted block in height order;</li>
+<li><code>genesis_balances_</code>: both genesis accounts and their balances, in the order given to
+  <code>init_genesis()</code>, including a zero balance;</li>
+<li><code>producers_</code>: the ordered producer list (empty means the chain does not use producer
+  signatures);</li>
+<li><code>slot_seconds_</code>: <code>0</code> for pure height round robin, otherwise the slot length declared at
+  genesis;</li>
+<li><code>validators_</code>: an optional <code>ValidatorSetManifest</code>. Its presence is what makes the chain a
+  protocol-4 chain (<code>protocol4()</code> returns <code>validators_.has_value()</code>, <code>validator_set()</code>
+  returns a pointer or <code>nullptr</code>);</li>
+<li><code>tip_certificate_</code>: an optional <code>CommitCertificate</code> for the current tip, set only by
+  <code>finalize_tip()</code> and held in memory;</li>
+<li><code>state_</code>: the state at the tip.</li>
+</ul>
+<p>Accessors return read-only views: <code>blocks()</code>, <code>state()</code>, <code>genesis_balances()</code>, <code>producers()</code>,
+<code>height()</code>, <code>slot_seconds()</code>. <code>height()</code> is <code>blocks_.empty() ? 0 : blocks_.back().height</code>.</p>
+<p><code>Chain</code> has no cached chain hash and no separate history table. The tip hash is recomputed
+by <code>Block::hash()</code> from the tip block; block links are the <code>previous_hash</code> fields.</p>
+<h2 id="genesis-creation-and-the-commitment">Genesis creation and the commitment</h2>
+<h3 id="the-three-init_genesis-overloads">The three <code>init_genesis()</code> overloads</h3>
+<ol>
+<li><strong>Two accounts only.</strong> <code>init_genesis(first, first_balance, second, second_balance)</code>:</li>
+<li>refuses if <code>blocks_</code> is not empty or <code>first == second</code>;</li>
+<li>refuses if <code>second_balance &gt; max(Amount) - first_balance</code> (the two balances must fit
+     together in <code>uint64_t</code>, not merely each separately; the exact <code>uint64_t</code> maximum is
+     legal);</li>
+<li>builds <code>genesis_state</code> with <code>set_balance()</code> for both addresses (a zero balance is
+     recorded in <code>genesis_balances_</code> even though the state treats a zero-balance account as
+     absent);</li>
+<li>creates block 0 with <code>height = 0</code>, <code>timestamp = 0</code>, <code>state_root = genesis_state</code>,
+     and <code>previous_hash = genesis_commitment_of(first, ..., second, ...)</code> under domain
+     <code>TAZVERA-GENESIS-V2</code>;</li>
+<li>records both balances in <code>genesis_balances_</code> in call order;</li>
+<li>
+<p>leaves block 0's default <code>protocol_version = 3</code> and <code>chain_id = CHAIN_ID</code>.
+   No <code>slot_seconds_</code> or <code>validators_</code> is set.</p>
+</li>
+<li>
+<p><strong>With producers.</strong>
+   <code>init_genesis(first, first_balance, second, second_balance, producers)</code>:</p>
+</li>
+<li>an <strong>empty</strong> producer list delegates to the two-account overload, so the commitment is
+     byte-for-byte the V2 value;</li>
+<li>
+<p>a non-empty list checks <code>!blocks_.empty() || first == second</code>, the balance overflow,
+     then calls <code>set_producers(std::move(producers))</code> (which validates non-empty,
+     at most 64, non-zero, distinct), then builds state and block 0 with
+     <code>previous_hash = genesis_commitment_of(..., producers_)</code> under <code>TAZVERA-GENESIS-V3</code>.
+   The checks run before state/block assignment, so a refused genesis leaves <code>blocks_</code> empty
+   and <code>producers_</code> unchanged.</p>
+</li>
+<li>
+<p><strong>With producers and slots.</strong>
+   <code>init_genesis(first, first_balance, second, second_balance, producers, slot_seconds)</code>:</p>
+</li>
+<li>if <code>slot_seconds != 0</code>, refuses when <code>slot_seconds &lt; MIN_SLOT_SECONDS</code>,
+     <code>slot_seconds &gt; MAX_SLOT_SECONDS</code>, or <code>producers</code> is empty;</li>
+<li>calls the producer overload, which handles <code>slot_seconds == 0</code> (including an empty
+     producer list) exactly as V2 or V3;</li>
+<li>sets <code>slot_seconds_</code> and recomputes block 0's <code>previous_hash = genesis_commitment()</code>,
+     which now selects domain <code>TAZVERA-GENESIS-V4</code> because <code>slot_seconds != 0</code> and the
+     producer list is non-empty.</li>
+</ol>
+<p>A refused genesis leaves the object with no blocks and no accounts (tested in
+<code>test_core.cpp</code> for duplicate addresses, overflow and a second genesis call, and in
+<code>test_producer_slots.cpp</code> for out-of-range slots and slots without producers).</p>
+<h3 id="genesis_commitment-and-the-four-domains"><code>genesis_commitment()</code> and the four domains</h3>
+<p><code>Chain::genesis_commitment()</code> returns 32 zero bytes if <code>genesis_balances_.size() != 2</code>.
+Otherwise it calls the widest <code>genesis_commitment_of()</code> overload with both recorded
+balances, <code>producers_</code>, <code>slot_seconds_</code>, and, when <code>validators_</code> is set, the
+<code>validator_set_hash(*validators_)</code>; otherwise <code>std::nullopt</code>.</p>
+<p>The hashed byte layout of <code>genesis_commitment_of()</code> is:</p>
+<ol>
+<li>Domain string, chosen in this order:</li>
+<li><code>validator_set_hash</code> present -&gt; <code>TAZVERA-GENESIS-V5</code> (regardless of producers/slots);</li>
+<li>else <code>slot_seconds != 0</code> and producers non-empty -&gt; <code>TAZVERA-GENESIS-V4</code>;</li>
+<li>else producers empty -&gt; <code>TAZVERA-GENESIS-V2</code>;</li>
+<li>else -&gt; <code>TAZVERA-GENESIS-V3</code>.</li>
+<li><code>CHAIN_ID</code> bytes, then one <code>0x00</code> byte.</li>
+<li><code>PROTOCOL_VERSION</code> as a 4-byte big-endian integer.</li>
+<li>The two accounts sorted by address ascending (so call order cannot matter): each 20-byte
+   address followed by its 8-byte big-endian balance. Zero balances are included.</li>
+<li>Extra fields by domain:</li>
+<li>V2: nothing;</li>
+<li>V3: 4-byte big-endian producer count, then each 20-byte producer address in list order
+     (order is the round-robin schedule and therefore matters);</li>
+<li>V4: the V3 producer block, then the 4-byte big-endian <code>slot_seconds</code> (nonzero);</li>
+<li>V5: a fixed-shape tail — 4-byte big-endian producer count (<code>0</code> is allowed), the
+     producers in order, 4-byte big-endian <code>slot_seconds</code> (<code>0</code> means off), then the 32-byte
+     validator-set hash. The V5 layout is always fixed-shape even when there are no
+     producers or slots.</li>
+<li><code>SHA-256</code> of all the bytes.</li>
+</ol>
+<p>Block 0 stores the commitment in its <code>previous_hash</code> field (genesis has no predecessor).
+Because block hashes include <code>previous_hash</code>, the commitment is covered by block 0's hash
+and inherited by every later block through the chain of hashes. The known-answer tests in
+<code>test_producer_slots.cpp</code> (<code>t00_known_answers</code>) compute V2, V3 and V4 by hand and compare;
+<code>test_chain_genesis_validators.cpp</code> checks that V5 changes when the validator set changes
+and agrees with block 0's <code>previous_hash</code>.</p>
+<h2 id="manifest-mutation-producers-slots-and-validators">Manifest mutation: producers, slots and validators</h2>
+<h3 id="set_producersproducers"><code>set_producers(producers)</code></h3>
+<p>Allowed only once and only before the first non-genesis block. Checks, in order:</p>
+<ol>
+<li><code>producers_</code> already non-empty -&gt; <code>"the producer set is already set"</code>;</li>
+<li><code>blocks_.size() &gt; 1</code> -&gt; <code>"the producer set must be set before the first block"</code>;</li>
+<li>empty list -&gt; <code>"the producer set cannot be empty"</code>;</li>
+<li>more than 64 entries -&gt; <code>"too many producers"</code>;</li>
+<li>zero address -&gt; <code>"a producer cannot be the zero address"</code> (checked against every entry);</li>
+<li>duplicate address -&gt; <code>"the same producer is listed twice"</code>.</li>
+</ol>
+<p>On success it stores the list. If the chain already has exactly block 0 and both genesis
+balances recorded, it recomputes <code>blocks_[0].previous_hash = genesis_commitment()</code> so block
+0 commits the new producer list. This is the path <code>init_genesis()</code> uses for the producer
+overload, and the path <code>t01_set_producers_rules</code> / <code>t02_round_robin</code> use after a plain
+genesis.</p>
+<h3 id="set_validator_setmanifest"><code>set_validator_set(manifest)</code></h3>
+<p>Allowed only once, only while the chain has exactly block 0. Checks, in order:</p>
+<ol>
+<li>empty chain -&gt; <code>"genesis is not initialized"</code>;</li>
+<li><code>blocks_.size() != 1</code> -&gt; <code>"the validator set can only be set before the first block"</code>;</li>
+<li>already set -&gt; <code>"the validator set is already set and never changes"</code>;</li>
+<li><code>validate_validator_set(manifest, &amp;why)</code> fails -&gt; <code>"invalid validator set: " + why</code>.</li>
+</ol>
+<p>On success it stores <code>validators_</code>, sets block 0's <code>protocol_version = 4</code> and
+<code>validator_set_hash = validator_set_hash(manifest)</code>, and recomputes block 0's
+<code>previous_hash = genesis_commitment()</code>, which now uses <code>TAZVERA-GENESIS-V5</code>. There is no
+later update path; the set is genesis input, not on-chain governance.</p>
+<h3 id="adopt_producer_setproducers"><code>adopt_producer_set(producers)</code></h3>
+<p>A loader-style path that derives a producer set from blocks already in the chain. It
+refuses if <code>producers_</code> is already set, if the list size is not <code>1..64</code> (<code>"bad producer set
+size"</code>), on the zero address, and on duplicates. It then checks every non-genesis block:
+block at height <code>h</code> must have <code>b.producer == producers[(h - 1) % producers.size()]</code>, else
+<code>"a block names a producer the round robin does not expect"</code>. Only then does it assign
+<code>producers_</code>. It does not rewrite block 0's <code>previous_hash</code>.</p>
+<p>In the code read for this part, <code>adopt_producer_set()</code> has no callers in production code or
+tests (only declaration, definition and documentation references), so its behaviour is
+recorded from the source and not exercised here.</p>
+<h2 id="producer-schedule-slots-and-the-signing-message">Producer schedule, slots and the signing message</h2>
+<h3 id="which-producer-may-make-a-block">Which producer may make a block</h3>
+<p><code>producer_index(height, parent_ts, ts, slot_seconds, n)</code> returns:</p>
+<ul>
+<li><code>skips = 0</code>; if <code>slot_seconds != 0</code>, <code>height &gt; 1</code>, and <code>ts &gt; parent_ts</code>, then
+  <code>skips = (uint64_t(ts) - uint64_t(parent_ts)) / slot_seconds</code> (unsigned arithmetic, so
+  the difference is exact across the signed range);</li>
+<li>index <code>((height - 1) % n + skips % n) % n</code>.</li>
+</ul>
+<p>Consequences:</p>
+<ul>
+<li>With no slots (<code>slot_seconds == 0</code>), it is pure round robin by height: block 1 is
+  <code>producers[0]</code>, block <code>h</code> is <code>producers[(h - 1) % n]</code>, independent of timestamps.</li>
+<li>With slots, each full slot elapsed between the parent's timestamp and the candidate
+  block's timestamp moves the turn forward by one producer, starting from the height-based
+  index.</li>
+<li>Height 1 never skips: genesis is stamped <code>0</code>, there is no real parent time, and the code
+  guards <code>height &gt; 1</code>. <code>expected_producer()</code> at height 1 is always <code>producers[0]</code> even for a
+  huge requested timestamp (<code>t03_schedule</code>).</li>
+<li>A candidate timestamp not strictly greater than the parent contributes zero skips (and is
+  refused later by the timestamp rule anyway).</li>
+</ul>
+<p><code>expected_producer(timestamp)</code> returns the zero address if <code>producers_</code> is empty;
+otherwise it sets <code>parent</code> to the tip timestamp (<code>0</code> if no blocks) and indexes using
+<code>height() + 1</code> and the current chain's <code>slot_seconds_</code> and producer count.</p>
+<p><code>max_future_seconds()</code> returns <code>120</code> without slots, otherwise
+<code>min&lt;std::int64_t&gt;(120, slot_seconds_ / 4)</code>. Because the minimum slot is 4, the allowance is
+always at least one second with slots. Callers pass <code>now + max_future_seconds()</code> as
+<code>max_timestamp</code>; the chain itself stays deterministic and never reads a clock.</p>
+<h3 id="producer-signatures">Producer signatures</h3>
+<p>If <code>producers_</code> is empty, a block must have all three producer fields zero
+(<code>producer</code>, <code>producer_pubkey</code>, <code>producer_signature</code>); a block claiming a producer is
+refused with <code>"this chain has no producer set, so a block must not claim a producer"</code>.</p>
+<p>If <code>producers_</code> is non-empty, <code>verify()</code> checks:</p>
+<ol>
+<li><code>block.producer</code> equals the producer expected for the block's height and timestamp;</li>
+<li><code>address_from_pubkey(block.producer_pubkey) == block.producer</code>;</li>
+<li><code>block.producer_signature</code> verifies over <code>block_signable(block.chain_id, block.height,
+   block.hash())</code>.</li>
+</ol>
+<p><code>block_signable()</code> in <code>src/chain.cpp</code> builds the domain string <code>TAZVERA-BLOCK-SIG-V2</code>, the
+chain ID bytes, one <code>0x00</code> byte, the height as 8-byte big-endian, and the 32-byte block hash.
+The signing message therefore binds the signature to the chain ID, the height and the block
+hash directly. Producer fields are deliberately not part of <code>Block::hash()</code>, so adding them
+did not change earlier block hashes.</p>
+<h2 id="building-verifying-and-accepting-blocks">Building, verifying and accepting blocks</h2>
+<p>This is the chain-side workflow; block shape and hashing are part 4. The exact order here
+matters because it determines which error a caller sees and whether state was touched.</p>
+<h3 id="local-production">Local production</h3>
+<p><code>prepare_block(transactions, timestamp, max_timestamp, out, next_state)</code> is <code>const</code> and does
+not mutate the chain:</p>
+<ol>
+<li>refuses an empty chain with <code>"genesis is not initialized"</code>;</li>
+<li>refuses when the tip height is <code>UINT64_MAX</code> (<code>"chain height exhausted"</code>, to prevent wrap);</li>
+<li>checks the timestamp with <code>check_timestamp()</code>: must be strictly greater than the tip
+   timestamp (<code>"block timestamp must be strictly greater than the previous block"</code>) and at
+   most <code>max_timestamp</code> (<code>"block timestamp is too far in the future"</code>);</li>
+<li>copies <code>state_</code> into a candidate state;</li>
+<li>calls <code>execute()</code> for height <code>tip + 1</code>: refuses more than <code>MAX_BLOCK_TXS</code>
+   (<code>"too many transactions in block"</code>), calls <code>candidate.begin_block(height)</code> once, then
+   applies each transaction in order; a failure becomes <code>"tx &lt;i&gt;: &lt;state error&gt;"</code>;</li>
+<li>fills the block's <code>height</code>, <code>previous_hash = tip.hash()</code>, <code>timestamp</code>, <code>transactions</code>
+   and <code>state_root</code>; the block keeps default <code>protocol_version</code> and <code>chain_id</code> unless the
+   caller sets them;</li>
+<li>returns the prepared block and candidate state. A failure leaves <code>state_</code> and <code>blocks_</code>
+   untouched.</li>
+</ol>
+<p><code>commit_block(block, next_state)</code> moves the state, pushes the block, and resets
+<code>tip_certificate_</code> (it belonged to the old tip).</p>
+<ul>
+<li><code>append_block(txs, ts, max_ts)</code> refuses any protocol-4 chain with <code>"a protocol-4 block
+  needs a commit certificate for its parent: use append_block_certified"</code>, otherwise
+  prepares and commits.</li>
+<li><code>append_block_signed(txs, ts, producer_key, producer_pubkey, max_ts)</code> refuses protocol-4
+  chains with the same message, refuses chains with no producer set (<code>"this chain has no
+  producer set"</code>), and checks the key's address against <code>expected_producer(ts)</code> (<code>"this key
+  is not the producer expected for the next height and time"</code>). It then prepares the block,
+  fills the producer fields, signs the block hash with <code>block_signable()</code>, refuses a failed
+  signature (<code>"the block could not be signed"</code>), and only then commits. There is no ordering
+  in which a block is committed but unsigned.</li>
+<li><code>append_block_certified(txs, ts, round, last_commit_certificate, producer_key,
+  producer_pubkey, max_ts)</code> refuses a protocol-3 chain (<code>"this is a protocol-3 chain: use
+  append_block"</code>), prepares the block, sets <code>protocol_version = 4</code>, <code>consensus_round</code>,
+  <code>validator_set_hash</code>, and <code>last_commit_certificate</code> to the supplied bytes. If the chain has
+  producers, both key pointers are required (<code>"this chain has producers: the block must be
+  signed"</code>), the key must match <code>expected_producer(ts)</code> (<code>"this key is not the producer
+  expected for the next height and time"</code>), and the block is signed. The finished block is
+  then passed through <code>accept_block()</code> with the same <code>max_timestamp</code>; it is held to the same
+  rules as a block from a peer. A refused block leaves the chain unchanged.</li>
+</ul>
+<h3 id="verification-and-acceptance">Verification and acceptance</h3>
+<p><code>verify(block, max_timestamp, candidate)</code> is <code>const</code> and performs the checks in this order:</p>
+<ol>
+<li>non-empty chain (<code>"genesis is not initialized"</code>);</li>
+<li>tip height not exhausted (<code>"chain height exhausted"</code>);</li>
+<li>protocol version: a chain with a validator set requires <code>block.protocol_version == 4</code>
+   (<code>"a protocol-4 chain accepts protocol-4 blocks only"</code>); otherwise the block must equal
+   <code>PROTOCOL_VERSION</code> (<code>"unsupported block protocol version"</code>);</li>
+<li><code>block.chain_id == CHAIN_ID</code> (<code>"block has wrong chain ID"</code>);</li>
+<li><code>block.height == tip.height + 1</code> (<code>"unexpected block height"</code>);</li>
+<li><code>block.previous_hash == tip.hash()</code> (<code>"previous hash does not match chain tip"</code>);</li>
+<li>on a protocol-4 chain, <code>validate_protocol4_block_metadata(block, CHAIN_ID,
+   genesis_commitment(), *validators_, &amp;why)</code>; failure is <code>"protocol-4 block: " + why</code>;</li>
+<li>producer rules as described above;</li>
+<li>timestamp strictly greater than the tip and at most <code>max_timestamp</code>;</li>
+<li>copies <code>state_</code> into <code>candidate</code>, runs <code>execute(block.transactions, block.height,
+    candidate)</code>, and requires <code>block.state_root == candidate.state_root()</code>
+    (<code>"state root mismatch"</code>).</li>
+</ol>
+<p><code>validate_block()</code> calls <code>verify()</code> and discards the candidate: it never changes the chain.
+<code>accept_block()</code> calls <code>verify()</code>, then moves the candidate state in, pushes the block, and
+resets <code>tip_certificate_</code>. On any failure <code>accept_block()</code> leaves height, blocks, state root
+and tip certificate unchanged (<code>test_core.cpp</code> attacks the claimed state root, previous
+hash, height, timestamp, chain ID, protocol version, transaction fields, signature,
+transactions list and duplicate acceptance; <code>test_chain_finality.cpp</code> does the same for
+protocol-4 metadata and certificates).</p>
+<p>Note that <code>verify()</code> does not re-hash a <code>Block</code> object (the struct has no hash field to
+compare). Blocks received over the network or read from a file pass <code>parse_block()</code> /
+<code>parse_block_text()</code> first, which recomputes and checks the block hash and txids; that is
+covered in parts 4 and 5.</p>
+<h2 id="fork-choice-choose_chain">Fork choice: <code>choose_chain()</code></h2>
+<p><code>choose_chain(const Chain&amp; mine, const Chain&amp; theirs)</code> returns a <code>ForkDecision { choice,
+reason }</code>. The rule is evaluated in this exact order:</p>
+<ol>
+<li><strong>Either chain empty.</strong> If <code>mine.blocks().empty() || theirs.blocks().empty()</code>:
+   <code>KeepMine</code>, reason <code>"one of the chains is empty"</code>. This check runs before genesis
+   comparison.</li>
+<li><strong>Different genesis.</strong> If <code>mine.genesis_commitment() != theirs.genesis_commitment()</code>:
+   <code>DifferentChain</code>, reason <code>"different genesis commitment"</code>.</li>
+<li><strong>Different heights.</strong> Higher wins:</li>
+<li><code>theirs.height() &gt; mine.height()</code> -&gt; <code>TakeTheirs</code>, <code>"the peer's chain is longer"</code>;</li>
+<li><code>theirs.height() &lt; mine.height()</code> -&gt; <code>KeepMine</code>, <code>"our chain is longer"</code>.</li>
+<li><strong>Equal height, same tip hash.</strong> <code>mine_tip == theirs_tip</code> -&gt; <code>SameChain</code>, <code>"same height
+   and same tip block"</code>.</li>
+<li><strong>Equal height, different tip.</strong> Compare the two 32-byte tip block hashes
+   lexicographically (<code>std::lexicographical_compare</code> on the byte arrays, so the smaller
+   byte string sorts first):</li>
+<li>their tip sorts first -&gt; <code>TakeTheirs</code>, <code>"same height, the peer's tip sorts first"</code>;</li>
+<li>otherwise -&gt; <code>KeepMine</code>, <code>"same height, our tip sorts first"</code>.</li>
+</ol>
+<p>The comparison uses the tip block hash, <strong>not</strong> the state root and not the chain length
+alone. Two histories can end in the same state (for example the same transfer at different
+timestamps); those are different chains with different tip hashes and are not reported as
+<code>SameChain</code> (<code>f07</code> in <code>test_fork.cpp</code>). The choice is symmetric: if node A evaluates
+<code>(A,B)</code> and node B evaluates <code>(B,A)</code>, exactly one direction says <code>KeepMine</code> and the other
+<code>TakeTheirs</code>, unless the chains are identical or unrelated. The tests assert this
+symmetry both for plain chains and for slot-schedule competing tips.</p>
+<p><code>choose_chain()</code> only decides; it does not move state, truncate anything, or validate the
+losing or winning blocks beyond genesis commitment and heights. The caller is responsible
+for building a valid candidate and applying the decision. In the code's own words, this is
+an agreement tie-break, not consensus: on a chain without producers, anyone can grind a
+valid block with a smaller hash and replace the previous block.</p>
+<h2 id="rollback-truncate_toheight">Rollback: <code>truncate_to(height)</code></h2>
+<p><code>truncate_to(height)</code> drops every block above <code>height</code> and rebuilds the chain and state from
+genesis. It is deliberately the slow, obviously-correct path (no snapshots). It returns
+<code>ChainResult{true,{}}</code> on success and leaves the chain unchanged on any failure. Checks and
+steps in order:</p>
+<ol>
+<li>empty chain -&gt; <code>"the chain is empty"</code>;</li>
+<li><code>height &gt; this-&gt;height()</code> -&gt; <code>"truncate_to cannot grow a chain"</code>;</li>
+<li><code>height == this-&gt;height()</code> -&gt; success, no-op; state, blocks and <code>tip_certificate_</code> are
+   not touched;</li>
+<li>if the chain has a validator set and <code>height &lt; finalized_height()</code> -&gt;
+   <code>"cannot roll back below block &lt;N&gt;: it is final"</code>, where <code>&lt;N&gt;</code> is <code>finalized_height()</code>;</li>
+<li>if <code>genesis_balances_.size() != 2</code> -&gt; <code>"cannot rebuild: the genesis accounts were not
+   recorded"</code>;</li>
+<li>constructs a fresh <code>Chain</code> and calls <code>init_genesis(b[0].address, b[0].balance,
+   b[1].address, b[1].balance, producers_, slot_seconds_)</code> with the recorded accounts in
+   recorded order, the current producer list and the current slot length; failure is
+   <code>"cannot rebuild: the genesis block was refused"</code>;</li>
+<li>if the chain has a validator set, calls <code>fresh.set_validator_set(*validators_)</code>; failure
+   is <code>"cannot rebuild: " + set.error</code>;</li>
+<li>replays blocks <code>1..height</code> in order with
+   <code>fresh.accept_block(blocks_[h], NO_TIMESTAMP_LIMIT)</code>; the first failure is
+   <code>"cannot rebuild: " + accept.error</code>;</li>
+<li>assigns <code>*this = std::move(fresh)</code> and returns success.</li>
+</ol>
+<p>What survives and what is recomputed:</p>
+<ul>
+<li>The producer list, slot length and validator set are preserved (and a protocol-4 chain's
+  replay still enforces its certificates, so a truncation that would require dropping
+  certificate-checked history fails unless the remaining prefix is itself valid).</li>
+<li>State is recomputed from genesis by replaying the remaining blocks; there is no external
+  snapshot. Replay uses <code>NO_TIMESTAMP_LIMIT</code>, so historical timestamps no longer have to be
+  near any wall clock.</li>
+<li><code>tip_certificate_</code> is dropped whenever a rebuild happens; the fresh chain has no tip
+  certificate. On a protocol-4 chain, <code>finalized_height()</code> after a truncation is recomputed
+  from the remaining tip (the parent of the new tip, or the tip itself only if
+  <code>finalize_tip()</code> is called again).</li>
+<li>The failure of a rebuild leaves the original chain untouched because the work happens in
+  a local <code>fresh</code> object.</li>
+</ul>
+<p><code>f05</code> and <code>f06</code> in <code>test_fork.cpp</code> check rebuilding state exactly (balance, nonce, tip hash),
+edge cases (same height allowed, growing refused, height 0 allowed), and producer
+preservation. <code>test_producer_slots.cpp</code> (<code>t11_truncate_keeps_slots</code>) checks slot length and
+the expected producer after truncation. <code>test_chain_finality.cpp</code> checks the finality guard
+and replay checks in the truncated prefix.</p>
+<h2 id="protocol-4-hooks-on-the-chain">Protocol-4 hooks on the chain</h2>
+<p>The full finality and certificate model belongs to part 7; this part records only the
+members and guards that live on <code>Chain</code> and affect fork/fork rollback:</p>
+<ul>
+<li><code>protocol4()</code> / <code>validator_set()</code>: the chain is protocol 4 exactly when a validator set
+  is present.</li>
+<li><code>finalized_height()</code>: returns <code>0</code> for a protocol-3 chain or an empty chain; for a
+  protocol-4 chain it returns the tip height when <code>tip_certificate_</code> is set (after a
+  successful <code>finalize_tip()</code> for the exact tip), otherwise <code>tip - 1</code> when <code>tip &gt;= 2</code>, and
+  <code>0</code> for heights 0 and 1. This is because a block at height 2 or higher carries its
+  parent's commit certificate; the tip's own certificate is only known when explicitly
+  supplied.</li>
+<li><code>finalize_tip(certificate)</code>: refuses on a protocol-3 chain (<code>"this is a protocol-3 chain:
+  there is no finality to give"</code>), with fewer than two blocks (<code>"genesis needs no
+  certificate"</code>), when <code>certificate.height != tip.height</code> (<code>"the certificate is for another
+  height than the tip"</code>), when <code>certificate.block_hash != tip.hash()</code> (<code>"the certificate is
+  for another block than the tip"</code>), and on <code>validate_commit_certificate(certificate,
+  CHAIN_ID, genesis_commitment(), *validators_, &amp;why)</code> failure (<code>"invalid certificate: " +
+  why</code>); on success it stores the certificate as <code>tip_certificate_</code>.</li>
+<li>Any append (<code>commit_block</code>, <code>accept_block</code>) clears <code>tip_certificate_</code>: a new tip is not
+  final until its own certificate arrives.</li>
+<li><code>truncate_to()</code> refuses to go below <code>finalized_height()</code> on a protocol-4 chain, as listed
+  above.</li>
+<li><code>append_block_certified()</code> and the protocol-4 checks in <code>verify()</code> are the gate through
+  which local production, peer blocks and replay all pass.</li>
+</ul>
+<p><code>tip_certificate_</code> is in-memory only: it is not written to the chain file (part 5) and is
+lost on save/load or on a rebuild. After a reload the tip is final again only when its
+child block arrives or the certificate is supplied again. <code>test_chain_p4_simulation.cpp</code>
+pins this known gap: after save/load, <code>finalized_height()</code> is the tip's parent rather than
+the tip.</p>
+<h2 id="how-the-node-uses-fork-choice">How the node uses fork choice</h2>
+<p>In <code>tools/taznode/main.cpp</code>, after the hello exchange:</p>
+<ul>
+<li>If <code>theirs.best_height == chain.height()</code> and the tip hashes agree, the node reports it is
+  already in sync and sends nothing. (The comparison is height plus tip hash, not state
+  root, for the same reason as <code>choose_chain()</code>.)</li>
+<li>If the local chain is ahead, it sends blocks; if the peer is ahead, it receives blocks.
+  Those paths are part of node/network documentation.</li>
+<li>If the heights are equal and the tips differ, the node enters the fork exchange:</li>
+<li>At height 0 it writes <code>"the peer disagrees at genesis; refusing to continue"</code> and
+     returns false; it never calls <code>truncate_to(-1)</code>/underflows.</li>
+<li>Under one 60-second <code>Deadline</code>, both sides send <code>kMsgWant</code> with the height in decimal,
+     receive the peer's <code>kMsgWant</code>, send their tip block JSON (<code>block_to_json</code>) in
+     <code>kMsgBlocks</code>, and receive the peer's reply. <code>kMsgNoBlock</code> means the peer claims no
+     block at this height: the node prints <code>"the peer has no block at height &lt;N&gt;; keeping
+     our chain"</code> and treats the round as successful. Any other message type is an error.</li>
+<li>Before parsing the peer tip, the node charges the global sync budget with
+     <code>payload.size()</code> bytes and <code>chain.height()</code> fork-replay block units
+     (<code>global_sync_budget.consume(...)</code>). If the budget refuses, it prints a refusal and
+     returns false.</li>
+<li>It parses the peer block with <code>parse_block_text(payload, theirs_tip, &amp;why)</code>, the same
+     strict parser used for disk and sync; failure prints <code>"the peer's tip block cannot be
+     read: ..."</code> and returns false.</li>
+<li>It copies the local chain into <code>candidate</code> and calls `candidate.truncate_to(chain.height()<ul>
+<li>1)<code>; failure prints</code>"cannot step back to compare chains: ..."<code>and returns false.
+ Then it calls</code>candidate.accept_block(theirs_tip, now_seconds() +
+ candidate.max_future_seconds())<code>. If the peer tip does not attach to the local
+ history, the node prints</code>"refusing unrepaired deep fork: cannot attach peer tip to
+ our history: <error>"` and returns false. This is the explicit refusal of forks this
+ node cannot resolve, not a silent keep-mine success.</li>
+</ul>
+</li>
+<li>It calls <code>choose_chain(chain, candidate)</code>. If the decision is not <code>TakeTheirs</code>, it
+     prints <code>"fork at height &lt;N&gt; resolved: &lt;reason&gt;, keeping our chain"</code> and continues.</li>
+<li>On <code>TakeTheirs</code>, it writes <code>candidate</code> to the chain file with <code>save_chain_json()</code>; a
+     write failure prints an error and exits the process with code 3 before replacing the
+     in-memory chain. It saves the old tip's transactions as <code>abandoned</code>, replaces <code>chain</code>
+     under the chain lock with <code>candidate</code>, prunes the mempool, and re-submits the abandoned
+     transactions through <code>pool.resubmit(...)</code> against the new chain state and height,
+     printing how many returned to the pool. It then prints that the fork was resolved by
+     taking the peer's chain with the new tip hash and continues relaying/consensus.</li>
+</ul>
+<p>Consequences recorded by the code and its documentation:</p>
+<ul>
+<li>The node can resolve only a <strong>same-height, one-block</strong> difference whose peer tip
+  attaches directly to the local chain at <code>height - 1</code>. There is no common-ancestor search
+  and no multi-block reorganization. <code>README.md</code> says forks deeper than one block are not
+  resolved; <code>OPEN-DECISIONS.md</code> lists common-ancestor reorganization as a separate future
+  PR.</li>
+<li><code>tests/test_hardening91.cpp</code> (<code>f5_deep_fork_must_not_return_success</code>) builds local and
+  remote chains of the same height that diverge earlier (depth 2, 3 and 10), runs the real
+  node processes against each other, and checks the client returns non-zero, prints
+  <code>"cannot attach peer tip"</code>, the server reports <code>"refused one connection"</code> and not
+  <code>"served 1 of 1"</code>, and neither chain file changes height.</li>
+<li><code>tests/test_peer_limits.cpp</code> checks that the same-height fork validation charges the
+  local prefix replay against the global sync budget.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_fork.cpp</code></td>
+<td><code>f01</code> different genesis -&gt; <code>DifferentChain</code> in both directions; <code>f02</code> longer chain wins in both directions (<code>TakeTheirs</code>/<code>KeepMine</code>); <code>f03</code> identical chains -&gt; <code>SameChain</code>; <code>f04</code> same height, same genesis, different tips -&gt; both sides agree on the winner; <code>f05</code> <code>truncate_to()</code> rebuilds state exactly (balance, nonce, tip hash), same-height no-op, growing refused, height 0 keeps genesis; <code>f06</code> truncation keeps the producer list; <code>f07</code> same state-from-different-history is not <code>SameChain</code> and still chooses symmetrically</td>
+</tr>
+<tr>
+<td><code>tests/test_core.cpp</code></td>
+<td>signatures and basic transfer; rejections; expiry; genesis receiver overflow and total-supply overflow (both plain and producer overloads, exact <code>uint64_t</code> maximum legal, refused genesis leaves object reusable/unchanged); atomic block failure (partial tx failure leaves height and state untouched); timestamp strictness and future bound; <code>MAX_BLOCK_TXS</code>; canonical state/zero balance; block hash commitments; <code>validate_block()</code> does not commit, <code>accept_block()</code> commits and all attack mutations leave chain unchanged, duplicate acceptance refused</td>
+</tr>
+<tr>
+<td><code>tests/test_producer.cpp</code></td>
+<td><code>t01</code> producer set rules (empty, zero, duplicate, already set); <code>t02</code> round-robin producer and public key per height; <code>t03</code> wrong producer key refused without commit; <code>t04</code> block claiming a producer on a chain with no producer set refused; <code>t05</code> tampered signature refused; <code>t06</code> producer chain export/load round trip and rebuild; <code>t07</code> v8 chain unchanged; <code>t08</code> restart keeps producers; <code>t09</code> commitment commits the producer list; <code>t10</code> tampered producer list refused; <code>t11</code> signature bound to height; <code>t12</code> public key must hash to producer address</td>
+</tr>
+<tr>
+<td><code>tests/test_producer_slots.cpp</code></td>
+<td><code>t00</code> by-hand known answers for V2/V3/V4 and account-order independence; <code>t01</code> slot 0 equals legacy round robin/commitment, <code>max_future_seconds() == 120</code>, huge timestamp gap changes nothing; <code>t02</code> slot commitment changes with slot, range 4..86400 accepted and 1/3/86401/4000000000 refused, slots require producers, block 0 carries commitment; <code>t03</code> schedule (wrap, boundaries, height 1 never skips); <code>t04</code> accept/refuse by slot and wrong producer, failed accept changes nothing, local signer refuses wrong turn; <code>t05</code> exact slot boundary; <code>t06</code> after a skip the height-based turn continues; <code>t07</code> extremes near <code>INT64_MAX</code> and min/max slots; <code>t08</code> live future drift (quarter slot) and replay without clock; <code>t09</code> two competing tips both valid alone, never in one chain, <code>choose_chain()</code> symmetric and loser can truncate and accept winner; <code>t10</code> save/load keeps slot length and commitment; <code>t11</code> truncate keeps slots and expected producer; <code>t12</code> property test; <code>t13</code> boundary matrix</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_finality.cpp</code></td>
+<td>protocol-3 unchanged (no finality, protocol-4 blocks refused, truncation allowed, <code>finalize_tip</code>/<code>append_block_certified</code> refuse); <code>set_validator_set</code> validates manifest, once, before first block; block-by-block protocol-4 rules (height 1 no cert, height 2+ parent certificate required, wrong height/hash, 2-of-4, stranger votes, wrong validator, wrong chain, wrong set hash, protocol-3 block, trailing/flipped certificate bytes, refused leaves chain unchanged); <code>finalize_tip</code> wrong height/block/quorum/stranger and success, new block clears tip certificate; truncating below final height refused, non-final tip truncatable, cutting nothing okay, final tip cannot roll back, sibling at final height refused; replay through <code>accept_block()</code> checks every block/certificate; local <code>append_block_certified()</code> held to same gate; save/load protocol-4 chain preserves set and finality</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_p4_simulation.cpp</code></td>
+<td>seeded protocol-4 simulation mixing honest certified blocks and adversarial blocks; after every step a refused block leaves height/tip/state root/finalized height unchanged; supply conserved; finalized height never decreases and trails tip by one (or equals tip after <code>finalize_tip()</code>); follower receiving only accepted blocks reaches same tip/state; periodic save/load same chain; pinned known gap that a tip made final by <code>finalize_tip()</code> is final only in memory across reload; no cut below finalized height possible</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_genesis_validators.cpp</code></td>
+<td>V5 commitment depends on validator set, differs from plain; block 0 protocol 4, set hash, <code>previous_hash</code>; deterministic; set only before first block; protocol-3 files have no <code>genesis_validators</code>; protocol-4 save/load round trip with same set/commitment/tip/finality and continued certificate enforcement; pin works for protocol-4; tampering one validator, removing/swapping/reordering/duplicating/non-hex/three/five keys, wrong V5 commitment, missing certificate field all refused; adding a validator set to a protocol-3 file refused</td>
+</tr>
+<tr>
+<td><code>tests/test_hardening91.cpp</code></td>
+<td><code>f5_deep_fork_must_not_return_success</code>: same-height local/remote chains diverging at depth 2, 3 and 10; real node client fails with non-zero and <code>"cannot attach peer tip"</code>; server refuses the connection and does not claim successful service; chain files unchanged</td>
+</tr>
+<tr>
+<td><code>tests/test_peer_limits.cpp</code></td>
+<td>global sync budget accounting, including charging local prefix replay as work for same-height fork validation</td>
+</tr>
+<tr>
+<td><code>tests/test_node_producer_slots.cpp</code>, <code>tests/test_node_init_producers.cpp</code>, <code>tests/test_node_init_validators.cpp</code>, <code>tests/test_persist.cpp</code>, <code>tests/test_startup.cpp</code>, <code>tests/test_security82.cpp</code></td>
+<td>process-level slot producing and CLI creation of producer/validator chains; chain-file round trips and pins for the genesis manifest. File-format details are part 5</td>
+</tr>
+</tbody>
+</table>
+<h2 id="where-chain-and-fork-choice-meet-the-rest-of-the-system">Where chain and fork choice meet the rest of the system</h2>
+<ul>
+<li><strong>Block and transaction:</strong> <code>Chain::verify()</code> is the single gate that applies block rules
+  from part 4 (version, chain ID, height, link, state root, protocol-4 metadata) and runs
+  transactions through the state rules of part 3 (part 2 covers transaction signing).</li>
+<li><strong>Chain file:</strong> <code>save_chain_json()</code> serializes the chain's blocks and genesis manifest;
+  loading rebuilds genesis via <code>init_genesis()</code> / <code>set_validator_set()</code> and replays blocks
+  through <code>accept_block()</code>, so the same <code>Chain</code> rules decide whether a file is valid (part
+  5). <code>tip_certificate_</code> is not part of the file.</li>
+<li><strong>Consensus and finality:</strong> protocol-4 blocks require the parent certificate checked by
+  <code>validate_protocol4_block_metadata()</code>; <code>finalize_tip()</code> and <code>finalized_height()</code> are
+  chain-side hooks for the consensus runtime and vote/certificate machinery in part 7.</li>
+<li><strong>Node sync:</strong> <code>choose_chain()</code> and <code>truncate_to()</code> are the decision and the rollback that
+  implement same-height fork resolution in <code>tools/taznode/main.cpp</code>; deeper forks are
+  explicitly refused, not resolved.</li>
+</ul>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Transaction fields, signing bytes and txid internals: part 2.</li>
+<li>State accounts, holds, guardians, recovery, assets, <code>begin_block()</code>, <code>apply()</code> and the
+  state-root byte layout: part 3.</li>
+<li>Block shape, <code>Block::hash()</code> preimage, transaction serialization inside a block,
+  <code>MAX_BLOCK_TXS</code> parsing and block timestamp semantics as a block rule: part 4.</li>
+<li>Chain-file JSON grammar, format labels, loader/saver, startup pins: part 5.</li>
+<li>Consensus rounds, vote messages, validator-set validation rules, commit-certificate
+  encoding/threshold and the consensus runtime: part 7 and the consensus/safety parts.</li>
+<li>Node serving, block-by-block sync protocol, mempool details, HTTP API, RPC, TLS and the
+  full <code>taznode</code> CLI: the node/network parts.</li>
+<li>The consensus safety record file (<code>chain_file + ".consensus"</code>): its own part.</li>
+</ul>
+<p>Observations from the code read for this part, recorded without guessing intent:</p>
+<ul>
+<li><code>adopt_producer_set()</code> has no callers in current production code or tests that were read
+  for this part; its checks are recorded from <code>src/chain.cpp</code> only and are not exercised
+  here.</li>
+<li><code>set_producers()</code> can be called on an empty chain before <code>init_genesis()</code> (it only checks
+  <code>blocks_.size() &gt; 1</code> and <code>!producers_.empty()</code>). If it is called that way and then the
+  plain two-account <code>init_genesis()</code> is used, <code>producers_</code> stays set while block 0's
+  <code>previous_hash</code> is computed without producers, so <code>genesis_commitment()</code> later uses
+  domain V3 and disagrees with block 0. The ordering is not covered by the tests read for
+  this part (not verified).</li>
+<li><code>choose_chain()</code> checks for an empty chain before comparing genesis commitments. Two
+  empty chains return <code>KeepMine</code> with <code>"one of the chains is empty"</code>, not <code>SameChain</code>, and
+  an empty chain against any other returns <code>KeepMine</code> even if the genesis commitments
+  differ. The tests in <code>test_fork.cpp</code> call it only with initialized chains; empty-input
+  behaviour is not separately tested here (recorded from source, not verified by test).</li>
+<li><code>genesis_commitment()</code> returns the zero hash for an uninitialized or partially
+  constructed chain (<code>genesis_balances_.size() != 2</code>). <code>choose_chain()</code> compares that value
+  like any other commitment.</li>
+<li><code>tip_certificate_</code> is in-memory only. It is cleared on every append and lost on
+  <code>truncate_to()</code> rebuild and on save/load; the reloaded protocol-4 chain reports
+  <code>finalized_height()</code> as the tip's parent until the tip's child or the certificate
+  arrives. This is pinned as a known gap in <code>tests/test_chain_p4_simulation.cpp</code> and noted
+  in the header comment of <code>finalize_tip()</code>.</li>
+<li><code>truncate_to()</code> rebuilds through <code>init_genesis(..., producers_, slot_seconds_)</code> and
+  <code>set_validator_set()</code>, then replays with <code>NO_TIMESTAMP_LIMIT</code>. If the recorded genesis
+  accounts are missing or the producer/validator state cannot be recreated, the error is
+  prefixed <code>"cannot rebuild: "</code> and the original chain is left unchanged.</li>
+<li>The code comments and <code>README.md</code> are explicit that <code>choose_chain()</code> is a deterministic
+  tie-break only, not consensus and not safe against an adversary who can choose block
+  hashes; equal-height fork resolution in the node covers only a one-block difference, and
+  deeper forks cause an explicit non-zero failure rather than a reorganization.</li>
+</ul></article></div></body></html>
