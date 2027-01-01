@@ -1,0 +1,911 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 9 of 100: safety · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html" aria-current="page">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a></aside><article><h1 id="tazvera-chain-architecture-part-9-of-100-safety">Tazvera Chain — architecture, part 9 of 100: safety</h1>
+<p>This is the ninth of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does
+today, not a plan. Part 1 is the map; part 2 is the transaction; part 3 is the state;
+part 4 is the block; part 5 is the chain file; part 6 is the chain object and fork
+choice; part 7 is finality; part 8 is consensus; this part is the room called "safety".</p>
+<p>"Safety" here means the local anti-double-sign guard of one validator: the durable
+record that remembers what this validator has signed and locked, the file format that
+stores it, the code that verifies proofs before changing it, and the ordering that
+forces a vote or commit marker to reach disk before anything is released. The code is
+<code>DurableSafetyStore</code> and <code>ConsensusSafetyRecord</code> in <code>consensus_safety.hpp</code> /
+<code>consensus_safety.cpp</code>.</p>
+<p>This is not the whole BFT safety story. Chain-level certificate enforcement and the
+finality hooks belong to part 7; the round loop, proposer, timeouts, state machine
+transitions and node wiring belong to part 8. This part describes the safety record and
+store that those parts call, plus the parts of <code>ConsensusStateMachine::restore()</code> that
+directly interpret the stored record. The scope is local development: a validator on
+one machine with a local durable file, not a custody, key-management or slashing
+system.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/consensus_safety.hpp</code></td>
+<td><code>ConsensusSafetyRecord</code>, <code>DurableSafetyStore</code>, <code>ConsensusPhase</code>, <code>ConsensusStateSnapshot</code>, <code>ConsensusStateMachine</code> declarations</td>
+</tr>
+<tr>
+<td><code>src/consensus_safety.cpp</code></td>
+<td>record encode/decode, durable replace, sidecar lock, <code>DurableSafetyStore</code> operations, and the state machine</td>
+</tr>
+<tr>
+<td><code>src/consensus_runtime.cpp</code></td>
+<td>the caller that constructs the store, loads it, advances it, persists proofs/votes and marks heights committed</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>chooses the safety path (<code>--consensus-state</code>, default <code>&lt;chain file&gt;.consensus</code>) and passes it to the runtime; part 8 covers the CLI</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_safety.cpp</code></td>
+<td>the store and state-machine tests (<code>s01</code>–<code>s13</code>, <code>sm01</code>–<code>sm04</code>)</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_runtime.cpp</code>, <code>tests/test_node_consensus.cpp</code></td>
+<td>integration tests that restart a validator and exercise a vote-persist failure</td>
+</tr>
+<tr>
+<td><code>docs/DESIGN-CONSENSUS.md</code></td>
+<td>Slice 5 design record for the durable anti-double-sign store</td>
+</tr>
+<tr>
+<td><code>OPEN-DECISIONS.md</code></td>
+<td>operational rule: the safety file must not be deleted while the chain lives</td>
+</tr>
+</tbody>
+</table>
+<p>Constants in <code>src/consensus_safety.cpp</code> and the headers it uses:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>record magic</td>
+<td><code>TZSAFE6\0</code> (8 bytes)</td>
+<td>first bytes of every encoded record</td>
+</tr>
+<tr>
+<td>record version</td>
+<td><code>2</code> (<code>uint32</code> little-endian)</td>
+<td>encoded record version</td>
+</tr>
+<tr>
+<td><code>kMaxRecordBytes</code></td>
+<td><code>4096</code></td>
+<td>maximum record file/encoding size; a canonical record is at most 753 bytes with a 50-byte chain ID and both votes</td>
+</tr>
+<tr>
+<td><code>kMaxVoteChainIdBytes</code></td>
+<td><code>50</code></td>
+<td>maximum chain-ID length, shared with vote encoding</td>
+</tr>
+<tr>
+<td><code>kVoteEncodedSize</code></td>
+<td><code>234</code></td>
+<td>fixed size of each embedded signed vote</td>
+</tr>
+<tr>
+<td><code>kProtocol4ValidatorCount</code></td>
+<td><code>4</code></td>
+<td>validator count in the set and in <code>kCommitCertificateQuorum</code></td>
+</tr>
+<tr>
+<td><code>kCommitCertificateQuorum</code></td>
+<td><code>3</code></td>
+<td>minimum votes in a proof or commit certificate</td>
+</tr>
+<tr>
+<td>checksum</td>
+<td>SHA-256, 32 bytes</td>
+<td>covers every record byte before the checksum</td>
+</tr>
+<tr>
+<td>lock file</td>
+<td><code>&lt;safety path&gt;.lock</code></td>
+<td>permanent sidecar lock; one byte <code>'1'</code> marks "initialized"</td>
+</tr>
+<tr>
+<td>temporary file</td>
+<td><code>&lt;safety path&gt;.tmp.&lt;steady_clock count&gt;.&lt;atomic sequence&gt;</code></td>
+<td>unique file written and flushed before replacement</td>
+</tr>
+</tbody>
+</table>
+<p>The record checksum is an unkeyed SHA-256 integrity check over the encoded bytes. It
+detects accidental corruption; it is not a signature, and it does not authenticate the
+record against an attacker who can rewrite the file.</p>
+<h2 id="the-record-and-its-invariants">The record and its invariants</h2>
+<p><code>ConsensusSafetyRecord</code> is a plain struct. Its fields:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>chain_id</code></td>
+<td>chain ID to which this record is bound</td>
+</tr>
+<tr>
+<td><code>genesis_commitment</code></td>
+<td>32-byte genesis commitment to which this record is bound</td>
+</tr>
+<tr>
+<td><code>height</code>, <code>round</code></td>
+<td>the current consensus height and round</td>
+</tr>
+<tr>
+<td><code>has_prevote</code>, <code>prevote</code></td>
+<td>whether a local PREVOTE envelope is stored for this height/round, and the envelope</td>
+</tr>
+<tr>
+<td><code>has_precommit</code>, <code>precommit</code></td>
+<td>whether a local PRECOMMIT envelope is stored for this height/round, and the envelope</td>
+</tr>
+<tr>
+<td><code>has_locked_block</code>, <code>locked_block</code>, <code>locked_round</code></td>
+<td>durable lock state</td>
+</tr>
+<tr>
+<td><code>has_valid_block</code>, <code>valid_block</code>, <code>valid_round</code></td>
+<td>durable valid-round state (the latest proven block)</td>
+</tr>
+<tr>
+<td><code>height_committed</code>, <code>committed_block</code>, <code>commit_round</code></td>
+<td>whether a verified 3-or-4 PRECOMMIT certificate committed this height, and which block/round</td>
+</tr>
+<tr>
+<td><code>sequence</code></td>
+<td>monotonically increasing write sequence; <code>0</code> only in a fresh, never-written store; every successful on-disk record has a nonzero sequence</td>
+</tr>
+</tbody>
+</table>
+<p>The two vote steps are independent slots. At one <code>(height, round)</code> a validator may
+store one PREVOTE and one PRECOMMIT; PREVOTE followed by PRECOMMIT is valid. Exact
+retransmission of the same signed envelope is idempotent. A second, different signed
+envelope in the same slot is refused. NIL is stored as a real vote, not as an absent
+vote. Moving to a later round clears the two vote slots but keeps the lock and valid
+state. Moving to the next height requires a committed previous height, starts at round
+zero, and resets the previous height's votes, lock, valid state and commit marker.</p>
+<p>The store adds checks beyond what the record struct can hold in memory:</p>
+<ul>
+<li>a stored PREVOTE must be for the record's height, round, local validator index,
+  local validator address, chain ID and genesis commitment, and must be a valid signed
+  <code>Prevote</code>;</li>
+<li>a stored PRECOMMIT has the same checks for <code>Precommit</code>, and a stored PRECOMMIT
+  requires a stored PREVOTE;</li>
+<li>a non-NIL PRECOMMIT must match the stored locked block;</li>
+<li>a lock requires a valid state with <code>valid_round &gt;= locked_round</code>;</li>
+<li><code>locked_round &lt;= round</code> and <code>valid_round &lt;= round</code>;</li>
+<li><code>height_committed</code> requires a nonzero committed block and <code>commit_round &lt;= round</code>;
+  an uncommitted record must have <code>commit_round == 0</code> and an all-zero committed block;</li>
+<li>height is in <code>1..INT64_MAX</code>, round is in <code>0..INT32_MAX</code>, sequence is nonzero.</li>
+</ul>
+<p>There is no requirement that an unflagged lock or valid field has a zero hash/round;
+the encoders write whatever the record holds there, and the decoders only check the
+fields when the corresponding flag is true.</p>
+<h2 id="durablesafetystore-interface-and-lifetime"><code>DurableSafetyStore</code>: interface and lifetime</h2>
+<pre><code class="language-cpp">DurableSafetyStore(std::string path,
+                   std::string chain_id,
+                   Hash32 genesis_commitment,
+                   Address local_validator,
+                   std::uint32_t local_validator_index,
+                   ValidatorSetManifest validator_set,
+                   std::function&lt;bool()&gt; post_write_fault = {});
+</code></pre>
+<ul>
+<li>The constructor only stores the path, binding values, validator set and optional
+  fault-injection callback. It neither validates nor touches disk; the store is not
+  usable until <code>load()</code> returns true.</li>
+<li>The store is non-copyable. It holds a <code>LockHandle</code> for the sidecar lock and releases
+  the lock in its destructor.</li>
+<li><code>post_write_fault</code> is a deterministic test seam. When set, it is called after a
+  record has been durably replaced and before the lock marker is updated. If it returns
+  false, the operation fails, the store marks itself unloaded, and the caller must not
+  use the record until reload; the new record may already be on disk.</li>
+<li><code>load(std::string* why = nullptr)</code> returns whether the store is usable.</li>
+<li><code>record()</code> returns the in-memory <code>ConsensusSafetyRecord</code> (<code>const</code>).</li>
+<li><code>loaded()</code> returns the <code>loaded_</code> flag.</li>
+<li>Public mutating methods: <code>advance_to</code>, <code>persist_valid_round_proof</code>, <code>persist_vote</code>,
+  <code>persist_prevote_proof</code>, <code>mark_height_committed</code>.</li>
+</ul>
+<p>All failures return false and, when <code>why</code> is non-null, write one of the exact error
+strings quoted below.</p>
+<h3 id="sidecar-lock-and-initialization-marker">Sidecar lock and initialization marker</h3>
+<p><code>LockHandle</code> opens <code>&lt;path&gt;.lock</code> and takes an exclusive non-blocking lock:</p>
+<ul>
+<li>POSIX: <code>open(..., O_CREAT|O_RDWR|O_CLOEXEC|O_NOFOLLOW, 0600)</code> then
+  <code>flock(fd, LOCK_EX|LOCK_NB)</code>. Failure returns
+  <code>"another process holds this validator safety record lock"</code>.</li>
+<li>Windows: <code>CreateFileW</code> with read/write sharing, <code>OPEN_ALWAYS</code> and
+  <code>FILE_FLAG_OPEN_REPARSE_POINT</code>, refuses reparse-point files, then
+  <code>LockFileEx(LOCKFILE_EXCLUSIVE_LOCK|LOCKFILE_FAIL_IMMEDIATELY)</code> over the whole file.
+  Failure uses the same error string.</li>
+<li>The lock file is permanent and is never deleted by the store. It also carries the
+  initialization marker: after checking/creating the record, the store checks whether
+  the lock file is size 0 (uninitialized), size 1 with byte <code>'1'</code> (initialized), or
+  anything else (<code>"safety lock marker is corrupt"</code>). Writing the marker is one byte
+  <code>'1'</code> followed by <code>fsync</code> (POSIX) or <code>FlushFileBuffers</code> (Windows); failure to write
+  it on load is <code>"could not durably mark the safety record as initialized"</code>.</li>
+</ul>
+<p>The marker prevents a missing safety file from being silently treated as a brand-new
+validator after prior signing:</p>
+<ul>
+<li>If <code>&lt;path&gt;</code> does not exist and the marker is uninitialized, <code>load()</code> creates an empty
+  in-memory record with the configured chain ID and genesis commitment, sequence 0,
+  height 0, and returns true without writing the record yet.</li>
+<li>If <code>&lt;path&gt;</code> does not exist but the marker is initialized, <code>load()</code> fails with
+  <code>"durable safety record is missing after prior signing"</code>.</li>
+<li>If <code>&lt;path&gt;</code> exists, <code>load()</code> reads and validates it, then marks the lock file
+  initialized and installs the parsed record.</li>
+</ul>
+<h3 id="load"><code>load()</code></h3>
+<p>In order, <code>load()</code> does the following:</p>
+<ol>
+<li>Sets <code>loaded_ = false</code>.</li>
+<li>Rejects an empty path, empty chain ID or chain ID longer than 50 bytes with
+   <code>"safety store path or chain ID is invalid"</code>.</li>
+<li>Acquires the sidecar lock and checks the initialization marker.</li>
+<li>Validates <code>validator_set_</code> with <code>validate_validator_set()</code> (the validator-set error
+   is returned) and checks that <code>local_validator_index_ &lt; validators.size()</code> and that
+   <code>validator_set_.validators[local_validator_index_].address == local_validator_</code>;
+   mismatch is <code>"local validator identity does not match the canonical validator set"</code>.</li>
+<li>Inspects <code>&lt;path&gt;</code> with <code>symlink_status</code>. A status error other than "no such file"
+   is <code>"could not inspect safety record path"</code>; a symlink is
+   <code>"safety record path must not be a symlink"</code>.</li>
+<li>If the file is absent, applies the marker rule above: uninitialized marker yields
+   the empty record and <code>loaded_ = true</code>; initialized marker fails with the missing
+   record error.</li>
+<li>If present, reads the file with <code>read_file()</code>:</li>
+<li>open failure: <code>"could not open safety record for reading"</code>;</li>
+<li>negative size or size over 4096: <code>"safety record has an invalid file size"</code>;</li>
+<li>short read: <code>"could not read complete safety record"</code>.</li>
+<li>Decodes the bytes with <code>decode_record()</code> (below), marks the lock initialized
+   (<code>"could not durably mark the safety record as initialized"</code> on failure), assigns
+   the record and sets <code>loaded_ = true</code>.</li>
+</ol>
+<p><code>load()</code> validates the record against the chain ID, genesis commitment, local
+validator address, local index and the canonical validator set passed to the
+constructor. It does not call the runtime or parse blocks.</p>
+<h2 id="encoded-record-format">Encoded record format</h2>
+<p><code>encode_record</code> writes little-endian integers and raw fixed-size byte arrays in this
+order:</p>
+<table>
+<thead>
+<tr>
+<th>#</th>
+<th>Field</th>
+<th>Size / encoding</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>1</td>
+<td>magic</td>
+<td>8 bytes <code>TZSAFE6\0</code></td>
+</tr>
+<tr>
+<td>2</td>
+<td>version</td>
+<td><code>uint32</code> LE = <code>2</code></td>
+</tr>
+<tr>
+<td>3</td>
+<td>chain ID length</td>
+<td><code>uint16</code> LE, <code>1..50</code></td>
+</tr>
+<tr>
+<td>4</td>
+<td>chain ID</td>
+<td>that many raw bytes</td>
+</tr>
+<tr>
+<td>5</td>
+<td>genesis commitment</td>
+<td>32 raw bytes</td>
+</tr>
+<tr>
+<td>6</td>
+<td>local validator address</td>
+<td>20 raw bytes</td>
+</tr>
+<tr>
+<td>7</td>
+<td>local validator index</td>
+<td><code>uint32</code> LE</td>
+</tr>
+<tr>
+<td>8</td>
+<td>height</td>
+<td><code>uint64</code> LE</td>
+</tr>
+<tr>
+<td>9</td>
+<td>round</td>
+<td><code>uint32</code> LE</td>
+</tr>
+<tr>
+<td>10</td>
+<td>has-prevote flag + optional PREVOTE</td>
+<td>one byte <code>0</code> or <code>1</code>; if <code>1</code>, 234-byte canonical vote encoding</td>
+</tr>
+<tr>
+<td>11</td>
+<td>has-precommit flag + optional PRECOMMIT</td>
+<td>one byte <code>0</code> or <code>1</code>; if <code>1</code>, 234-byte canonical vote encoding</td>
+</tr>
+<tr>
+<td>12</td>
+<td>has-locked flag + locked block + locked round</td>
+<td>one byte <code>0</code>/<code>1</code>, 32 bytes, <code>uint32</code> LE</td>
+</tr>
+<tr>
+<td>13</td>
+<td>has-valid flag + valid block + valid round</td>
+<td>one byte <code>0</code>/<code>1</code>, 32 bytes, <code>uint32</code> LE</td>
+</tr>
+<tr>
+<td>14</td>
+<td>height-committed flag + committed block + commit round</td>
+<td>one byte <code>0</code>/<code>1</code>, 32 bytes, <code>uint32</code> LE</td>
+</tr>
+<tr>
+<td>15</td>
+<td>sequence</td>
+<td><code>uint64</code> LE</td>
+</tr>
+<tr>
+<td>16</td>
+<td>checksum</td>
+<td>32 bytes = SHA-256 over bytes 1 through 15</td>
+</tr>
+</tbody>
+</table>
+<p>The timestamps, signatures and full vote fields of stored votes live inside each
+234-byte vote envelope; part 7 defines that encoding.</p>
+<p><code>encode_record()</code> refuses:</p>
+<ul>
+<li>empty or over-50-byte chain ID: <code>"safety record chain ID length is invalid"</code>;</li>
+<li><code>height_committed</code> with <code>commit_round &gt; round</code> or an all-zero committed block:
+  <code>"safety record commit marker is invalid"</code>;</li>
+<li>uncommitted state with nonzero <code>commit_round</code> or a nonzero committed block:
+  <code>"uncommitted safety record contains commit data"</code>;</li>
+<li>an embedded vote that <code>encode_vote()</code> refuses (the vote's error is passed through) or
+  whose encoding is not 234 bytes (returns false without a message);</li>
+<li>a final encoding over 4096 bytes: <code>"safety record exceeds its size limit"</code>.</li>
+</ul>
+<p><code>decode_record()</code> first rejects a byte span shorter than <code>8 + 4 + 32 + 20 + 4 + 8 + 4 +
+32 = 112</code> bytes with <code>"safety record is truncated"</code>, and a span over 4096 bytes with
+<code>"safety record exceeds its size limit"</code>. It then checks the magic
+(<code>"safety record magic is invalid"</code>) and verifies that the SHA-256 of all bytes except
+the last 32 equals the stored checksum (<code>"safety record checksum mismatch"</code>). After
+that it parses, in order:</p>
+<ol>
+<li>version must be <code>2</code>, chain-length must be <code>1..50</code>:
+   <code>"safety record version or chain ID length is invalid"</code>;</li>
+<li>chain-ID bytes must fit: <code>"safety record chain ID is truncated"</code>;</li>
+<li>genesis, local address, local index, height and round must fit:
+   <code>"safety record header is truncated"</code>;</li>
+<li>chain ID and genesis must match the expected values:
+   <code>"safety record belongs to a different chain or genesis"</code>;</li>
+<li>local address and local index must match:
+   <code>"safety record belongs to a different local validator"</code>;</li>
+<li>each vote flag must be <code>0</code> or <code>1</code>, a present vote must have 234 bytes, and
+   <code>decode_vote()</code> must accept it; any failure is normalized to
+   <code>"safety record vote data is invalid or truncated"</code> except that <code>decode_vote()</code>'s
+   own error is passed through when it fails on the vote bytes;</li>
+<li>lock, valid and committed flags must be <code>0</code> or <code>1</code>: respectively
+   <code>"safety record lock flag is invalid"</code>, <code>"safety record valid flag is invalid"</code>,
+   <code>"safety record committed flag is invalid"</code>;</li>
+<li>lock/valid/commit fixed data and the sequence must fit, and there must be no
+   trailing bytes: <code>"safety record lock data is truncated"</code>,
+   <code>"safety record valid-round data is truncated"</code>, <code>"safety record commit data is
+   truncated"</code> (the last message is also used when bytes remain after the sequence);</li>
+<li>sequence must be nonzero, height nonzero and at most <code>INT64_MAX</code>, round at most
+   <code>INT32_MAX</code>: <code>"persisted safety record has an invalid sequence, height, or round"</code>;</li>
+<li>the validator set must validate (its error is returned);</li>
+<li>each stored vote must match the record's height and round, have the expected step,
+    local validator index and local validator address, and pass <code>validate_vote()</code>
+    against the set, chain ID and genesis: failure is
+    <code>"persisted PREVOTE does not match its safety record"</code> or
+    <code>"persisted PRECOMMIT does not match its safety record"</code>;</li>
+<li><code>has_precommit</code> requires <code>has_prevote</code>:
+    <code>"persisted PRECOMMIT has no preceding PREVOTE"</code>;</li>
+<li>a lock needs <code>locked_round &lt;= round</code> and a nonzero hash:
+    <code>"persisted lock round or block hash is invalid"</code>;</li>
+<li>a valid state needs <code>valid_round &lt;= round</code> and a nonzero hash:
+    <code>"persisted valid round or block hash is invalid"</code>;</li>
+<li>a lock requires a valid state and <code>valid_round &gt;= locked_round</code>:
+    <code>"persisted lock is missing a matching-or-newer valid-round state"</code>;</li>
+<li>a non-NIL precommit must match the lock:
+    <code>"persisted non-NIL PRECOMMIT does not match the durable lock"</code>;</li>
+<li>committed marker consistency:
+    <code>"persisted commit certificate marker is invalid"</code> for committed state with
+    <code>commit_round &gt; round</code> or zero block, and
+    <code>"uncommitted safety record contains commit data"</code> for uncommitted state with any
+    commit data.</li>
+</ol>
+<p>The decoded record is returned only if all checks pass. A corrupt, truncated,
+checksum-invalid, wrong-chain, wrong-genesis or wrong-validator record fails closed;
+the store stays unloaded and refuses all writes.</p>
+<h2 id="durable-replacement">Durable replacement</h2>
+<p><code>durable_replace(path, bytes, &amp;why)</code> is the only way a successful record update
+reaches disk. It builds a temporary path next to the target (the target path string
+with <code>.tmp.&lt;steady_clock count&gt;.&lt;atomic sequence&gt;</code> appended) and writes the whole
+encoded record to it.</p>
+<p>POSIX path:</p>
+<ol>
+<li><code>open(temp, O_WRONLY|O_CREAT|O_EXCL|O_CLOEXEC|O_NOFOLLOW, 0600)</code>; failure:
+   <code>"could not create temporary safety record"</code>.</li>
+<li>write all bytes, retrying <code>EINTR</code>; short/zero write fails.</li>
+<li><code>fsync</code> the file and close it.</li>
+<li>Any write/fsync/close failure removes the temporary file and fails with
+   <code>"could not durably flush temporary safety record"</code>.</li>
+<li><code>rename(temp, target)</code>; failure removes the temporary file and fails with
+   <code>"could not atomically replace safety record"</code>.</li>
+<li>Open the parent directory <code>O_RDONLY|O_DIRECTORY|O_CLOEXEC</code>; failure is
+   <code>"safety record replaced but parent directory could not be opened for fsync"</code>.
+   <code>fsync</code> and close the directory; failure is
+   <code>"safety record replaced but parent directory fsync failed"</code>.</li>
+</ol>
+<p>Windows path:</p>
+<ol>
+<li><code>CreateFileW(temp, GENERIC_WRITE, 0, CREATE_NEW,
+   FILE_ATTRIBUTE_NORMAL|FILE_FLAG_WRITE_THROUGH)</code>; failure:
+   <code>"could not create temporary safety record"</code>.</li>
+<li>write all bytes in chunks with <code>WriteFile</code>; empty write fails.</li>
+<li><code>FlushFileBuffers</code> the file and close the handle; any failure removes the temporary
+   file and fails with <code>"could not durably flush temporary safety record"</code>.</li>
+<li><code>MoveFileExW(temp, target, MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH)</code>;
+   failure removes the temporary file and fails with
+   <code>"could not atomically replace safety record"</code>. Windows has no parent-directory
+   <code>fsync</code> step in this code.</li>
+</ol>
+<p><code>DurableSafetyStore</code> calls this helper for every mutating operation, then calls
+<code>post_write_fault_</code> if configured, then marks the lock file initialized. If any of
+those three steps fails, it sets <code>loaded_ = false</code> and returns the operation's
+write-failure message. The in-memory record is updated only after all three succeed.
+The messages are:</p>
+<ul>
+<li><code>advance_to</code>, <code>persist_valid_round_proof</code>, <code>persist_prevote_proof</code>, <code>persist_vote</code>:
+  <code>"durable safety write or post-write verification failed"</code>;</li>
+<li><code>mark_height_committed</code>: <code>"durable commit marker write or post-write verification
+  failed"</code>.</li>
+</ul>
+<p>A failed write can leave a complete new record on disk while the store refuses further
+use; a subsequent <code>load()</code> (or a restarted process) sees whichever complete record was
+written. Writes are ordered by making the record durable before releasing any signed
+vote or before claiming a commit in memory.</p>
+<h2 id="advance_toheight-round"><code>advance_to(height, round)</code></h2>
+<p>Preconditions and behavior:</p>
+<ul>
+<li>The store must be loaded, else
+  <code>"safety store must be loaded before advancing consensus position"</code>.</li>
+<li><code>height</code> must be nonzero and at most <code>INT64_MAX</code>, and <code>round</code> at most <code>INT32_MAX</code>,
+  else <code>"consensus height or round is outside the supported range"</code>.</li>
+<li>If the current record has height <code>0</code> (fresh store), the record's height and round
+  are set to the supplied values. No requirement that height be <code>1</code> or round be <code>0</code>
+  applies here; the runtime calls it with <code>chain.height() + 1, 0</code> after load.</li>
+<li>If <code>height == record.height</code>:</li>
+<li>the same round returns true without writing or increasing the sequence;</li>
+<li>if the height is already committed, any different round fails with
+    <code>"a committed height cannot advance to another round"</code>;</li>
+<li>a lower round fails with <code>"consensus round must advance monotonically"</code>;</li>
+<li>a higher round updates <code>round</code> and clears <code>has_prevote</code>, <code>prevote</code>,
+    <code>has_precommit</code> and <code>precommit</code>; lock, valid state and commit fields are left
+    untouched. There is no limit of one round per call and no requirement that a vote
+    exists in the current round.</li>
+<li>If <code>height == record.height + 1</code>:</li>
+<li>the previous height must be committed, else
+    <code>"the previous height must have a verified commit certificate before advancing"</code>;</li>
+<li>the new round must be <code>0</code>, else <code>"a new height must begin at round zero"</code>;</li>
+<li>the record is replaced by a fresh record with the same chain ID and genesis
+    commitment, the new height and round <code>0</code>; its vote slots, lock, valid state and
+    commit marker are empty.</li>
+<li>Any other height (lower, or higher than one step):
+  <code>"consensus height cannot move backward or skip a height"</code>.</li>
+<li>If <code>sequence == UINT64_MAX</code>: <code>"safety record sequence is exhausted"</code>.</li>
+<li>On success the new record gets <code>sequence = old sequence + 1</code>, is encoded, durably
+  replaced, fault-checked and marked initialized.</li>
+</ul>
+<p><code>advance_to</code> is a position/persistence operation, not a proof verifier. It refuses to
+leave a committed height for another round and refuses to advance heights before the
+commit marker exists, but it does not look at vote contents itself.</p>
+<h2 id="persist_valid_round_proofproof"><code>persist_valid_round_proof(proof)</code></h2>
+<p>This method stores a prior-round non-NIL PREVOTE polka as the validator's valid block
+and valid round. It changes only <code>has_valid_block</code>, <code>valid_block</code> and <code>valid_round</code>; it
+does not change the lock. The current runtime does not call it (see the runtime call
+ordering below), but the API and tests cover it.</p>
+<p>Preconditions:</p>
+<ul>
+<li>Store loaded, else <code>"safety store must be loaded before recording a valid-round
+  proof"</code>.</li>
+<li>An active, uncommitted height and <code>3</code> or <code>4</code> proof votes, else
+  <code>"valid-round proof requires an active height and three or four votes"</code>.</li>
+<li>The first vote must be a non-NIL <code>Prevote</code> for the record's height, in a round
+  strictly below <code>record.round</code>, for a nonzero block, else
+  <code>"valid-round proof must be a prior-round non-NIL PREVOTE polka"</code>.</li>
+<li>Every proof vote must be a non-NIL <code>Prevote</code> for that same height, round and block,
+  with a validator index <code>&lt; 4</code>, else
+  <code>"valid-round proof votes do not agree on one block and round"</code>; duplicate validator
+  indices fail with <code>"valid-round proof contains a duplicate validator"</code>; each vote is
+  validated with <code>validate_vote()</code> (its error is returned).</li>
+<li>At least three of the proof votes must come from validators other than the local
+  one, even if the proof includes the local validator's vote (the record does not keep
+  historical local signatures): otherwise <code>"valid-round proof must be supported by the
+  three other validators"</code>.</li>
+</ul>
+<p>State rules:</p>
+<ul>
+<li>If the record already has a valid block, a proof round lower than <code>valid_round</code> or
+  the same round with a different block fails with
+  <code>"valid-round state cannot move backward or conflict at the same round"</code>.</li>
+<li>The same valid round and same block are idempotent: returns true without writing or
+  increasing the sequence.</li>
+<li>Otherwise the method sets the valid block to the proof block and the valid round to
+  the proof round, increments the sequence and writes the record.</li>
+</ul>
+<h2 id="persist_votevote"><code>persist_vote(vote)</code></h2>
+<p>This is the write-ahead guard for a local vote: the runtime signs first and calls
+<code>persist_vote()</code> before registering or releasing the vote. A vote is accepted only if
+it is a valid vote for this store's local validator and does not conflict with the
+stored position, lock rules or previous vote slots.</p>
+<p>Validation:</p>
+<ul>
+<li>Store loaded, else <code>"safety store must be loaded before signing"</code>.</li>
+<li><code>validate_vote(vote, chain_id_, genesis_commitment_, public_keys, &amp;why)</code> must pass;
+  its error is returned.</li>
+<li>The vote's <code>validator_index</code> must equal <code>local_validator_index_</code> and its
+  <code>validator_address</code> must equal <code>local_validator_</code>; otherwise
+  <code>"vote signer is not this safety store's local validator"</code>.</li>
+</ul>
+<p>Height and round movement in the candidate copy <code>next = record_</code>:</p>
+<ul>
+<li>Height <code>0</code> record: sets <code>height = vote.height</code> and <code>round = vote.round</code>. The vote
+  itself is validated by <code>validate_vote()</code> (including its height/round bounds).</li>
+<li><code>vote.height &lt; next.height</code>: <code>"refusing to sign an old height"</code>.</li>
+<li><code>vote.height &gt; next.height</code>: only <code>next.height + 1</code> is allowed
+  (<code>"height may advance only one step at a time"</code>); the previous height must be
+  committed (<code>"the previous height must have a verified commit certificate before
+  signing the next height"</code>); the new round must be <code>0</code>
+  (<code>"a new height must begin at round zero"</code>); then the candidate record is reset for
+  the new height, preserving chain ID and genesis commitment.</li>
+<li>Same height, <code>vote.round &lt; next.round</code>: <code>"refusing to sign an old round"</code>.</li>
+<li>Same height, <code>vote.round &gt; next.round</code>: a committed height cannot sign in a later
+  round (<code>"a committed height cannot sign in a later round"</code>); otherwise updates
+  <code>round</code> and clears the two vote slots (lock/valid state retained).</li>
+<li>Same height and round: the vote is placed in the PREVOTE or PRECOMMIT slot selected
+  by <code>vote.step</code>.</li>
+</ul>
+<p>Vote-slot rules, after height/round handling and using the selected <code>present</code>/<code>stored</code>
+slot:</p>
+<ul>
+<li>If a vote is already stored in that slot, both envelopes are encoded; equal bytes
+  return true immediately as an idempotent retransmission (no write, no sequence
+  change). Different bytes fail with
+  <code>"conflicting second vote for the same height, round, and step"</code>.</li>
+<li>If the candidate record is committed for this height, signing another vote fails with
+  <code>"a committed height cannot sign another vote"</code>.</li>
+<li>If <code>vote.step == Prevote</code> and the candidate record has a lock:</li>
+<li>a NIL prevote fails with
+    <code>"a locked validator must PREVOTE its locked block, not NIL"</code>;</li>
+<li>a non-NIL prevote for a block other than <code>locked_block</code> is allowed only when the
+    record has a valid block equal to that vote's block, <code>valid_round &gt;= locked_round</code>
+    and <code>valid_round &lt; vote.round</code> (the valid-round proof must be a prior-round polka
+    at least as new as the lock); otherwise it fails with
+    <code>"conflicting PREVOTE requires a durable prior-round POL at least as new as the
+    lock"</code>.</li>
+<li>If <code>vote.step == Precommit</code> and the candidate record has no stored PREVOTE:
+  <code>"PRECOMMIT cannot be persisted before this round's PREVOTE"</code>.</li>
+<li>If <code>vote.step == Precommit</code> and the vote is non-NIL, the record must have a lock and
+  the vote block must equal <code>locked_block</code>, else
+  <code>"non-NIL PRECOMMIT must match the durable locked block"</code>. A NIL precommit is not
+  blocked by this check.</li>
+</ul>
+<p>If all checks pass, the vote is placed in the selected slot, the sequence is
+incremented (unless exhausted: <code>"safety record sequence is exhausted"</code>), the record is
+encoded and durably written, and the in-memory record is replaced only on success.
+Exact retransmission returns true before the committed-height "another vote" check, so
+reloading a stored vote from the record is idempotent; a new vote at a committed height
+still fails.</p>
+<h2 id="persist_prevote_proofcurrent_round_proof"><code>persist_prevote_proof(current_round_proof)</code></h2>
+<p>This method records a current-round 3-or-4 non-NIL PREVOTE polka as both the valid
+state and the lock. It is the operation the runtime uses before releasing a non-NIL
+PRECOMMIT.</p>
+<p>Preconditions:</p>
+<ul>
+<li>Store loaded, else
+  <code>"safety store must be loaded before updating lock state"</code>.</li>
+<li>A committed height cannot accept this update:
+  <code>"a committed height cannot accept another PREVOTE polka"</code>.</li>
+<li>Active height (<code>record.height != 0</code>) and <code>3</code> or <code>4</code> proof votes, else
+  <code>"current PREVOTE polka requires an active height and three or four votes"</code>.</li>
+<li>The first vote must be non-NIL, step <code>Prevote</code>, height <code>record.height</code>, round equal
+  to <code>record.round</code>, with a nonzero block, else
+  <code>"current PREVOTE polka has the wrong height, round, or target"</code>.</li>
+<li>Every proof vote must be a non-NIL <code>Prevote</code> for that height, round and target with
+  index <code>&lt; 4</code>, else
+  <code>"current PREVOTE polka votes do not agree on one block and round"</code>. Duplicates fail
+  with <code>"current PREVOTE polka contains a duplicate validator"</code>. Each vote must pass
+  <code>validate_vote()</code> (its error is returned).</li>
+<li>For the local signer, the proof must match the stored <code>record_.prevote</code> byte-for-byte
+  when one exists. Either the local vote is present and matches, or there must be
+  three votes from other validators; otherwise
+  <code>"current polka requires three external votes if the local signature is absent or
+  conflicts"</code>.</li>
+</ul>
+<p>Conflict and idempotence rules:</p>
+<ul>
+<li>If the record has a valid state at this proof round for a different block:
+  <code>"conflicting PREVOTE polkas at the same height and round"</code>.</li>
+<li>If the record has a lock at this proof round for a different block:
+  <code>"conflicting lock certificate at the same height and round"</code>.</li>
+<li>If the lock already equals the proof target at this round and the valid state already
+  equals the proof target at this round, return true without writing.</li>
+<li>Otherwise both the valid state and lock are set to the proof target and proof round,
+  the sequence is incremented, and the record is written. A verified current-round
+  polka can move the lock from an earlier round's block to this round's block; this is
+  the rule that later turns into the durable lock that non-NIL precommits and further
+  prevotes must respect.</li>
+</ul>
+<h2 id="mark_height_committedcommit_proof"><code>mark_height_committed(commit_proof)</code></h2>
+<p>This method verifies a 3-or-4 non-NIL PRECOMMIT certificate and durably sets the
+height-committed marker. The runtime calls it before adding the block to the chain (and
+the chain writes its file afterward), so a crash after this mark cannot lead to the
+validator voting again at that height.</p>
+<p>Preconditions and validations:</p>
+<ul>
+<li>Store loaded, else <code>"safety store must be loaded before recording commit"</code>.</li>
+<li>Active height, else <code>"there is no active height to commit"</code>.</li>
+<li>If the record is already committed at this height:</li>
+<li>an empty proof returns true (idempotent acknowledgement);</li>
+<li>otherwise it checks only the first proof vote: same height, same round as
+    <code>record.commit_round</code> and same block as <code>record.committed_block</code> returns true;
+    any other first vote fails with
+    <code>"height is already committed to a different block or round"</code>.</li>
+<li>For an uncommitted height, the proof must have <code>3</code> or <code>4</code> votes, else
+  <code>"commit certificate requires three or four PRECOMMIT votes"</code>.</li>
+<li>The first vote must be a non-NIL <code>Precommit</code> for <code>record.height</code>, a round at or below
+  <code>record.round</code>, and a nonzero block, else
+  <code>"commit certificate has the wrong height, round, or block"</code>.</li>
+<li>Every proof vote must be a non-NIL <code>Precommit</code> for that height, proof round, target
+  and index <code>&lt; 4</code>, else
+  <code>"commit certificate votes do not agree on one block and round"</code>; duplicate indices
+  fail with <code>"commit certificate contains a duplicate validator"</code>; each vote must pass
+  <code>validate_vote()</code> (its error is returned).</li>
+<li>The local signer counts as matching only when the proof round equals <code>record.round</code>
+  and the proof vote byte-matches the currently stored <code>record_.precommit</code>. Otherwise
+  three external votes are required:
+  <code>"commit certificate requires three external votes if the local signature is absent
+  or untracked"</code>.</li>
+</ul>
+<p>On success, <code>height_committed</code> becomes true, <code>committed_block</code> and <code>commit_round</code> are
+set to the proof target and round, <code>round</code> itself is unchanged, the sequence is
+incremented, and the record is written. The commit marker survives restart and gates
+the next height in <code>advance_to()</code> and <code>persist_vote()</code>.</p>
+<h2 id="how-the-runtime-uses-the-store">How the runtime uses the store</h2>
+<p>The runtime is part 8's subject; this section lists only the safety-relevant calls and
+their failure semantics in <code>src/consensus_runtime.cpp</code>:</p>
+<ul>
+<li><code>init()</code> constructs <code>DurableSafetyStore(cfg.safety_path, chain_id, genesis,
+  local_address, local_index, set)</code>, calls <code>load(&amp;why)</code> and, if the loaded record has
+  height <code>0</code>, calls <code>advance_to(chain.height() + 1, 0, &amp;why)</code>. Failure fails <code>start()</code>.</li>
+<li><code>cast_vote()</code> signs a vote, calls <code>persist_vote(vote, &amp;why)</code>, and only then calls
+  <code>machine-&gt;observe_vote(vote)</code> and <code>remember_vote(vote)</code> (which places it in the
+  outbox). Sign failure or persist failure logs and sets <code>stopped = true</code>; a state
+  machine refusal logs and returns false without stopping.</li>
+<li>In the Precommit step, when the state machine reports a current-round polka whose
+  lock is not already the record's same lock at this round, the runtime collects the
+  current-round non-NIL prevotes for the locked block and calls
+  <code>persist_prevote_proof(proof, &amp;why)</code>. Failure logs and sets <code>stopped = true</code>; on
+  success <code>step()</code> returns true so the loop re-reads the updated record before casting
+  the non-NIL precommit.</li>
+<li>In <code>reconcile()</code>, when the chain already contains the recorded height and no commit
+  marker exists, the runtime obtains the commit certificate, advances the record to
+  the certificate's round with <code>advance_to(h, cert.round)</code> if <code>cert.round &gt; rec.round</code>,
+  and calls <code>mark_height_committed(cert.votes)</code>. Failure logs and sets <code>stopped = true</code>.
+  After the height is committed, <code>advance_to(h + 1, 0)</code> moves to the next height;
+  failure logs and sets <code>stopped = true</code>.</li>
+<li>In <code>apply_commit()</code>, if the record is not already committed, it advances to the
+  certificate round when higher and calls <code>mark_height_committed(cert.votes)</code> <strong>before</strong>
+  changing the chain. Here a failure logs and returns false without setting <code>stopped</code>
+  and without touching the chain; the pending certificate remains for a later retry.</li>
+<li><code>rebuild_machine()</code> restores <code>ConsensusStateMachine</code> from <code>store-&gt;record()</code> and
+  restores the gossip cache from the same record; failure sets <code>stopped</code>.</li>
+<li>Once a tip certificate is received or applied, the runtime may call
+  <code>persist_chain</code>; the safety store itself does not call chain persistence.</li>
+</ul>
+<p><code>persist_valid_round_proof()</code> is not called anywhere in the runtime. The runtime's
+<code>persist_prevote_proof()</code> updates both valid and lock state for the current round, and
+the runtime relies on that plus the record's stored votes for restart.</p>
+<p>The node integration in <code>taznode</code> chooses the safety path as <code>--consensus-state</code> or
+<code>&lt;chain file&gt;.consensus</code> (part 8). <code>OPEN-DECISIONS.md</code> records the operational rule:
+the safety file is the validator's anti-double-sign record and must never be deleted
+while the chain lives; deleting it is not a recovery mechanism.</p>
+<h2 id="how-restore-reads-the-record">How restore reads the record</h2>
+<p><code>ConsensusStateMachine::restore()</code> is the offline consumer of a loaded record; part 8
+describes the full state machine and its transitions. Its record-specific checks in
+<code>src/consensus_safety.cpp</code> are:</p>
+<ul>
+<li>validator set keys must be present and the local index must be <code>&lt; 4</code>:
+  <code>"consensus state machine has an invalid validator set or local index"</code>;</li>
+<li>chain ID and genesis must match, <code>height != 0</code>, <code>sequence != 0</code>, height at most
+  <code>INT64_MAX</code>, round at most <code>INT32_MAX</code>:
+  <code>"durable consensus record belongs to a different chain or has invalid position"</code>;</li>
+<li>a stored prevote must be at the local index, pass <code>validate_vote()</code>, have step
+  <code>Prevote</code> and the record's height/round:
+  <code>"durable PREVOTE cannot restore the local consensus state"</code>;</li>
+<li>a stored precommit must be at the local index, pass <code>validate_vote()</code>, have step
+  <code>Precommit</code>, the record's height/round, and a stored prevote:
+  <code>"durable PRECOMMIT cannot restore the local consensus state"</code>;</li>
+<li>lock/valid consistency: no lock without valid state, <code>valid_round &gt;= locked_round</code>,
+  <code>locked_round &lt;= round</code>, nonzero locked hash:
+  <code>"durable lock and valid-round state are inconsistent"</code>;</li>
+<li>valid state: <code>valid_round &lt;= round</code> and nonzero valid hash:
+  <code>"durable valid block or round is invalid"</code>;</li>
+<li>non-NIL precommit must match the lock:
+  <code>"durable non-NIL PRECOMMIT does not match the lock"</code>;</li>
+<li>commit marker consistency:
+  <code>"durable commit marker is invalid"</code> for committed state with
+  <code>commit_round &gt; round</code> or zero committed block, and
+  <code>"uncommitted state contains commit data"</code> for uncommitted state with commit fields.</li>
+</ul>
+<p>A successful restore places the stored prevote/precommit in the current round's local
+slots. Phase restoration is: <code>Commit</code> when the record is committed; otherwise
+<code>Precommit</code> when a precommit is stored; otherwise <code>Precommit</code> (non-NIL) when a prevote
+is stored with a lock at the current round; otherwise <code>Prevote</code> when a prevote or a
+current-round lock exists; otherwise <code>Propose</code>. A stored non-NIL prevote also restores
+the proposal fields to that block. Remote votes are not stored in the record and are
+not restored. Part 8 has the full transition rules.</p>
+<h2 id="tests-and-status-notes">Tests and status notes</h2>
+<p><code>tests/test_consensus_safety.cpp</code> runs these cases; <code>main()</code> reports
+<code>consensus safety tests: all passed (17 cases)</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>What it exercises</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>s01_one_prevote_and_one_precommit_are_separate</code></td>
+<td>prevote stored, current-round polka proof stored, exact prevote retransmission leaves sequence unchanged, then precommit stored for the same height/round</td>
+</tr>
+<tr>
+<td><code>s02_conflicting_prevote_is_rejected_including_nil_conflict</code></td>
+<td>different block, same block with a different timestamp/signature, and NIL conflicts all refused after one prevote</td>
+</tr>
+<tr>
+<td><code>s03_conflicting_precommit_is_rejected</code></td>
+<td>second differently signed precommit refused after a valid prevote, polka and precommit</td>
+</tr>
+<tr>
+<td><code>s04_old_height_and_round_are_rejected_but_round_can_advance</code></td>
+<td>older height/round refused, round can advance, after commit the next height must start at round 0, old height refused at the new height</td>
+</tr>
+<tr>
+<td><code>s05_restart_restores_both_votes_and_lock_state</code></td>
+<td>reload restores prevote, precommit and lock; state machine restores <code>Precommit</code> and <code>may_precommit()</code> for the locked block; conflicting prevote refused after round advance</td>
+</tr>
+<tr>
+<td><code>s06_lock_cannot_change_without_a_new_valid_round_proof</code></td>
+<td>same-round conflicting polka refused; stale valid-round proof refused; proof whose local vote conflicts with stored vote refused (needs three external); fresh external prior-round proof proves the new block; new prevote allowed; current-round polka moves lock to new block; restore shows new precommit eligibility</td>
+</tr>
+<tr>
+<td><code>s07_truncated_or_corrupt_record_fails_closed</code></td>
+<td>record overwritten with <code>TVSAFE</code> fails load and leaves the store unable to sign</td>
+</tr>
+<tr>
+<td><code>s08_disk_write_failure_does_not_release_vote</code></td>
+<td>path in a missing directory fails load and signing, and no file appears</td>
+</tr>
+<tr>
+<td><code>s09_wrong_chain_or_genesis_record_is_rejected</code></td>
+<td>store bound to a different chain ID refuses the existing record</td>
+</tr>
+<tr>
+<td><code>s10_missing_record_after_prior_signing_fails_closed</code></td>
+<td>after a signed record exists, deleting the record while the <code>.lock</code> marker remains causes load and signing failure</td>
+</tr>
+<tr>
+<td><code>s11_two_process_instances_cannot_open_the_same_signer_record</code></td>
+<td>second store on the same safety path cannot load while the first holds the sidecar lock</td>
+</tr>
+<tr>
+<td><code>s12_postwrite_fault_never_releases_or_forgets_the_vote</code></td>
+<td><code>post_write_fault</code> returning false fails <code>persist_vote</code>, marks the store unloaded, and after restart the written prevote is present and still blocks a conflicting vote</td>
+</tr>
+<tr>
+<td><code>s13_verified_commit_survives_restart_and_gates_next_height</code></td>
+<td>commit marker survives restart, state machine restores <code>Commit</code>, <code>start_height(9)</code> and <code>advance_to(9,0)</code> work, commit marker clears for the new height, old-height vote refused</td>
+</tr>
+<tr>
+<td><code>sm01_propose_prevote_precommit_commit_transitions</code></td>
+<td>state machine propose/prevote/precommit/commit path, idempotent vote retransmission, duplicate conflict refusal, next height after commit</td>
+</tr>
+<tr>
+<td><code>sm02_wrong_proposer_and_invalid_proposal_cannot_be_voted</code></td>
+<td>wrong proposer rejected; invalid proposal moves to prevote and permits only NIL prevote</td>
+</tr>
+<tr>
+<td><code>sm03_timeouts_advance_only_the_current_phase</code></td>
+<td>propose/prevote/precommit timeouts, local vote prerequisites, a decided NIL is not revised by a late polka, next height before commit refused</td>
+</tr>
+<tr>
+<td><code>sm04_current_polka_locks_and_prior_proof_controls_local_prevote</code></td>
+<td>current-round polka locks; stale <code>valid_round</code> cannot unlock; new current-round polka replaces the lock; local prevote permission follows the lock</td>
+</tr>
+</tbody>
+</table>
+<p>Integration coverage outside this file:</p>
+<ul>
+<li><code>tests/test_consensus_runtime.cpp</code> exercises the store through the runtime: the
+  restart sweep checks the safety position never moves backward and released votes are
+  never replaced, and the vote-persist failure case replaces the safety destination with
+  a directory, checks that no prevote enters the outbox and that the runtime stops.
+  Its <code>main()</code> prints <code>all passed (6 cases)</code> while running seven test functions (part 8
+  notes this).</li>
+<li><code>tests/test_node_consensus.cpp</code> includes a POSIX-only restart case (<code>#ifndef _WIN32</code>)
+  that kills a validator with <code>SIGKILL</code>, restarts it on the same files, and checks that
+  it does not release conflicting votes and commits again.</li>
+</ul>
+<p>Status notes in <code>docs/DESIGN-CONSENSUS.md</code> describe the store as a local development
+capability, not a public-network readiness claim; <code>docs/CHAIN-REQUIREMENTS.md</code> records
+that restart consensus is not fully proven and lists remaining gaps. Those notes were
+measured at earlier commits and are repeated here rather than re-measured. The durable
+safety record proves only what this validator signed and stored; it does not protect
+keys at rest, does not prevent an operator from deleting or restoring files, and does
+not replace the certificate and finality checks in part 7.</p></article></div></body></html>
