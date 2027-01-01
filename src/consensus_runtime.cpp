@@ -304,7 +304,20 @@ struct ConsensusRuntime::Impl {
         const auto b = bodies.find(d->second);
         if (b == bodies.end()) return false;
         const Hash32 hash = b->first;
-        const bool valid = block_acceptable(b->second) && b->second.consensus_round <= st.round;
+        const bool acceptable = block_acceptable(b->second);
+        // An acceptable block that is neither for the current round nor this node's own valid or
+        // locked block is a stale offer: the sender forwarded an older block (it relays what it has
+        // seen), seen before this round's real proposal arrives. Taking it would leave PROPOSE on a
+        // block the proposer may never re-offer while the proposer moves on to its own current block,
+        // so the prevotes split and no polka forms - the height stalls. Leave PROPOSE open instead:
+        // this round's actual proposal can still be taken when it arrives, or the phase times out to
+        // NIL exactly as it does for a dead proposer. A node still follows its own valid or locked
+        // block across rounds - that is the lock and re-convergence rule, unchanged.
+        const bool current_round = (b->second.consensus_round == st.round);
+        const bool own_block = (st.has_valid_block && st.valid_block == hash) ||
+                               (st.has_locked_block && st.locked_block == hash);
+        if (acceptable && !current_round && !own_block) return false;
+        const bool valid = acceptable && b->second.consensus_round <= st.round;
         std::optional<std::uint32_t> valid_round;
         if (st.has_valid_block && st.valid_block == hash && st.valid_round < st.round) valid_round = st.valid_round;
         std::string why;
