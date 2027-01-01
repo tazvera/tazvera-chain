@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 21 of 100: peer limits and rate limiting · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-21-peer-limits.html" aria-current="page">Tazvera Chain — architecture, part 21 of 100: peer limits and rate limiting</a></aside><article><h1 id="tazvera-chain-architecture-part-21-of-100-peer-limits-and-rate-limiting">Tazvera Chain — architecture, part 21 of 100: peer limits and rate limiting</h1>
+<p>This is the twenty-first of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Part 20 is the handshake that proves who a peer is; part 13 the flags that start the
+node's listening modes. This part is the room called "peer limits and rate limiting":
+<code>include/taz/peer_limits.hpp</code> (110 lines) and <code>src/peer_limits.cpp</code> (155 lines) — the bounded
+accounting that decides which connection attempts and sync attempts a node accepts, from whom,
+and how often.</p>
+<h2 id="three-limiters-one-file">Three limiters, one file</h2>
+<table>
+<thead>
+<tr>
+<th>Piece</th>
+<th>What it bounds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>outbound_retry_delay_seconds(base, failures, max)</code></td>
+<td>the node's own outbound <code>--peer</code> polling after failures</td>
+</tr>
+<tr>
+<td><code>PeerRateLimiter</code></td>
+<td>inbound connection attempts, tracked by source</td>
+</tr>
+<tr>
+<td><code>AuthenticatedPeerSyncLimiter</code></td>
+<td>sync attempts by proven identity, after the handshake</td>
+</tr>
+</tbody>
+</table>
+<p>The design separates the two inbound limiters on purpose: an anonymous peer is bounded by its
+source (IP:port string), a proven identity is bounded per key — and per the header, anonymous
+peers remain covered by the source-IP limiter even after authentication.</p>
+<h2 id="outbound-retry-delay">Outbound retry delay</h2>
+<p><code>outbound_retry_delay_seconds</code> is the delay before the next outbound <code>--peer</code> poll after a
+consecutive failed round: the first failure waits <code>base_seconds</code>, later failures double, up to
+<code>max_seconds</code> (default 300). A base interval above the cap is preserved; a zero base returns
+zero. This is the function behind part 13's <code>--every</code> and <code>--retries</code> wording ("failures back
+off to 300 s (or the base if higher)").</p>
+<h2 id="peerratelimiter-inbound-attempts-by-source">PeerRateLimiter: inbound attempts by source</h2>
+<p>Call <code>allow(source)</code> immediately after <code>accept()</code>, then <code>record_result(source, success)</code> after
+the bounded handshake/sync completes. The default <code>Config</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_attempts_per_window</code></td>
+<td>12</td>
+<td>connection attempts per source per window</td>
+</tr>
+<tr>
+<td><code>window</code></td>
+<td>60 s</td>
+<td>the rolling window length</td>
+</tr>
+<tr>
+<td><code>failures_before_cooldown</code></td>
+<td>3</td>
+<td>consecutive failed rounds before the source is blocked</td>
+</tr>
+<tr>
+<td><code>failure_cooldown</code></td>
+<td>30 s</td>
+<td>how long a blocked source stays blocked</td>
+</tr>
+<tr>
+<td><code>max_tracked_sources</code></td>
+<td>1024</td>
+<td>how many sources are remembered (bounded memory)</td>
+</tr>
+</tbody>
+</table>
+<p>Each <code>Entry</code> keeps <code>window_started</code>, <code>blocked_until</code>, <code>last_seen</code>, <code>attempts</code> and
+<code>consecutive_failures</code>. The window rolls when <code>now - window_started &gt;= window</code>; the cooldown
+lifts when <code>blocked_until &lt;= now</code>; a source that has been silent for at least
+<code>max(window, failure_cooldown)</code> is pruned. Degenerate configs are clamped (<code>0</code> attempts
+becomes <code>1</code>; a negative cooldown becomes zero), so a mis-typed flag cannot switch the limiter
+off. The node wires this limiter for the consensus dial-in path with
+<code>max_attempts_per_window = 600</code> and <code>failures_before_cooldown = 50</code> (part 13's
+<code>--consensus-peer</code> accepts validators that legitimately reconnect often).</p>
+<h2 id="authenticatedpeersynclimiter-sync-attempts-by-identity">AuthenticatedPeerSyncLimiter: sync attempts by identity</h2>
+<p>After the handshake proves a key (part 20), sync attempts are budgeted per identity:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>max_attempts_per_window</code></td>
+<td>4</td>
+<td>sync attempts per identity per window</td>
+</tr>
+<tr>
+<td><code>window</code></td>
+<td>60 s</td>
+<td>the window length</td>
+</tr>
+<tr>
+<td><code>max_tracked_identities</code></td>
+<td>1024</td>
+<td>how many identities are remembered</td>
+</tr>
+</tbody>
+</table>
+<p>The node sets <code>max_attempts_per_window = 600</code> for its validator peers, the same reasoning as
+above. The shape mirrors <code>PeerRateLimiter</code> (allow, record, prune, bounded tracking), so the
+auditing story is the same for both.</p>
+<h2 id="the-sync-budget-blocks-not-connections">The sync budget: blocks, not connections</h2>
+<p>One more bound lives in the node rather than this file: <code>--sync-budget-blocks &lt;n&gt;</code> (default
+800, range 1..1 000 000, given twice is a usage error) is the process-wide inbound sync
+block-work budget per 60 s — how many blocks a syncing peer may make the node process in one
+minute, regardless of connection count. Connections are metered here; the work those
+connections may cause is metered there.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_peer_limits.cpp</code></td>
+<td>window rolling, refusal at the cap, cooldown and lift, pruning, the outbound delay doubling and caps</td>
+</tr>
+</tbody>
+</table>
+<p>The node-level wiring (which limiter sees which connection) is exercised by the node tests of
+part 13 (<code>test_node_connect_to.cpp</code>, <code>test_node_consensus.cpp</code>).</p>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Source strings are the limiter's key.</strong> An anonymous peer is bounded by whatever source
+  string the transport passes (today the peer address); a peer that can change its source
+  address starts a fresh budget — identity (part 20) is the answer, and the authenticated
+  limiter exists for exactly that.</li>
+<li><strong>Limits are per process, not shared.</strong> There is no cross-node or cross-restart memory; the
+  counters start empty with the process.</li>
+<li><strong>The default posture is permissive for validators.</strong> The consensus-path configs (600
+  attempts per minute, 50 failures before cooldown, 600 for authenticated sync) are much
+  looser than the defaults, because four validators legitimately reconnect; the strict
+  defaults protect the anonymous front door.</li>
+<li><strong>Pruning is bounded.</strong> Both limiters cap tracked entries (1024 sources / 1024 identities),
+  so a flood of distinct sources cannot grow memory without limit; eviction order is
+  retention-based (<code>max(window, failure_cooldown)</code> silence).</li>
+</ul>
+<p>The configs, defaults, clamps, field lists and test names above are taken from
+<code>include/taz/peer_limits.hpp</code>, <code>src/peer_limits.cpp</code>, <code>tools/taznode/main.cpp</code> and
+<code>tests/test_peer_limits.cpp</code> at this commit. Anything not exercised by the named tests is
+marked not verified rather than assumed.</p></article></div></body></html>
