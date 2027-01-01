@@ -131,6 +131,12 @@ header.brand .sites { margin-left: auto; display: flex; gap: 4px; flex-wrap: wra
 header.brand .sites a { color: var(--muted); text-decoration: none; font-size: 14px; padding: 8px 10px; border-radius: 9px; min-height: 40px; }
 header.brand .sites a:hover { background: var(--accent-soft); color: var(--ink); }
 @media (max-width: 600px) { header.brand { flex-wrap: wrap; } header.brand .sites { margin-left: 0; flex: 0 0 100%; } header.brand .sites a { padding: 8px 12px 8px 0; } }
+/* language switch: English is the default on every visit; the हिं button shows the Hindi text */
+header.brand .lang { display: flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+header.brand .lang + .sites { margin-left: 0; }
+header.brand .lang button { font-size: 13.5px; padding: 8px 11px; }
+header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); }
+.i18n-hi[hidden] { display: none; }
 </style>
 
 <main>
@@ -138,7 +144,11 @@ header.brand .sites a:hover { background: var(--accent-soft); color: var(--ink);
     __LOGO_MARK__
     <div class="list">
       <h1>Tazvera Explorer</h1>
-      <p class="muted">चेन की JSON फ़ाइल खोलिए। हर ब्लॉक, लेन-देन, हस्ताक्षर और state आपके ब्राउज़र में ही दोबारा जाँचा जाता है। कुछ भी कहीं भेजा नहीं जाता।</p>
+      <p class="muted"><span class="i18n-en">Open the chain's JSON file. Every block, transaction, signature and the state are re-checked right in your browser. Nothing is sent anywhere.</span><span class="i18n-hi" lang="hi" hidden>चेन की JSON फ़ाइल खोलिए। हर ब्लॉक, लेन-देन, हस्ताक्षर और state आपके ब्राउज़र में ही दोबारा जाँचा जाता है। कुछ भी कहीं भेजा नहीं जाता।</span></p>
+    </div>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" id="lang-en" aria-pressed="true">EN</button>
+      <button type="button" id="lang-hi" lang="hi" aria-pressed="false">हिं</button>
     </div>
     <nav class="sites" aria-label="Tazvera sites">
       <a href="https://tazvera.com/" rel="noopener">Chain</a>
@@ -148,54 +158,54 @@ header.brand .sites a:hover { background: var(--accent-soft); color: var(--ink);
   </header>
 
   <section class="panel" aria-labelledby="node-h">
-    <h2 id="node-h">चलते नोड से कनेक्ट करें</h2>
+    <h2 id="node-h"><span class="i18n-en">Connect to a running node</span><span class="i18n-hi" lang="hi" hidden>चलते नोड से कनेक्ट करें</span></h2>
     <form id="node-form" class="row">
-      <input type="text" id="node-url" value="http://127.0.0.1:8765" aria-label="नोड API पता" spellcheck="false">
-      <button type="submit" class="primary">नोड कनेक्ट करें</button>
+      <input type="text" id="node-url" value="http://127.0.0.1:8765" aria-label="Node API address" data-aria-en="Node API address" data-aria-hi="नोड API पता" spellcheck="false">
+      <button type="submit" class="primary"><span class="i18n-en">Connect node</span><span class="i18n-hi" lang="hi" hidden>नोड कनेक्ट करें</span></button>
     </form>
-    <p id="node-status" class="note" aria-live="polite">नोड उपलब्ध होने पर उसकी असली height, blocks और transactions दिखेंगे। कनेक्शन न हुआ तो डेमो चेन अपने-आप खुल जाएगी।</p>
+    <p id="node-status" class="note" aria-live="polite"><span class="i18n-en">When a node is available, its real height, blocks and transactions are shown. If the connection fails, the demo chain opens automatically.</span><span class="i18n-hi" lang="hi" hidden>नोड उपलब्ध होने पर उसकी असली height, blocks और transactions दिखेंगे। कनेक्शन न हुआ तो डेमो चेन अपने-आप खुल जाएगी।</span></p>
   </section>
 
   <section class="panel" aria-labelledby="load-h">
-    <h2 id="load-h">चेन खोलें</h2>
+    <h2 id="load-h"><span class="i18n-en">Open a chain</span><span class="i18n-hi" lang="hi" hidden>चेन खोलें</span></h2>
     <div class="group">
-      <label class="filebtn">फ़ाइल चुनें (.json)<input type="file" id="file-input" accept=".json,application/json"></label>
-      <button type="button" id="btn-demo" class="primary">डेमो चेन</button>
-      <button type="button" id="btn-safety" class="primary">सुरक्षा नियमों वाली डेमो</button>
-      <button type="button" id="btn-recovery" class="primary">परिवार से वापसी वाली डेमो</button>
+      <label class="filebtn"><span class="i18n-en">Choose file (.json)</span><span class="i18n-hi" lang="hi" hidden>फ़ाइल चुनें (.json)</span><input type="file" id="file-input" accept=".json,application/json"></label>
+      <button type="button" id="btn-demo" class="primary"><span class="i18n-en">Demo chain</span><span class="i18n-hi" lang="hi" hidden>डेमो चेन</span></button>
+      <button type="button" id="btn-safety" class="primary"><span class="i18n-en">Demo with safety rules</span><span class="i18n-hi" lang="hi" hidden>सुरक्षा नियमों वाली डेमो</span></button>
+      <button type="button" id="btn-recovery" class="primary"><span class="i18n-en">Demo with family recovery</span><span class="i18n-hi" lang="hi" hidden>परिवार से वापसी वाली डेमो</span></button>
     </div>
     <div class="group">
-      <span class="label">जाँच परखिए — ये बटन चेन में छेड़छाड़ करते हैं</span>
-      <button type="button" id="btn-tamper" class="danger">छेड़ी हुई चेन</button>
-      <button type="button" id="btn-tamper-safety" class="danger">छेड़ी हुई (सुरक्षा वाली)</button>
-      <button type="button" id="btn-tamper-recovery" class="danger">छेड़ी हुई (वापसी वाली)</button>
+      <span class="label"><span class="i18n-en">Try tampering — these buttons alter the chain</span><span class="i18n-hi" lang="hi" hidden>जाँच परखिए — ये बटन चेन में छेड़छाड़ करते हैं</span></span>
+      <button type="button" id="btn-tamper" class="danger"><span class="i18n-en">Tampered chain</span><span class="i18n-hi" lang="hi" hidden>छेड़ी हुई चेन</span></button>
+      <button type="button" id="btn-tamper-safety" class="danger"><span class="i18n-en">Tampered (safety)</span><span class="i18n-hi" lang="hi" hidden>छेड़ी हुई (सुरक्षा वाली)</span></button>
+      <button type="button" id="btn-tamper-recovery" class="danger"><span class="i18n-en">Tampered (recovery)</span><span class="i18n-hi" lang="hi" hidden>छेड़ी हुई (वापसी वाली)</span></button>
     </div>
-    <p class="note">डेमो चेन में अस्थायी कुंजियाँ हैं, जो कहीं सेव नहीं हुईं। "सुरक्षा नियमों वाली" डेमो में रोज़ की सीमा, रुकी हुई रकम, रद्द करना और देर से ढीला करना सब दिखता है। "परिवार से वापसी वाली" डेमो में भरोसेमंद लोग तय होना, एक रद्द की गई कोशिश, और खोई चाबी के बाद 2 लोगों के वोट से रकम का नए पते पर जाना दिखता है (300 ब्लॉक इंतज़ार के कारण यह लंबी है)। "छेड़ी हुई" बटन एक रकम (या वापसी वाली में नया पता) बदल देते हैं ताकि आप देख सकें कि जाँच उसे कैसे पकड़ती है।</p>
+    <p class="note"><span class="i18n-en">The demo chains carry temporary keys that were never saved anywhere. The "safety rules" demo shows a daily limit, held amounts, cancelling and delayed loosening. The "family recovery" demo shows guardians being set, one cancelled attempt, and — after the key is lost — the funds moving to a new address on votes from 2 guardians (it is long because of the 300-block wait). The "tampered" buttons change one amount (or, in the recovery demo, the new address) so you can watch the checks catch it.</span><span class="i18n-hi" lang="hi" hidden>डेमो चेन में अस्थायी कुंजियाँ हैं, जो कहीं सेव नहीं हुईं। "सुरक्षा नियमों वाली" डेमो में रोज़ की सीमा, रुकी हुई रकम, रद्द करना और देर से ढीला करना सब दिखता है। "परिवार से वापसी वाली" डेमो में भरोसेमंद लोग तय होना, एक रद्द की गई कोशिश, और खोई चाबी के बाद 2 लोगों के वोट से रकम का नए पते पर जाना दिखता है (300 ब्लॉक इंतज़ार के कारण यह लंबी है)। "छेड़ी हुई" बटन एक रकम (या वापसी वाली में नया पता) बदल देते हैं ताकि आप देख सकें कि जाँच उसे कैसे पकड़ती है।</span></p>
   </section>
 
   <section id="result" hidden class="list" aria-live="polite"></section>
 
   <section id="accounts-panel" hidden class="panel" aria-labelledby="acc-h">
-    <h2 id="acc-h">खाते</h2>
+    <h2 id="acc-h"><span class="i18n-en">Accounts</span><span class="i18n-hi" lang="hi" hidden>खाते</span></h2>
     <div id="accounts" class="list"></div>
   </section>
 
   <section id="stmt-panel" hidden class="panel" aria-labelledby="stmt-h">
-    <h2 id="stmt-h">वॉलेट स्टेटमेंट</h2>
+    <h2 id="stmt-h"><span class="i18n-en">Wallet statement</span><span class="i18n-hi" lang="hi" hidden>वॉलेट स्टेटमेंट</span></h2>
     <form id="stmt-form" class="row">
-      <input type="text" id="stmt-input" placeholder="पता (40 अक्षर, hex)" autocomplete="off" spellcheck="false" aria-label="वॉलेट का पता">
-      <button type="submit" class="primary">दिखाएँ</button>
+      <input type="text" id="stmt-input" placeholder="address (40 hex chars)" data-ph-en="address (40 hex chars)" data-ph-hi="पता (40 अक्षर, hex)" autocomplete="off" spellcheck="false" aria-label="wallet address" data-aria-en="wallet address" data-aria-hi="वॉलेट का पता">
+      <button type="submit" class="primary"><span class="i18n-en">Show</span><span class="i18n-hi" lang="hi" hidden>दिखाएँ</span></button>
     </form>
     <div id="stmt-out" class="list"></div>
   </section>
 
   <section id="blocks-panel" hidden class="panel" aria-labelledby="blk-h">
-    <h2 id="blk-h">ब्लॉक</h2>
+    <h2 id="blk-h"><span class="i18n-en">Blocks</span><span class="i18n-hi" lang="hi" hidden>ब्लॉक</span></h2>
     <div id="blocks" class="list"></div>
-    <div><button type="button" id="btn-more" hidden>और ब्लॉक दिखाएँ</button></div>
+    <div><button type="button" id="btn-more" hidden><span class="i18n-en">Show more blocks</span><span class="i18n-hi" lang="hi" hidden>और ब्लॉक दिखाएँ</span></button></div>
   </section>
 
-  <p class="note">राशियाँ सबसे छोटी इकाई <b>utzv</b> में पूर्णांक के रूप में दिखाई गई हैं। दशमलव और कुल सप्लाई की नीति अभी तय नहीं है। यह एक स्थानीय प्रोटोटाइप है, असली मूल्य वाला नेटवर्क नहीं।</p>
+  <p class="note"><span class="i18n-en">Amounts are shown as integers in the smallest unit, <b>utzv</b>. The decimal and total-supply policy is not decided yet. This is a local prototype, not a real-value network.</span><span class="i18n-hi" lang="hi" hidden>राशियाँ सबसे छोटी इकाई <b>utzv</b> में पूर्णांक के रूप में दिखाई गई हैं। दशमलव और कुल सप्लाई की नीति अभी तय नहीं है। यह एक स्थानीय प्रोटोटाइप है, असली मूल्य वाला नेटवर्क नहीं।</span></p>
 </main>
 
 <script type="application/json" id="demo-data">__DEMO_JSON__</script>

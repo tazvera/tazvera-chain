@@ -5,6 +5,10 @@ const PROTOCOL_VERSION = 3;
 const enc = new TextEncoder();
 const $ = (id) => document.getElementById(id);
 
+/* ---------- language: English is the default; the header switch (EN | हिं) shows Hindi ---------- */
+let LANG = "en";
+const T = (en, hi) => (LANG === "hi" ? hi : en);
+
 /* ---------- safe DOM helpers: data is only ever inserted with textContent ---------- */
 function el(tag, cls, text) {
   const n = document.createElement(tag);
@@ -30,46 +34,46 @@ async function sha(u) { return new Uint8Array(await crypto.subtle.digest("SHA-25
 class FormatError extends Error {}
 function need(cond, msg) { if (!cond) throw new FormatError(msg); }
 const isHex = (v, n) => typeof v === "string" && v.length === n && /^[0-9a-f]+$/.test(v);
-function dec(v, what) { need(typeof v === "string" && /^[0-9]{1,20}$/.test(v), what + " सही संख्या नहीं है"); const b = BigInt(v); need(b <= U64MAX, what + " सीमा से बड़ी है"); return b; }
+function dec(v, what) { need(typeof v === "string" && /^[0-9]{1,20}$/.test(v), what + T(" is not a valid number", " सही संख्या नहीं है")); const b = BigInt(v); need(b <= U64MAX, what + T(" is above the limit", " सीमा से बड़ी है")); return b; }
 function decOr(v, dflt, what) { return v === undefined ? dflt : dec(v, what); }
-function sdec(v, what) { need(typeof v === "string" && /^-?[0-9]{1,19}$/.test(v), what + " सही संख्या नहीं है"); return BigInt(v); }
-function hx(v, n, what) { need(isHex(v, n * 2), what + " सही hex नहीं है"); return v; }
+function sdec(v, what) { need(typeof v === "string" && /^-?[0-9]{1,19}$/.test(v), what + T(" is not a valid number", " सही संख्या नहीं है")); return BigInt(v); }
+function hx(v, n, what) { need(isHex(v, n * 2), what + T(" is not valid hex", " सही hex नहीं है")); return v; }
 function hxOr(v, n, dflt, what) { return v === undefined ? dflt : hx(v, n, what); }
-function str(v, what) { need(typeof v === "string" && v.length <= 200, what + " सही टेक्स्ट नहीं है"); return v; }
+function str(v, what) { need(typeof v === "string" && v.length <= 200, what + T(" is not valid text", " सही टेक्स्ट नहीं है")); return v; }
 
 function parseChain(text) {
-  let j; try { j = JSON.parse(text); } catch { throw new FormatError("फ़ाइल सही JSON नहीं है"); }
-  need(j && typeof j === "object", "फ़ाइल का ढाँचा गलत है");
-  need(["tazvera-chain-export-v1", "tazvera-chain-export-v2", "tazvera-chain-export-v3", "tazvera-chain-export-v4", "tazvera-chain-export-v5"].includes(j.format), "यह Tazvera की export फ़ाइल नहीं लगती (format गलत)");
-  need(Array.isArray(j.blocks) && j.blocks.length >= 1 && j.blocks.length <= 100000, "ब्लॉकों की सूची गलत है");
+  let j; try { j = JSON.parse(text); } catch { throw new FormatError(T("the file is not valid JSON", "फ़ाइल सही JSON नहीं है")); }
+  need(j && typeof j === "object", T("the file's structure is wrong", "फ़ाइल का ढाँचा गलत है"));
+  need(["tazvera-chain-export-v1", "tazvera-chain-export-v2", "tazvera-chain-export-v3", "tazvera-chain-export-v4", "tazvera-chain-export-v5"].includes(j.format), T("this does not look like a Tazvera export file (wrong format)", "यह Tazvera की export फ़ाइल नहीं लगती (format गलत)"));
+  need(Array.isArray(j.blocks) && j.blocks.length >= 1 && j.blocks.length <= 100000, T("the list of blocks is wrong", "ब्लॉकों की सूची गलत है"));
   // v8.3: the node rebuilds exactly two genesis accounts, and block 0's previous_hash commits to both.
   need(Array.isArray(j.genesis_balances) && j.genesis_balances.length === 2,
-       "genesis सूची में ठीक दो खाते होने चाहिए (पुरानी v7 या उससे पहले की फ़ाइल में एक ही होता है)");
-  need(typeof j.chain_id === "string" && j.chain_id.length > 0, "chain_id नहीं मिला");
-  need(j.chain_id === CHAIN_ID, "गलत chain_id — यह TAZVERA chain की फ़ाइल नहीं है");
-  need(j.protocol_version !== undefined, "protocol_version नहीं मिला");
+       T("the genesis list must have exactly two accounts (files from v7 or earlier have one)", "genesis सूची में ठीक दो खाते होने चाहिए (पुरानी v7 या उससे पहले की फ़ाइल में एक ही होता है)"));
+  need(typeof j.chain_id === "string" && j.chain_id.length > 0, T("chain_id is missing", "chain_id नहीं मिला"));
+  need(j.chain_id === CHAIN_ID, T("wrong chain_id — this is not a file of the TAZVERA chain", "गलत chain_id — यह TAZVERA chain की फ़ाइल नहीं है"));
+  need(j.protocol_version !== undefined, T("protocol_version is missing", "protocol_version नहीं मिला"));
   const declaredProtocol = Number(dec(j.protocol_version, "protocol_version"));
-  need(declaredProtocol === PROTOCOL_VERSION, "गलत protocol_version — इस explorer को protocol 3 चाहिए");
-  need(j.params && typeof j.params === "object", "params गलत हैं");
+  need(declaredProtocol === PROTOCOL_VERSION, T("wrong protocol_version — this explorer needs protocol 3", "गलत protocol_version — इस explorer को protocol 3 चाहिए"));
+  need(j.params && typeof j.params === "object", T("params are wrong", "params गलत हैं"));
   const c = {
     format: j.format, chainId: str(j.chain_id, "chain_id"), version: Number(dec(j.protocol_version, "protocol_version")),
     fee: dec(j.params.fee_transfer_v1, "fee"), maxTxs: Number(dec(j.params.max_block_txs, "max_block_txs")),
     window: decOr(j.params.limit_window_blocks, 1000n, "limit_window_blocks"), maxHold: decOr(j.params.max_hold_blocks, 100000n, "max_hold_blocks"),
     safetyDelay: decOr(j.params.safety_delay_blocks, 500n, "safety_delay_blocks"),
     recoveryDelay: decOr(j.params.recovery_delay_blocks, 300n, "recovery_delay_blocks"), maxGuardians: Number(decOr(j.params.max_guardians, 5n, "max_guardians")),
-    genesis: j.genesis_balances.map((g) => { need(g && typeof g === "object", "genesis प्रविष्टि गलत है"); return { address: hx(g.address, 20, "genesis पता"), balance: dec(g.balance, "genesis राशि") }; }),
+    genesis: j.genesis_balances.map((g) => { need(g && typeof g === "object", T("bad genesis entry", "genesis प्रविष्टि गलत है")); return { address: hx(g.address, 20, T("genesis address", "genesis पता")), balance: dec(g.balance, T("genesis balance", "genesis राशि")) }; }),
     blocks: [],
   };
-  need(c.window > 0n, "limit_window_blocks शून्य नहीं हो सकता");
+  need(c.window > 0n, T("limit_window_blocks cannot be zero", "limit_window_blocks शून्य नहीं हो सकता"));
   for (const b of j.blocks) {
-    need(b && typeof b === "object" && Array.isArray(b.transactions) && b.transactions.length <= 100000, "ब्लॉक का ढाँचा गलत है");
+    need(b && typeof b === "object" && Array.isArray(b.transactions) && b.transactions.length <= 100000, T("a block's structure is wrong", "ब्लॉक का ढाँचा गलत है"));
     c.blocks.push({
       height: dec(b.height, "height"), version: Number(dec(b.protocol_version, "block version")), chainId: str(b.chain_id, "block chain_id"),
       prev: hx(b.previous_hash, 32, "previous_hash"), ts: sdec(b.timestamp, "timestamp"), root: hx(b.state_root, 32, "state_root"), hash: hx(b.hash, 32, "hash"),
       producer: hxOr(b.producer, 20, ZERO20, "producer"),   // v9: absent on chains that do not use producer signatures
       producerKey: hxOr(b.producer_pubkey, 32, ZERO32, "producer_pubkey"),
       producerSig: hxOr(b.producer_signature, 64, ZERO64, "producer_signature"),
-      txs: b.transactions.map((t) => { need(t && typeof t === "object", "लेन-देन का ढाँचा गलत है"); const kind = decOr(t.kind, 0n, "kind"); need(kind <= 8n, "अज्ञात लेन-देन प्रकार"); need(t.guardians === undefined || (Array.isArray(t.guardians) && t.guardians.length <= 100), "guardians सूची गलत है"); return {
+      txs: b.transactions.map((t) => { need(t && typeof t === "object", T("a transaction's structure is wrong", "लेन-देन का ढाँचा गलत है")); const kind = decOr(t.kind, 0n, "kind"); need(kind <= 8n, T("unknown transaction kind", "अज्ञात लेन-देन प्रकार")); need(t.guardians === undefined || (Array.isArray(t.guardians) && t.guardians.length <= 100), T("the guardians list is wrong", "guardians सूची गलत है")); return {
         txid: hx(t.txid, 32, "txid"), version: Number(dec(t.protocol_version, "tx version")), chainId: str(t.chain_id, "tx chain_id"), kind: Number(kind),
         from: hx(t.from, 20, "from"), to: hx(t.to, 20, "to"), amount: dec(t.amount, "amount"), fee: dec(t.fee, "fee"),
         nonce: dec(t.nonce, "nonce"), expiry: dec(t.expiry_height, "expiry"),
@@ -88,7 +92,7 @@ function parseChain(text) {
     for (const t of b.txs) { const need = t.kind >= 3 ? 4 : (t.kind !== 0 ? 2 : 1); if (need > level) level = need; }
   }
   const declared = c.format === "tazvera-chain-export-v3" ? 4 : Number(c.format.slice(-1));
-  need(declared === level, "फ़ाइल का format लेबल (" + c.format + ") अंदर के लेन-देन से मेल नहीं खाता — v" + level + " होना चाहिए");
+  need(declared === level, T("the file's format label (", "फ़ाइल का format लेबल (") + c.format + T(") does not match the transactions inside — it must be v", ") अंदर के लेन-देन से मेल नहीं खाता — v") + level + T("", " होना चाहिए"));
   return c;
 }
 
@@ -184,77 +188,77 @@ function beginBlock(S, h) {
 
 // Returns an error string, or {held, target} after changing S. Nothing is changed when an error is returned.
 function applyTx(S, c, t, h) {
-  if (t.version !== c.version || t.chainId !== c.chainId) return "version या chain ID गलत";
-  if (t.fee !== c.fee) return "फ़ीस तय दर से अलग है";
+  if (t.version !== c.version || t.chainId !== c.chainId) return T("wrong version or chain ID", "version या chain ID गलत");
+  if (t.fee !== c.fee) return T("fee differs from the fixed rate", "फ़ीस तय दर से अलग है");
   const noTo = t.to === ZERO20, noSafety = t.limit === 0n && t.thr === 0n && t.hold === 0n, noRef = t.ref === ZERO32;
   const noNew = t.newOwner === ZERO20, noG = t.guardians.length === 0 && t.gthr === 0n && t.veto === ZERO20;
   if (t.kind === 0) {
-    if (t.amount === 0n) return "रकम शून्य है";
-    if (t.from === t.to) return "खुद को भेजना मान्य नहीं";
-    if (t.amount > U64MAX - t.fee) return "रकम और फ़ीस का जोड़ सीमा से बड़ा";
-    if (!noSafety || !noRef || !noNew || !noG) return "ट्रांसफ़र में अनावश्यक फ़ील्ड भरे हैं";
+    if (t.amount === 0n) return T("amount is zero", "रकम शून्य है");
+    if (t.from === t.to) return T("sending to yourself is not allowed", "खुद को भेजना मान्य नहीं");
+    if (t.amount > U64MAX - t.fee) return T("amount plus fee overflows the limit", "रकम और फ़ीस का जोड़ सीमा से बड़ा");
+    if (!noSafety || !noRef || !noNew || !noG) return T("a transfer carries unnecessary fields", "ट्रांसफ़र में अनावश्यक फ़ील्ड भरे हैं");
   } else if (t.kind === 1) {
-    if (t.amount !== 0n || !noTo || !noRef || !noNew || !noG) return "सुरक्षा-सेटिंग में अनावश्यक फ़ील्ड भरे हैं";
-    if (t.thr === 0n && t.hold !== 0n) return "रोकने की सीमा शून्य है पर रुकने का समय भरा है";
-    if (t.thr !== 0n && (t.hold === 0n || t.hold > c.maxHold)) return "रुकने का समय सीमा से बाहर";
+    if (t.amount !== 0n || !noTo || !noRef || !noNew || !noG) return T("a safety-setting carries unnecessary fields", "सुरक्षा-सेटिंग में अनावश्यक फ़ील्ड भरे हैं");
+    if (t.thr === 0n && t.hold !== 0n) return T("hold threshold is zero but a hold time is set", "रोकने की सीमा शून्य है पर रुकने का समय भरा है");
+    if (t.thr !== 0n && (t.hold === 0n || t.hold > c.maxHold)) return T("hold time is out of range", "रुकने का समय सीमा से बाहर");
   } else if (t.kind === 2) {
-    if (t.amount !== 0n || !noTo || !noSafety || !noNew || !noG) return "रद्द करने में अनावश्यक फ़ील्ड भरे हैं";
+    if (t.amount !== 0n || !noTo || !noSafety || !noNew || !noG) return T("a cancel carries unnecessary fields", "रद्द करने में अनावश्यक फ़ील्ड भरे हैं");
   } else if (t.kind === 3) {
-    if (t.amount !== 0n || !noTo || !noRef || !noSafety || !noNew) return "guardian-सेटिंग में अनावश्यक फ़ील्ड भरे हैं";
-    if (t.guardians.length > c.maxGuardians) return "बहुत ज़्यादा guardian";
-    if (t.guardians.length === 0) { if (t.gthr !== 0n) return "guardian के बिना सीमा शून्य होनी चाहिए"; if (t.veto !== ZERO20) return "veto चाबी के लिए guardian ज़रूरी हैं"; }
+    if (t.amount !== 0n || !noTo || !noRef || !noSafety || !noNew) return T("a guardian-setting carries unnecessary fields", "guardian-सेटिंग में अनावश्यक फ़ील्ड भरे हैं");
+    if (t.guardians.length > c.maxGuardians) return T("too many guardians", "बहुत ज़्यादा guardian");
+    if (t.guardians.length === 0) { if (t.gthr !== 0n) return T("threshold must be zero without guardians", "guardian के बिना सीमा शून्य होनी चाहिए"); if (t.veto !== ZERO20) return T("a veto key requires guardians", "veto चाबी के लिए guardian ज़रूरी हैं"); }
     else {
-      if (t.gthr === 0n || t.gthr > BigInt(t.guardians.length)) return "सीमा 1 से guardian की गिनती के बीच होनी चाहिए";
+      if (t.gthr === 0n || t.gthr > BigInt(t.guardians.length)) return T("threshold must be between 1 and the number of guardians", "सीमा 1 से guardian की गिनती के बीच होनी चाहिए");
       for (let i = 0; i < t.guardians.length; i++) {
-        if (t.guardians[i] === ZERO20) return "guardian का पता खाली है";
-        if (t.guardians[i] === t.from) return "खाता खुद अपना guardian नहीं हो सकता";
-        if (i > 0 && !(t.guardians[i - 1] < t.guardians[i])) return "guardian क्रम में और अलग-अलग होने चाहिए";
+        if (t.guardians[i] === ZERO20) return T("a guardian address is empty", "guardian का पता खाली है");
+        if (t.guardians[i] === t.from) return T("an account cannot be its own guardian", "खाता खुद अपना guardian नहीं हो सकता");
+        if (i > 0 && !(t.guardians[i - 1] < t.guardians[i])) return T("guardians must be sorted and distinct", "guardian क्रम में और अलग-अलग होने चाहिए");
       }
-      if (t.veto === t.from) return "veto चाबी खाता खुद नहीं हो सकता";
-      if (t.guardians.includes(t.veto)) return "veto चाबी guardian भी नहीं हो सकती";
+      if (t.veto === t.from) return T("the veto key cannot be the account itself", "veto चाबी खाता खुद नहीं हो सकता");
+      if (t.guardians.includes(t.veto)) return T("the veto key cannot also be a guardian", "veto चाबी guardian भी नहीं हो सकती");
     }
   } else if (t.kind === 4) {
-    if (t.amount !== 0n || !noSafety || !noRef || !noG) return "वापसी-वोट में अनावश्यक फ़ील्ड भरे हैं";
-    if (noTo) return "वोट में वापस दिलाया जाने वाला खाता लिखना ज़रूरी है";
-    if (t.to === t.from) return "खाता अपनी ही वापसी पर वोट नहीं दे सकता";
-    if (noNew) return "वोट में नया पता लिखना ज़रूरी है";
-    if (t.newOwner === t.to) return "नया पता पुराने से अलग होना चाहिए";
+    if (t.amount !== 0n || !noSafety || !noRef || !noG) return T("a recovery vote carries unnecessary fields", "वापसी-वोट में अनावश्यक फ़ील्ड भरे हैं");
+    if (noTo) return T("a vote must name the account to recover", "वोट में वापस दिलाया जाने वाला खाता लिखना ज़रूरी है");
+    if (t.to === t.from) return T("an account cannot vote on its own recovery", "खाता अपनी ही वापसी पर वोट नहीं दे सकता");
+    if (noNew) return T("a vote must name the new address", "वोट में नया पता लिखना ज़रूरी है");
+    if (t.newOwner === t.to) return T("the new address must differ from the old one", "नया पता पुराने से अलग होना चाहिए");
   } else if (t.kind === 8) {
-    if (t.amount !== 0n || !noRef || !noNew || !noG || !noSafety) return "veto स्वीकार में अनावश्यक फ़ील्ड भरे हैं";
-    if (noTo || t.to === t.from) return "veto स्वीकार में दूसरे खाते का पता ज़रूरी है";
+    if (t.amount !== 0n || !noRef || !noNew || !noG || !noSafety) return T("an accept-veto carries unnecessary fields", "veto स्वीकार में अनावश्यक फ़ील्ड भरे हैं");
+    if (noTo || t.to === t.from) return T("an accept-veto must name the other account's address", "veto स्वीकार में दूसरे खाते का पता ज़रूरी है");
   } else if (t.kind === 6) {
-    if (t.amount !== 0n || !noTo || !noRef || !noSafety || !noNew || !noG) return "asset registration में अनावश्यक फ़ील्ड भरे हैं";
-    if (t.owner !== t.from) return "asset का owner भेजने वाले से मेल नहीं खाता";
-    if (t.assetKind < 1 || t.assetKind > 4) return "asset_kind 1 से 4 के बीच होना चाहिए";
+    if (t.amount !== 0n || !noTo || !noRef || !noSafety || !noNew || !noG) return T("an asset registration carries unnecessary fields", "asset registration में अनावश्यक फ़ील्ड भरे हैं");
+    if (t.owner !== t.from) return T("the asset owner does not match the sender", "asset का owner भेजने वाले से मेल नहीं खाता");
+    if (t.assetKind < 1 || t.assetKind > 4) return T("asset_kind must be between 1 and 4", "asset_kind 1 से 4 के बीच होना चाहिए");
   } else if (t.kind === 7) {
-    if (t.amount !== 0n || noTo || noRef || !noSafety || !noNew || !noG) return "asset transfer में अनावश्यक फ़ील्ड भरे हैं";
+    if (t.amount !== 0n || noTo || noRef || !noSafety || !noNew || !noG) return T("an asset transfer carries unnecessary fields", "asset transfer में अनावश्यक फ़ील्ड भरे हैं");
     if (t.owner !== t.from) return "only the owner may transfer this asset";
-    if (t.to === t.owner) return "नया मालिक मौजूदा मालिक से अलग होना चाहिए";
-    if (t.assetKind !== 0 || t.docHash !== ZERO32) return "asset_kind और doc_hash केवल registration में होते हैं";
+    if (t.to === t.owner) return T("the new owner must differ from the current owner", "नया मालिक मौजूदा मालिक से अलग होना चाहिए");
+    if (t.assetKind !== 0 || t.docHash !== ZERO32) return T("asset_kind and doc_hash belong only to a registration", "asset_kind और doc_hash केवल registration में होते हैं");
   } else {
-    if (!(t.amount === 0n && noRef && noNew && noG) || !noSafety) return "वापसी-रद्द में अनावश्यक फ़ील्ड भरे हैं";
-    if (t.to === t.from) return "अपनी वापसी रद्द करने के लिए खाता खाली छोड़िए";
+    if (!(t.amount === 0n && noRef && noNew && noG) || !noSafety) return T("a recovery-cancel carries unnecessary fields", "वापसी-रद्द में अनावश्यक फ़ील्ड भरे हैं");
+    if (t.to === t.from) return T("to cancel your own recovery, leave the account field empty", "अपनी वापसी रद्द करने के लिए खाता खाली छोड़िए");
   }
-  if (t.expiry !== 0n && h > t.expiry) return "लेन-देन की अवधि समाप्त";
-  if (S.retired.has(t.from)) return "यह पता वापसी के बाद बंद हो चुका है";
-  if ((t.kind === 0 || t.kind === 7) && S.retired.has(t.to)) return "पाने वाले का पता वापसी के बाद बंद हो चुका है";
-  if (t.kind === 4 && S.retired.has(t.newOwner)) return "नया पता वापसी के बाद बंद हो चुका है";
+  if (t.expiry !== 0n && h > t.expiry) return T("the transaction has expired", "लेन-देन की अवधि समाप्त");
+  if (S.retired.has(t.from)) return T("this address is retired after a recovery", "यह पता वापसी के बाद बंद हो चुका है");
+  if ((t.kind === 0 || t.kind === 7) && S.retired.has(t.to)) return T("the recipient's address is retired after a recovery", "पाने वाले का पता वापसी के बाद बंद हो चुका है");
+  if (t.kind === 4 && S.retired.has(t.newOwner)) return T("the new address is retired after a recovery", "नया पता वापसी के बाद बंद हो चुका है");
   const snd = cloneAcc(S.acc.get(t.from));
-  if (t.nonce !== snd.nonce) return "nonce गलत";
-  if (snd.nonce === U64MAX) return "nonce सीमा पर है";
-  if (S.burned + t.fee > U64MAX) return "जले हुए का कुल सीमा पार करता";
-  if (snd.bal < t.fee) return "बैलेंस कम है";
+  if (t.nonce !== snd.nonce) return T("wrong nonce", "nonce गलत");
+  if (snd.nonce === U64MAX) return T("nonce is at the limit", "nonce सीमा पर है");
+  if (S.burned + t.fee > U64MAX) return T("total burned overflows the limit", "जले हुए का कुल सीमा पार करता");
+  if (snd.bal < t.fee) return T("insufficient balance", "बैलेंस कम है");
   let held = false, target = null;
   if (t.kind === 0) {
     const required = t.amount + t.fee;
-    if (snd.bal < required) return "बैलेंस कम है";
+    if (snd.bal < required) return T("insufficient balance", "बैलेंस कम है");
     const rcv = cloneAcc(S.acc.get(t.to));
     const window = h / c.window, limited = snd.limit !== 0n;
     const spent = limited && snd.widx === window ? snd.wspent : 0n;
-    if (limited && (spent > snd.limit || t.amount > snd.limit - spent)) return "रोज़ की सीमा पार हो रही है";
+    if (limited && (spent > snd.limit || t.amount > snd.limit - spent)) return T("the daily limit would be exceeded", "रोज़ की सीमा पार हो रही है");
     held = snd.thr !== 0n && t.amount >= snd.thr;
-    if (held) { if (S.held.has(t.txid)) return "यह रुका हुआ ट्रांसफ़र पहले से है"; }
-    else if (t.amount > U64MAX - rcv.bal) return "पाने वाले का बैलेंस सीमा पार करता";
+    if (held) { if (S.held.has(t.txid)) return T("this held transfer already exists", "यह रुका हुआ ट्रांसफ़र पहले से है"); }
+    else if (t.amount > U64MAX - rcv.bal) return T("the recipient's balance would overflow the limit", "पाने वाले का बैलेंस सीमा पार करता");
     snd.bal -= required; snd.nonce += 1n;
     if (limited) { snd.widx = window; snd.wspent = spent + t.amount; }
     if (held) S.held.set(t.txid, { from: t.from, to: t.to, amount: t.amount, release: h + snd.hold });
@@ -266,12 +270,12 @@ function applyTx(S, c, t, h) {
     else { snd.limit = want.limit; snd.thr = want.thr; snd.hold = want.hold; snd.pend = { active: false, limit: 0n, thr: 0n, hold: 0n, ready: 0n }; if (want.limit === 0n) { snd.widx = 0n; snd.wspent = 0n; } }
   } else if (t.kind === 2) {
     const x = S.held.get(t.ref);
-    if (!x || x.from !== t.from) return "इस खाते का ऐसा कोई रुका हुआ ट्रांसफ़र नहीं है";
+    if (!x || x.from !== t.from) return T("this account has no such held transfer", "इस खाते का ऐसा कोई रुका हुआ ट्रांसफ़र नहीं है");
     const after = snd.bal - t.fee;
-    if (after > U64MAX - x.amount) return "वापसी पर बैलेंस सीमा पार करता";
+    if (after > U64MAX - x.amount) return T("the balance would overflow the limit on refund", "वापसी पर बैलेंस सीमा पार करता");
     snd.bal = after + x.amount; snd.nonce += 1n; S.held.delete(t.ref); target = x;
   } else if (t.kind === 3) {
-    if (snd.rec.active) return "पहले चल रही वापसी रद्द कीजिए";
+    if (snd.rec.active) return T("cancel the recovery already running first", "पहले चल रही वापसी रद्द कीजिए");
     snd.bal -= t.fee; snd.nonce += 1n;
     const same = snd.g.thr === t.gthr && (snd.offer !== ZERO20 ? snd.offer : snd.g.veto) === t.veto && snd.g.list.length === t.guardians.length && snd.g.list.every((v, i) => v === t.guardians[i]);
     if (gDefault(snd.g)) { installGuard(snd, t.guardians, t.gthr, t.veto); snd.pg = noPg(); }
@@ -279,10 +283,10 @@ function applyTx(S, c, t, h) {
     else snd.pg = { active: true, list: [...t.guardians], thr: t.gthr, veto: t.veto, ready: h + c.safetyDelay };
   } else if (t.kind === 4) {
     const pr0 = S.acc.get(t.to);
-    if (!pr0 || gDefault(pr0.g)) return "इस खाते के कोई guardian नहीं हैं";
+    if (!pr0 || gDefault(pr0.g)) return T("this account has no guardians", "इस खाते के कोई guardian नहीं हैं");
     const prot = cloneAcc(pr0);
-    if (!prot.g.list.includes(t.from)) return "भेजने वाला इस खाते का guardian नहीं है";
-    if (prot.rec.active) return "वापसी पहले से इंतज़ार में है";
+    if (!prot.g.list.includes(t.from)) return T("the sender is not a guardian of this account", "भेजने वाला इस खाते का guardian नहीं है");
+    if (prot.rec.active) return T("a recovery is already pending", "वापसी पहले से इंतज़ार में है");
     snd.bal -= t.fee; snd.nonce += 1n;
     prot.votes.set(t.from, { target: t.newOwner, height: h });
     let agree = 0n; for (const v of prot.votes.values()) if (v.target === t.newOwner) agree += 1n;
@@ -290,7 +294,7 @@ function applyTx(S, c, t, h) {
     S.acc.set(t.from, snd); S.acc.set(t.to, prot); S.burned += t.fee;
     return { held, target };
   } else if (t.kind === 6) {
-    if (!t.assetId || S.assets.has(t.assetId)) return "asset ID पहले से मौजूद है या निकला नहीं";
+    if (!t.assetId || S.assets.has(t.assetId)) return T("the asset ID already exists or could not be derived", "asset ID पहले से मौजूद है या निकला नहीं");
     snd.bal -= t.fee; snd.nonce += 1n;
     S.assets.set(t.assetId, { owner: t.owner, assetKind: t.assetKind, docHash: t.docHash, createdAt: h });
   } else if (t.kind === 7) {
@@ -302,28 +306,28 @@ function applyTx(S, c, t, h) {
     asset.owner = t.to;
   } else if (t.kind === 8) {
     const pr = S.acc.get(t.to);
-    if (!pr || pr.offer !== t.from) return "इस खाते ने आपको veto चाबी नहीं दी है";
-    if (pr.rec.active) return "वापसी के इंतज़ार में veto चाबी स्वीकार नहीं हो सकती";
+    if (!pr || pr.offer !== t.from) return T("this account has not offered you the veto key", "इस खाते ने आपको veto चाबी नहीं दी है");
+    if (pr.rec.active) return T("a veto key cannot be accepted while a recovery is pending", "वापसी के इंतज़ार में veto चाबी स्वीकार नहीं हो सकती");
     const prot = cloneAcc(pr);
     snd.bal -= t.fee; snd.nonce += 1n;
     prot.g.veto = t.from; prot.offer = ZERO20;
     S.acc.set(t.from, snd); S.acc.set(t.to, prot); S.burned += t.fee;
     return { held, target };
   } else if (t.to === ZERO20) {
-    if (snd.g.veto !== ZERO20) return "इस खाते की veto चाबी है: सिर्फ़ वही रद्द कर सकती है";
-    if (!snd.rec.active && snd.votes.size === 0) return "रद्द करने के लिए कोई वापसी नहीं है";
+    if (snd.g.veto !== ZERO20) return T("this account has a veto key: only it may cancel", "इस खाते की veto चाबी है: सिर्फ़ वही रद्द कर सकती है");
+    if (!snd.rec.active && snd.votes.size === 0) return T("no recovery to cancel", "रद्द करने के लिए कोई वापसी नहीं है");
     snd.bal -= t.fee; snd.nonce += 1n; snd.rec = noRec(); snd.votes = new Map();
   } else {
     const pr1 = S.acc.get(t.to);
-    if (!pr1) return "ऐसा कोई खाता नहीं है";
+    if (!pr1) return T("no such account", "ऐसा कोई खाता नहीं है");
     const prot = cloneAcc(pr1);
-    if (prot.g.veto !== t.from) return "भेजने वाला इस खाते की veto चाबी नहीं है";
-    if (!prot.rec.active && prot.votes.size === 0) return "रद्द करने के लिए कोई वापसी नहीं है";
+    if (prot.g.veto !== t.from) return T("the sender is not this account's veto key", "भेजने वाला इस खाते की veto चाबी नहीं है");
+    if (!prot.rec.active && prot.votes.size === 0) return T("no recovery to cancel", "रद्द करने के लिए कोई वापसी नहीं है");
     snd.bal -= t.fee; snd.nonce += 1n;
     if (prot.rec.active) { // v8.2 R2: an active recovery is postponed once; votes alone can still be cleared
-      if (prot.rec.postponed) return "veto पहले ही एक बार टाल चुका है";
+      if (prot.rec.postponed) return T("the veto has already been postponed once", "veto पहले ही एक बार टाल चुका है");
       const base = prot.rec.ready > h ? prot.rec.ready : h;
-      if (base > U64MAX - VETO_POSTPONE) return "veto टालने में overflow";
+      if (base > U64MAX - VETO_POSTPONE) return T("overflow while postponing the veto", "veto टालने में overflow");
       prot.rec = { active: true, target: prot.rec.target, ready: base + VETO_POSTPONE, postponed: true };
     } else prot.votes = new Map();
     S.acc.set(t.from, snd); S.acc.set(t.to, prot); S.burned += t.fee;
@@ -391,18 +395,18 @@ async function checkSig(t) {
 /* ---------- the verification itself ---------- */
 async function verifyChain(c) {
   const cats = {
-    link: { label: "ब्लॉकों की कड़ी (previous hash)", ok: 0, n: 0 },
-    hash: { label: "ब्लॉक hash", ok: 0, n: 0 },
-    txid: { label: "लेन-देन की ID", ok: 0, n: 0 },
-    bind: { label: "पते और public key का मेल", ok: 0, n: 0 },
-    sig: { label: "Ed25519 हस्ताक्षर", ok: 0, n: 0, unsup: 0 },
-    producer: { label: "producer हस्ताक्षर (block authorship)", ok: 0, n: 0, unsup: 0 },
-    rules: { label: "नियम (nonce, बैलेंस, फ़ीस, सीमा, रुकावट)", ok: 0, n: 0 },
-    root: { label: "state root (हर ब्लॉक के बाद)", ok: 0, n: 0 },
-    time: { label: "समय का क्रम", ok: 0, n: 0 },
+    link: { label: T("Block linkage (previous hash)", "ब्लॉकों की कड़ी (previous hash)"), ok: 0, n: 0 },
+    hash: { label: T("Block hash", "ब्लॉक hash"), ok: 0, n: 0 },
+    txid: { label: T("Transaction ID", "लेन-देन की ID"), ok: 0, n: 0 },
+    bind: { label: T("Address and public key match", "पते और public key का मेल"), ok: 0, n: 0 },
+    sig: { label: T("Ed25519 signature", "Ed25519 हस्ताक्षर"), ok: 0, n: 0, unsup: 0 },
+    producer: { label: T("producer signature (block authorship)", "producer हस्ताक्षर (block authorship)"), ok: 0, n: 0, unsup: 0 },
+    rules: { label: T("rules (nonce, balance, fee, limits, holds)", "नियम (nonce, बैलेंस, फ़ीस, सीमा, रुकावट)"), ok: 0, n: 0 },
+    root: { label: T("state root (after every block)", "state root (हर ब्लॉक के बाद)"), ok: 0, n: 0 },
+    time: { label: T("time order", "समय का क्रम"), ok: 0, n: 0 },
   };
   const fails = [];
-  const fail = (h, msg) => { if (fails.length < 40) fails.push((h === null ? "" : "ब्लॉक #" + h + ": ") + msg); };
+  const fail = (h, msg) => { if (fails.length < 40) fails.push((h === null ? "" : T("Block #", "ब्लॉक #") + h + ": ") + msg); };
   const tick = (k, good, h, msg) => { cats[k].n++; if (good) cats[k].ok++; else fail(h, msg); return good; };
 
   const S = { acc: new Map(), held: new Map(), assets: new Map(), retired: new Set(), burned: 0n };
@@ -410,7 +414,7 @@ async function verifyChain(c) {
   const genesisAddresses = new Set();
   const addHist = (addr, e) => { if (!history.has(addr)) history.set(addr, []); history.get(addr).push(e); };
   for (const g of c.genesis) {
-    if (genesisAddresses.has(g.address)) { fail(0, "genesis में एक ही पता दो बार है"); stateBroken = true; continue; }
+    if (genesisAddresses.has(g.address)) { fail(0, T("the same address appears twice in genesis", "genesis में एक ही पता दो बार है")); stateBroken = true; continue; }
     genesisAddresses.add(g.address);
     if (g.balance !== 0n) { const a = newAcc(); a.bal = g.balance; S.acc.set(g.address, a); }
   }
@@ -423,11 +427,11 @@ async function verifyChain(c) {
       const gc = ge.length === 2 ? toHex(await sha(cat(enc.encode("TAZVERA-GENESIS-V2"), enc.encode(c.chainId), new Uint8Array([0]), u32(b.version), ...ge.flatMap((g) => [hexToBytes(g.address), u64(g.balance)])))) : "";
       linkOk = b.prev === gc;
     } else linkOk = b.prev === c.blocks[i - 1].hash;
-    tick("link", linkOk, h, i === 0 ? "genesis का commitment (previous hash) genesis खातों से नहीं मिलता" : "previous hash पिछले ब्लॉक से नहीं मिलता");
-    if (b.height !== BigInt(i)) fail(h, "height क्रम में नहीं है");
-    if (b.version !== c.version || b.chainId !== c.chainId) fail(h, "ब्लॉक का version या chain ID अलग है");
-    tick("time", i === 0 ? b.ts === 0n : b.ts > c.blocks[i - 1].ts, h, "timestamp पिछले ब्लॉक से सख़्ती से बड़ा नहीं है");
-    if (b.txs.length > c.maxTxs) fail(h, "ब्लॉक में बहुत ज़्यादा लेन-देन हैं");
+    tick("link", linkOk, h, i === 0 ? T("genesis's commitment (previous hash) does not match the genesis accounts", "genesis का commitment (previous hash) genesis खातों से नहीं मिलता") : T("previous hash does not match the earlier block", "previous hash पिछले ब्लॉक से नहीं मिलता"));
+    if (b.height !== BigInt(i)) fail(h, T("height is out of order", "height क्रम में नहीं है"));
+    if (b.version !== c.version || b.chainId !== c.chainId) fail(h, T("the block's version or chain ID differs", "ब्लॉक का version या chain ID अलग है"));
+    tick("time", i === 0 ? b.ts === 0n : b.ts > c.blocks[i - 1].ts, h, T("timestamp is not strictly greater than the previous block's", "timestamp पिछले ब्लॉक से सख़्ती से बड़ा नहीं है"));
+    if (b.txs.length > c.maxTxs) fail(h, T("the block has too many transactions", "ब्लॉक में बहुत ज़्यादा लेन-देन हैं"));
 
     if (i > 0 && !stateBroken) {
       const be = beginBlock(S, b.height);
@@ -447,11 +451,11 @@ async function verifyChain(c) {
       if (t.kind === 7) t.assetId = t.ref;
       const id = toHex(await sha(cat(txSignable(t), hexToBytes(t.sig))));
       txids.push(hexToBytes(t.txid));
-      tick("txid", id === t.txid, h, where + ": txid लेन-देन की सामग्री से नहीं मिलता (डेटा बदला गया)");
+      tick("txid", id === t.txid, h, where + T(": txid does not derive from the transaction's content (data was altered)", ": txid लेन-देन की सामग्री से नहीं मिलता (डेटा बदला गया)"));
       const addr = toHex((await sha(hexToBytes(t.pubkey))).slice(0, 20));
-      tick("bind", addr === t.from, h, where + ": public key भेजने वाले के पते से नहीं मिलती");
+      tick("bind", addr === t.from, h, where + T(": the public key does not derive from the sender's address", ": public key भेजने वाले के पते से नहीं मिलती"));
       const s = await checkSig(t);
-      if (s === "unsupported") cats.sig.unsup++; else tick("sig", s === "ok", h, where + ": हस्ताक्षर गलत है");
+      if (s === "unsupported") cats.sig.unsup++; else tick("sig", s === "ok", h, where + T(": the signature is wrong", ": हस्ताक्षर गलत है"));
       if (stateBroken) { cats.rules.n++; continue; }
       const r = applyTx(S, c, t, b.height);
       tick("rules", typeof r !== "string", h, where + ": " + (typeof r === "string" ? r : ""));
@@ -470,18 +474,18 @@ async function verifyChain(c) {
     }
     if (!stateBroken) {
       const calc = await stateRoot(S);
-      tick("root", calc === b.root, h, "state root दोबारा चलाने पर नहीं मिलता");
+      tick("root", calc === b.root, h, T("state root does not match when recomputed", "state root दोबारा चलाने पर नहीं मिलता"));
       if (calc !== b.root) stateBroken = true;
-    } else { cats.root.n++; if (fails.length < 40 && !fails.some((m) => m.startsWith("state की जाँच"))) fails.push("state की जाँच रोक दी गई, क्योंकि ऊपर के किसी ब्लॉक में गड़बड़ी मिली"); }
+    } else { cats.root.n++; if (fails.length < 40 && !fails.some((m) => m.startsWith(T("state checks", "state की जाँच")))) fails.push(T("state checks were stopped because an error was found in an earlier block", "state की जाँच रोक दी गई, क्योंकि ऊपर के किसी ब्लॉक में गड़बड़ी मिली")); }
     const calcHash = toHex(await sha(cat(enc.encode("TAZVERA-BLOCK-V1"), u32(b.version), lp(b.chainId), u64(b.height), hexToBytes(b.prev),
       u64(b.ts), u64(BigInt(b.txs.length)), ...txids, hexToBytes(b.root))));
     const hasP = b.producer !== ZERO20, hasK = b.producerKey !== ZERO32, hasS = b.producerSig !== ZERO64;
     if (hasP || hasK || hasS) {
       cats.producer.n++;
       if (hasP && hasK && hasS) cats.producer.unsup++;   // present, but this page does not verify it yet
-      else fails.push("ब्लॉक #" + h + ": producer, public key और signature — तीनों एक साथ होने चाहिए");
+      else fails.push(T("Block #", "ब्लॉक #") + h + T(": producer, public key and signature must all be present together", ": producer, public key और signature — तीनों एक साथ होने चाहिए"));
     }
-    tick("hash", calcHash === b.hash, h, "ब्लॉक hash सामग्री से नहीं मिलता");
+    tick("hash", calcHash === b.hash, h, T("the block hash does not derive from the content", "ब्लॉक hash सामग्री से नहीं मिलता"));
   }
   return { cats, fails, S, history, stateBroken };
 }
@@ -493,95 +497,97 @@ function renderVerdict(c, r) {
   const anyFail = r.fails.length > 0; const sigsSkipped = r.cats.sig.unsup > 0;
   const producerSkipped = r.cats.producer.unsup > 0;   // v9: never claim a check this page does not do
   const v = el("div", "verdict " + (anyFail ? "bad" : (sigsSkipped || producerSkipped) ? "warn" : "ok"));
-  v.append(el("div", "big", anyFail ? "चेन में गड़बड़ी मिली" :
-    producerSkipped ? "hash और state सही, producer हस्ताक्षर जाँचे नहीं गए" :
-    sigsSkipped ? "hash और state सही, हस्ताक्षर जाँचे नहीं गए" : "चेन सही है"));
-  v.append(el("p", "", anyFail ? "फ़ाइल में कुछ बदला गया है या वह नियमों के अनुसार नहीं है। नीचे देखिए कहाँ।" :
-    sigsSkipped ? "इस ब्राउज़र में Ed25519 की जाँच उपलब्ध नहीं है। हस्ताक्षर किसी नए ब्राउज़र में जाँचिए।" :
-    producerSkipped ? "हर ब्लॉक का hash, हर state root और हर लेन-देन का हस्ताक्षर जाँचा गया। ब्लॉक पर लिखा producer हस्ताक्षर अभी यह पेज जाँचता नहीं — उसे node जाँचेगा।" :
-    "हर ब्लॉक का hash, हर state root और हर लेन-देन का हस्ताक्षर इस पेज ने खुद दोबारा जाँचा।"));
-  v.append(el("p", "muted", c.blocks.length + " ब्लॉक · " + c.blocks.reduce((a, b) => a + b.txs.length, 0) + " लेन-देन · chain ID: " + c.chainId));
+  v.append(el("div", "big", anyFail ? T("Problems found in the chain", "चेन में गड़बड़ी मिली") :
+    producerSkipped ? T("hash and state verify; producer signatures were not checked", "hash और state सही, producer हस्ताक्षर जाँचे नहीं गए") :
+    sigsSkipped ? T("hash and state verify; signatures were not checked", "hash और state सही, हस्ताक्षर जाँचे नहीं गए") : T("The chain verifies", "चेन सही है")));
+  v.append(el("p", "", anyFail ? T("Something in the file was changed or it does not follow the rules. See below for where.", "फ़ाइल में कुछ बदला गया है या वह नियमों के अनुसार नहीं है। नीचे देखिए कहाँ।") :
+    sigsSkipped ? T("Ed25519 verification is not available in this browser. Check the signatures in a newer browser.", "इस ब्राउज़र में Ed25519 की जाँच उपलब्ध नहीं है। हस्ताक्षर किसी नए ब्राउज़र में जाँचिए।") :
+    producerSkipped ? T("Every block hash, every state root and every transaction signature was checked. The producer signature written on each block is not checked by this page yet — the node will check it.", "हर ब्लॉक का hash, हर state root और हर लेन-देन का हस्ताक्षर जाँचा गया। ब्लॉक पर लिखा producer हस्ताक्षर अभी यह पेज जाँचता नहीं — उसे node जाँचेगा।") :
+    T("Every block hash, every state root and every transaction signature was re-checked by this page itself.", "हर ब्लॉक का hash, हर state root और हर लेन-देन का हस्ताक्षर इस पेज ने खुद दोबारा जाँचा।")));
+  v.append(el("p", "muted", c.blocks.length + T(" blocks · ", " ब्लॉक · ") + c.blocks.reduce((a, b) => a + b.txs.length, 0) + T(" transaction(s) · chain ID: ", " लेन-देन · chain ID: ") + c.chainId));
   box.append(v);
 
-  const p = el("div", "panel"); p.append(el("h2", "", "क्या-क्या जाँचा"));
+  const p = el("div", "panel"); p.append(el("h2", "", T("What was checked", "क्या-क्या जाँचा")));
   const ul = el("ul", "checks");
   for (const k of Object.keys(r.cats)) {
     const x = r.cats[k]; const li = el("li"); li.append(el("span", "", x.label));
     let txt, cls;
-    if (k === "sig" && x.unsup && !x.n) { txt = "उपलब्ध नहीं"; cls = "warn"; }
+    if (k === "sig" && x.unsup && !x.n) { txt = T("not available", "उपलब्ध नहीं"); cls = "warn"; }
     else { txt = x.ok + " / " + x.n; cls = x.ok === x.n ? "ok" : "bad"; }
     li.append(el("span", "tag " + cls, txt)); ul.append(li);
   }
   p.append(ul);
-  if (anyFail) { p.append(el("h2", "", "गड़बड़ियाँ")); const f = el("ul", "fails"); for (const m of r.fails) f.append(el("li", "", m)); p.append(f); }
+  if (anyFail) { p.append(el("h2", "", T("Problems", "गड़बड़ियाँ"))); const f = el("ul", "fails"); for (const m of r.fails) f.append(el("li", "", m)); p.append(f); }
   box.append(p);
 }
 
 function safetyText(limit, thr, hold) {
-  if (limit === 0n && thr === 0n) return "कोई सुरक्षा नियम नहीं";
+  if (limit === 0n && thr === 0n) return T("no safety rules", "कोई सुरक्षा नियम नहीं");
   const parts = [];
-  if (limit !== 0n) parts.push("रोज़ की सीमा " + fmt(limit));
-  if (thr !== 0n) parts.push(fmt(thr) + " या ज़्यादा की रकम " + hold + " ब्लॉक रुकती है");
+  if (limit !== 0n) parts.push(T("daily limit ", "रोज़ की सीमा ") + fmt(limit));
+  if (thr !== 0n) parts.push(fmt(thr) + T(" or more is held for ", " या ज़्यादा की रकम ") + hold + T(" blocks", " ब्लॉक रुकती है"));
   return parts.join(" · ");
 }
 
 // RWA: the registry as it stands at the end of the verified chain. The owner shown here is the CURRENT owner
 // (a transfer or an agreed recovery may have changed it); a transaction card shows the owner of that one transaction.
-const ASSET_KIND_TEXT = { 1: "ज़मीन", 2: "वाहन", 3: "इनवॉइस", 4: "अन्य" };
+const ASSET_KIND_TEXT = { 1: ["Land", "ज़मीन"], 2: ["Vehicle", "वाहन"], 3: ["Invoice", "इनवॉइस"], 4: ["Other", "अन्य"] };
+const assetKindText = (k) => { const p = ASSET_KIND_TEXT[k]; return p ? T(p[0], p[1]) : T("Invalid", "अमान्य"); };
 function assetRows(S) {
   return [...S.assets.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
-    .map(([id, a]) => ({ id, owner: a.owner, kind: a.assetKind, kindText: ASSET_KIND_TEXT[a.assetKind] || "अमान्य", docHash: a.docHash, createdAt: a.createdAt }));
+    .map(([id, a]) => ({ id, owner: a.owner, kind: a.assetKind, kindText: assetKindText(a.assetKind), docHash: a.docHash, createdAt: a.createdAt }));
 }
 function renderAssets(box, r) {
   const rows = assetRows(r.S);
   if (!rows.length) return;
-  box.append(el("h2", "", "Assets (" + rows.length + ") — मौजूदा मालिक"));
-  if (r.stateBroken) box.append(el("p", "note", "चेन में गड़बड़ी है, इसलिए यह सूची भरोसे लायक नहीं है।"));
+  box.append(el("h2", "", "Assets (" + rows.length + T(") — current owner", ") — मौजूदा मालिक")));
+  if (r.stateBroken) box.append(el("p", "note", T("the chain has problems, so this list is not trustworthy.", "चेन में गड़बड़ी है, इसलिए यह सूची भरोसे लायक नहीं है।")));
   for (const x of rows) {
     const d = el("div", "entry");
-    d.append(el("span", "num", x.kindText + " (" + x.kind + ") · ब्लॉक #" + x.createdAt + " पर दर्ज"));
-    d.append(el("span", "mono muted", "asset_id: " + x.id)); d.append(el("span", "mono muted", "मालिक (अभी): " + x.owner)); d.append(el("span", "mono muted", "doc_hash: " + x.docHash));
+    d.append(el("span", "num", x.kindText + " (" + x.kind + T(") · registered at block #", ") · ब्लॉक #") + x.createdAt + T("", " पर दर्ज")));
+    d.append(el("span", "mono muted", "asset_id: " + x.id)); d.append(el("span", "mono muted", T("owner (now): ", "मालिक (अभी): ") + x.owner)); d.append(el("span", "mono muted", "doc_hash: " + x.docHash));
     box.append(d);
   }
-  box.append(el("p", "note", "सिर्फ़ दस्तावेज़ का hash चेन पर है; यह कानूनी स्वामित्व का सबूत नहीं, चेन पर एक रिकॉर्ड है।"));
+  box.append(el("p", "note", T("only the document's hash is on the chain; this is a record on the chain, not proof of legal ownership.", "सिर्फ़ दस्तावेज़ का hash चेन पर है; यह कानूनी स्वामित्व का सबूत नहीं, चेन पर एक रिकॉर्ड है।")));
 }
 function renderAccounts(c, r) {
   $("accounts-panel").hidden = false; const box = $("accounts"); box.replaceChildren();
-  if (r.stateBroken) box.append(el("p", "note", "चेन में गड़बड़ी है, इसलिए नीचे के बैलेंस भरोसे लायक नहीं हैं।"));
+  if (r.stateBroken) box.append(el("p", "note", T("the chain has problems, so the balances below are not trustworthy.", "चेन में गड़बड़ी है, इसलिए नीचे के बैलेंस भरोसे लायक नहीं हैं।")));
   const rows = [...r.S.acc.entries()].sort((a, b) => (b[1].bal > a[1].bal ? 1 : b[1].bal < a[1].bal ? -1 : 0));
   for (const [addr, a] of rows) {
     const btn = el("button", "acct"); btn.type = "button";
     btn.append(el("span", "mono", addr)); btn.append(el("span", "num", fmt(a.bal) + " utzv"));
     if (hasSafetyExt(a)) {
-      btn.append(el("span", "note", "सुरक्षा: " + safetyText(a.limit, a.thr, a.hold)));
-      if (a.pend.active) btn.append(el("span", "note warnline", "इंतज़ार में बदलाव (ढीला करना): " + safetyText(a.pend.limit, a.pend.thr, a.pend.hold) + " · ब्लॉक #" + a.pend.ready + " से लागू"));
+      btn.append(el("span", "note", T("safety: ", "सुरक्षा: ") + safetyText(a.limit, a.thr, a.hold)));
+      if (a.pend.active) btn.append(el("span", "note warnline", T("pending change (loosening): ", "इंतज़ार में बदलाव (ढीला करना): ") + safetyText(a.pend.limit, a.pend.thr, a.pend.hold) + T(" · block #", " · ब्लॉक #") + a.pend.ready + T(" onwards", " से लागू")));
     }
     if (hasGuardExt(a)) {
-      btn.append(el("span", "note", "भरोसेमंद लोग: " + guardText(a.g)));
-      if (a.rec.active) btn.append(el("span", "note warnline", "वापसी इंतज़ार में → " + a.rec.target + " · ब्लॉक #" + a.rec.ready + " पर"));
+      btn.append(el("span", "note", T("guardians: ", "भरोसेमंद लोग: ") + guardText(a.g)));
+      if (a.rec.active) btn.append(el("span", "note warnline", T("recovery pending → ", "वापसी इंतज़ार में → ") + a.rec.target + T(" · block #", " · ब्लॉक #") + a.rec.ready + T("", " पर")));
     }
     btn.addEventListener("click", () => { $("stmt-input").value = addr; showStatement(addr); $("stmt-panel").scrollIntoView({ behavior: "smooth", block: "start" }); });
     box.append(btn);
   }
   if (r.S.held.size) {
-    box.append(el("h2", "", "रुकी हुई रकम (" + fmt(heldTotal(r.S)) + " utzv)"));
+    box.append(el("h2", "", T("held amounts (", "रुकी हुई रकम (") + fmt(heldTotal(r.S)) + " utzv)"));
     for (const [id, x] of [...r.S.held.entries()].sort()) {
-      const d = el("div", "entry"); d.append(el("span", "num", fmt(x.amount) + " utzv · ब्लॉक #" + x.release + " पर पहुँचेगी"));
-      d.append(el("span", "mono muted", "से: " + x.from)); d.append(el("span", "mono muted", "को: " + x.to)); d.append(el("span", "mono muted", "txid: " + id)); box.append(d);
+      const d = el("div", "entry"); d.append(el("span", "num", fmt(x.amount) + T(" utzv · arrives at block #", " utzv · ब्लॉक #") + x.release + T("", " पर पहुँचेगी")));
+      d.append(el("span", "mono muted", T("from: ", "से: ") + x.from)); d.append(el("span", "mono muted", T("to: ", "को: ") + x.to)); d.append(el("span", "mono muted", "txid: " + id)); box.append(d);
     }
   }
   renderAssets(box, r);
-  box.append(el("p", "note", "जले हुए (burn) कुल: " + fmt(r.S.burned) + " utzv"));
+  box.append(el("p", "note", T("total burned: ", "जले हुए (burn) कुल: ") + fmt(r.S.burned) + " utzv"));
 }
 
-const KIND_TEXT = { sent: "भेजा", received: "मिला", heldOut: "भेजा (रुका हुआ)", releasedIn: "मिला (रुकावट के बाद)", cancelled: "रुका हुआ ट्रांसफ़र रद्द, पैसा लौटा", refunded: "रुका हुआ ट्रांसफ़र वापस लौटा", safety: "सुरक्षा नियम बदले", guardians: "भरोसेमंद लोग (guardian) तय/बदले", voted: "किसी के खाते की वापसी पर वोट दिया", recCancelled: "वापसी रद्द की", vetoAccepted: "veto चाबी स्वीकार की", recMoved: "वापसी: खाते की रकम नए पते पर गई", recArrived: "वापसी: पुराने खाते से रकम आई", recDropped: "वापसी हुई पर रकम नहीं हिली (नया पता रकम नहीं रख सकता)" };
+const KIND_TEXT = { sent: ["Sent", "भेजा"], received: ["Received", "मिला"], heldOut: ["Sent (held)", "भेजा (रुका हुआ)"], releasedIn: ["Received (after hold)", "मिला (रुकावट के बाद)"], cancelled: ["Held transfer cancelled, funds returned", "रुका हुआ ट्रांसफ़़र रद्द, पैसा लौटा"], refunded: ["Held transfer refunded", "रुका हुआ ट्रांसफ़़र वापस लौटा"], safety: ["Safety rules changed", "सुरक्षा नियम बदले"], guardians: ["Guardians set/changed", "भरोसेमंद लोग (guardian) तय/बदले"], voted: ["Voted for this account's recovery", "किसी के खाते की वापसी पर वोट दिया"], recCancelled: ["Recovery cancelled", "वापसी रद्द की"], vetoAccepted: ["Veto key accepted", "veto चाबी स्वीकार की"], recMoved: ["Recovery: account funds moved to the new address", "वापसी: खाते की रकम नए पते पर गई"], recArrived: ["Recovery: funds arrived from the old account", "वापसी: पुराने खाते से रकम आई"], recDropped: ["Recovery happened but funds did not move (the new address cannot hold them)", "वापसी हुई पर रकम नहीं हिली (नया पता रकम नहीं रख सकता)"] };
+const kindText = (k) => { const p = KIND_TEXT[k]; return p ? T(p[0], p[1]) : k; };
 const NOAMT = new Set(["safety", "guardians", "voted", "recCancelled", "vetoAccepted"]);
-function guardText(g) { return (g.list.length ? g.thr + " / " + g.list.length + " भरोसेमंद लोग चाहिए" : "कोई guardian नहीं") + (g.veto !== ZERO20 ? " · veto चाबी: " + g.veto : ""); }
+function guardText(g) { return (g.list.length ? g.thr + " / " + g.list.length + T(" guardians required", " भरोसेमंद लोग चाहिए") : T("no guardians", "कोई guardian नहीं")) + (g.veto !== ZERO20 ? T(" · veto key: ", " · veto चाबी: ") + g.veto : ""); }
 function showStatement(raw) {
   const out = $("stmt-out"); out.replaceChildren();
   if (!current) return;
   const addr = String(raw).trim().toLowerCase().replace(/^0x/, "");
-  if (!isHex(addr, 40)) { out.append(el("p", "fails", "पता 40 अक्षरों का hex होना चाहिए (0-9, a-f)।")); return; }
+  if (!isHex(addr, 40)) { out.append(el("p", "fails", T("The address must be 40 hex characters (0-9, a-f).", "पता 40 अक्षरों का hex होना चाहिए (0-9, a-f)।"))); return; }
   const r = current.report; const a = r.S.acc.get(addr) || newAcc(); const hist = r.history.get(addr) || [];
   let rec = 0n, sent = 0n, fees = 0n, back = 0n, heldOut = 0n, heldIn = 0n, recIn = 0n, recOut = 0n;
   for (const e of hist) {
@@ -595,33 +601,33 @@ function showStatement(raw) {
   for (const x of r.S.held.values()) { if (x.from === addr) heldOut += x.amount; if (x.to === addr) heldIn += x.amount; }
   out.append(el("p", "mono", addr));
   const st = el("div", "stats");
-  const items = [["बैलेंस", fmt(a.bal) + " utzv"], ["भेजे गए लेन-देन (nonce)", a.nonce.toString()], ["कुल मिला", fmt(rec)], ["कुल भेजा", fmt(sent)], ["कुल फ़ीस", fmt(fees)]];
-  if (back) items.push(["रद्द/वापस हुआ", fmt(back)]);
-  if (heldOut) items.push(["रुका हुआ (भेजा)", fmt(heldOut)]);
-  if (heldIn) items.push(["रुका हुआ (आने वाला)", fmt(heldIn)]);
-  if (recIn) items.push(["वापसी से आया", fmt(recIn)]);
-  if (recOut) items.push(["वापसी में गया", fmt(recOut)]);
+  const items = [[T("Balance", "बैलेंस"), fmt(a.bal) + " utzv"], [T("Transfers sent (nonce)", "भेजे गए लेन-देन (nonce)"), a.nonce.toString()], [T("Total received", "कुल मिला"), fmt(rec)], [T("Total sent", "कुल भेजा"), fmt(sent)], [T("Total fees", "कुल फ़ीस"), fmt(fees)]];
+  if (back) items.push([T("Cancelled/refunded", "रद्द/वापस हुआ"), fmt(back)]);
+  if (heldOut) items.push([T("Held (sent)", "रुका हुआ (भेजा)"), fmt(heldOut)]);
+  if (heldIn) items.push([T("Held (incoming)", "रुका हुआ (आने वाला)"), fmt(heldIn)]);
+  if (recIn) items.push([T("Came from recovery", "वापसी से आया"), fmt(recIn)]);
+  if (recOut) items.push([T("Went into recovery", "वापसी में गया"), fmt(recOut)]);
   for (const [k, v] of items) { const s = el("div", "stat"); s.append(el("span", "", k)); s.append(el("b", "", v)); st.append(s); }
   out.append(st);
-  if (hasSafetyExt(a)) out.append(el("p", "note", "इस खाते की सुरक्षा: " + safetyText(a.limit, a.thr, a.hold) + (a.pend.active ? " · इंतज़ार में: " + safetyText(a.pend.limit, a.pend.thr, a.pend.hold) + " (ब्लॉक #" + a.pend.ready + " से)" : "")));
+  if (hasSafetyExt(a)) out.append(el("p", "note", T("this account's safety: ", "इस खाते की सुरक्षा: ") + safetyText(a.limit, a.thr, a.hold) + (a.pend.active ? T(" · pending: ", " · इंतज़ार में: ") + safetyText(a.pend.limit, a.pend.thr, a.pend.hold) + T(" (effective from block #", " (ब्लॉक #") + a.pend.ready + T(")", " से)") : "")));
   if (hasGuardExt(a)) {
-    let m = "इस खाते के guardian: " + guardText(a.g);
-    if (a.rec.active) m += " · वापसी इंतज़ार में: नया पता " + a.rec.target + " (ब्लॉक #" + a.rec.ready + " पर लागू)";
-    else if (a.votes.size) m += " · अब तक " + a.votes.size + " वोट";
-    if (a.pg.active) m += " · guardian बदलाव इंतज़ार में (ब्लॉक #" + a.pg.ready + " से): " + guardText(a.pg);
+    let m = T("this account's guardians: ", "इस खाते के guardian: ") + guardText(a.g);
+    if (a.rec.active) m += T(" · recovery pending: new address ", " · वापसी इंतज़ार में: नया पता ") + a.rec.target + T(" (effective from block #", " (ब्लॉक #") + a.rec.ready + T(")", " पर लागू)");
+    else if (a.votes.size) m += T(" · ", " · अब तक ") + a.votes.size + T(" votes so far", " वोट");
+    if (a.pg.active) m += T(" · guardian change pending (effective from block #", " · guardian बदलाव इंतज़ार में (ब्लॉक #") + a.pg.ready + T("): ", " से): ") + guardText(a.pg);
     out.append(el("p", "note", m));
   }
-  if (!hist.length) { out.append(el("p", "muted", "इस पते का कोई लेन-देन इस चेन में नहीं मिला।")); return; }
+  if (!hist.length) { out.append(el("p", "muted", T("No transactions found for this address in this chain.", "इस पते का कोई लेन-देन इस चेन में नहीं मिला।"))); return; }
   for (const e of hist) {
     const d = el("div", "entry"); const incoming = e.kind === "received" || e.kind === "releasedIn" || e.kind === "cancelled" || e.kind === "refunded" || e.kind === "recArrived";
-    const head = NOAMT.has(e.kind) ? KIND_TEXT[e.kind] : (incoming ? "+" : "−") + fmt(e.amount) + " utzv · " + KIND_TEXT[e.kind];
-    d.append(el("span", incoming ? "in" : "out", head + " · ब्लॉक #" + e.height + (e.fee ? " · फ़ीस " + fmt(e.fee) : "")));
+    const head = NOAMT.has(e.kind) ? kindText(e.kind) : (incoming ? "+" : "−") + fmt(e.amount) + " utzv · " + kindText(e.kind);
+    d.append(el("span", incoming ? "in" : "out", head + T(" · block #", " · ब्लॉक #") + e.height + (e.fee ? T(" · fee ", " · फ़ीस ") + fmt(e.fee) : "")));
     if (e.kind === "safety") d.append(el("span", "note", safetyText(e.limit, e.thr, e.hold)));
-    else if (e.kind === "guardians") d.append(el("span", "note", e.n ? e.thr + " / " + e.n + " भरोसेमंद लोग चाहिए" : "सभी guardian हटाने का अनुरोध"));
-    else if (e.kind === "voted") { d.append(el("span", "mono muted", "खाता: " + e.other)); d.append(el("span", "mono muted", "नया पता: " + e.newOwner)); }
-    else if (e.kind === "recCancelled") d.append(el("span", "note", e.other === ZERO20 ? "चल रही वापसी रोक दी गई" : "वापसी veto चाबी से रोकी गई · veto/खाता: " + e.other));
-    else if (e.kind === "assetSent") { d.append(el("span", "mono muted", "नया मालिक: " + e.other)); d.append(el("span", "mono muted", "Asset ID: " + e.assetId)); }
-    else d.append(el("span", "mono muted", (e.kind === "received" || e.kind === "releasedIn" || e.kind === "recArrived" ? "से: " : "को: ") + e.other));
+    else if (e.kind === "guardians") d.append(el("span", "note", e.n ? e.thr + " / " + e.n + T(" guardians required", " भरोसेमंद लोग चाहिए") : T("request to remove all guardians", "सभी guardian हटाने का अनुरोध")));
+    else if (e.kind === "voted") { d.append(el("span", "mono muted", T("account: ", "खाता: ") + e.other)); d.append(el("span", "mono muted", T("new address: ", "नया पता: ") + e.newOwner)); }
+    else if (e.kind === "recCancelled") d.append(el("span", "note", e.other === ZERO20 ? T("the running recovery was stopped", "चल रही वापसी रोक दी गई") : T("the recovery was stopped by the veto key · veto/account: ", "वापसी veto चाबी से रोकी गई · veto/खाता: ") + e.other));
+    else if (e.kind === "assetSent") { d.append(el("span", "mono muted", T("new owner: ", "नया मालिक: ") + e.other)); d.append(el("span", "mono muted", "Asset ID: " + e.assetId)); }
+    else d.append(el("span", "mono muted", (e.kind === "received" || e.kind === "releasedIn" || e.kind === "recArrived" ? T("from: ", "से: ") : T("to: ", "को: ")) + e.other));
     if (e.txid !== ZERO32) d.append(el("span", "mono muted", "txid: " + e.txid));
     out.append(d);
   }
@@ -630,39 +636,39 @@ function showStatement(raw) {
 let shown = 0; const PAGE = 100;
 function blockCard(b) {
   const d = el("details"); const s = el("summary");
-  s.append(el("span", "", "ब्लॉक #" + b.height + " · " + b.txs.length + " लेन-देन")); s.append(el("span", "mono muted", short(b.hash)));
+  s.append(el("span", "", T("Block #", "ब्लॉक #") + b.height + " · " + b.txs.length + T(" transaction(s)", " लेन-देन"))); s.append(el("span", "mono muted", short(b.hash)));
   d.append(s);
   const dl = el("dl");
   const add = (k, v, mono) => { dl.append(el("dt", "", k)); dl.append(el("dd", mono ? "mono" : "", v)); };
   add("hash", b.hash, true); add("previous hash", b.prev, true); add("state root", b.root, true);
-  add("समय", b.ts === 0n ? "genesis (0)" : new Date(Number(b.ts) * 1000).toLocaleString("hi-IN") + " (" + b.ts + ")");
+  add(T("Time", "समय"), b.ts === 0n ? "genesis (0)" : new Date(Number(b.ts) * 1000).toLocaleString(LANG === "hi" ? "hi-IN" : "en-IN") + " (" + b.ts + ")");
   for (const t of b.txs) {
-    const label = ["ट्रांसफ़र", "सुरक्षा नियम", "रुका ट्रांसफ़र रद्द", "guardian तय", "वापसी पर वोट", "वापसी रद्द", "Asset registration", "Asset transfer"][t.kind];
+    const label = [T("Transfer", "ट्रांसफ़र"), T("Safety rules", "सुरक्षा नियम"), T("Held transfer cancelled", "रुका ट्रांसफ़र रद्द"), T("Guardians set", "guardian तय"), T("Recovery vote", "वापसी पर वोट"), T("Recovery cancelled", "वापसी रद्द"), "Asset registration", "Asset transfer"][t.kind];
     add(label + " " + short(t.txid, 8), "", false);
-    const dd = dl.lastChild; dd.append(el("div", "mono", "से: " + t.from));
-    if (t.kind === 0) { dd.append(el("div", "mono", "को: " + t.to)); dd.append(el("div", "", fmt(t.amount) + " utzv · फ़ीस " + fmt(t.fee) + " · nonce " + t.nonce)); }
-    else if (t.kind === 1) dd.append(el("div", "", safetyText(t.limit, t.thr, t.hold) + " · फ़ीस " + fmt(t.fee) + " · nonce " + t.nonce));
-    else if (t.kind === 2) { dd.append(el("div", "mono", "रद्द: " + t.ref)); dd.append(el("div", "", "फ़ीस " + fmt(t.fee) + " · nonce " + t.nonce)); }
+    const dd = dl.lastChild; dd.append(el("div", "mono", T("from: ", "से: ") + t.from));
+    if (t.kind === 0) { dd.append(el("div", "mono", T("to: ", "को: ") + t.to)); dd.append(el("div", "", fmt(t.amount) + T(" utzv · fee ", " utzv · फ़ीस ") + fmt(t.fee) + " · nonce " + t.nonce)); }
+    else if (t.kind === 1) dd.append(el("div", "", safetyText(t.limit, t.thr, t.hold) + T(" · fee ", " · फ़ीस ") + fmt(t.fee) + " · nonce " + t.nonce));
+    else if (t.kind === 2) { dd.append(el("div", "mono", T("cancelled: ", "रद्द: ") + t.ref)); dd.append(el("div", "", T("fee ", "फ़ीस ") + fmt(t.fee) + " · nonce " + t.nonce)); }
     else {
-      if (t.kind === 3) dd.append(el("div", "", t.guardians.length ? t.gthr + " / " + t.guardians.length + " चाहिए: " + t.guardians.map((g) => short(g, 6)).join(", ") : "सभी guardian हटाना"));
-      if (t.kind === 4) { dd.append(el("div", "mono", "खाता: " + t.to)); dd.append(el("div", "mono", "नया पता: " + t.newOwner)); }
-      if (t.kind === 8) dd.append(el("div", "mono", "veto स्वीकार, खाता: " + t.to));
+      if (t.kind === 3) dd.append(el("div", "", t.guardians.length ? t.gthr + " / " + t.guardians.length + T(" required: ", " चाहिए: ") + t.guardians.map((g) => short(g, 6)).join(", ") : T("remove all guardians", "सभी guardian हटाना")));
+      if (t.kind === 4) { dd.append(el("div", "mono", T("account: ", "खाता: ") + t.to)); dd.append(el("div", "mono", T("new address: ", "नया पता: ") + t.newOwner)); }
+      if (t.kind === 8) dd.append(el("div", "mono", T("veto accepted, account: ", "veto स्वीकार, खाता: ") + t.to));
       if (t.kind === 6) {
-        const kinds = { 1: "ज़मीन", 2: "वाहन", 3: "इनवॉइस", 4: "अन्य" };
-        dd.append(el("div", "mono", "मालिक (owner): " + t.owner));
-        dd.append(el("div", "", "Asset kind: " + (kinds[t.assetKind] || "अमान्य") + " (" + t.assetKind + ")"));
+        const kinds = { 1: T("Land", "ज़मीन"), 2: T("Vehicle", "वाहन"), 3: T("Invoice", "इनवॉइस"), 4: T("Other", "अन्य") };
+        dd.append(el("div", "mono", T("owner: ", "मालिक (owner): ") + t.owner));
+        dd.append(el("div", "", "Asset kind: " + (kinds[t.assetKind] || T("Invalid", "अमान्य")) + " (" + t.assetKind + ")"));
         dd.append(el("div", "mono", "Document hash: " + t.docHash));
-        dd.append(el("div", "mono", "Asset ID: " + (t.assetId || "जाँच जारी")));
+        dd.append(el("div", "mono", "Asset ID: " + (t.assetId || T("computing", "जाँच जारी"))));
       }
       if (t.kind === 7) {
-        const kinds = { 0: "अज्ञात", 1: "ज़मीन", 2: "वाहन", 3: "इनवॉइस", 4: "अन्य" };
-        dd.append(el("div", "mono", "मौजूदा मालिक (owner): " + t.owner));
-        dd.append(el("div", "mono", "नया मालिक (to): " + t.to));
-        dd.append(el("div", "", "Asset kind: " + (kinds[t.assetKind] || "अमान्य") + " (" + t.assetKind + ")"));
+        const kinds = { 0: T("Unknown", "अज्ञात"), 1: T("Land", "ज़मीन"), 2: T("Vehicle", "वाहन"), 3: T("Invoice", "इनवॉइस"), 4: T("Other", "अन्य") };
+        dd.append(el("div", "mono", T("current owner: ", "मौजूदा मालिक (owner): ") + t.owner));
+        dd.append(el("div", "mono", T("new owner (to): ", "नया मालिक (to): ") + t.to));
+        dd.append(el("div", "", "Asset kind: " + (kinds[t.assetKind] || T("Invalid", "अमान्य")) + " (" + t.assetKind + ")"));
         dd.append(el("div", "mono", "Document hash: " + t.docHash));
         dd.append(el("div", "mono", "Asset ID: " + t.ref));
       }
-      dd.append(el("div", "", "फ़ीस " + fmt(t.fee) + " · nonce " + t.nonce));
+      dd.append(el("div", "", T("fee ", "फ़ीस ") + fmt(t.fee) + " · nonce " + t.nonce));
     }
   }
   d.append(dl); return d;
@@ -678,20 +684,20 @@ function renderBlocks(c, more) {
 function apiBlockCard(raw) {
   const d = el("details"), s = el("summary");
   const txs = Array.isArray(raw.transactions) ? raw.transactions : [];
-  s.append(el("span", "", "ब्लॉक #" + String(raw.height) + " · " + txs.length + " लेन-देन"));
+  s.append(el("span", "", T("Block #", "ब्लॉक #") + String(raw.height) + " · " + txs.length + T(" transaction(s)", " लेन-देन")));
   s.append(el("span", "mono muted", short(String(raw.hash || ""))));
   d.append(s);
   const dl = el("dl");
   const add = (k, v, mono = false) => { dl.append(el("dt", "", k)); dl.append(el("dd", mono ? "mono" : "", String(v ?? ""))); };
   add("hash", raw.hash || "", true); add("previous hash", raw.previous_hash || "", true);
   add("state root", raw.state_root || "", true);
-  add("समय", raw.timestamp === "0" ? "genesis (0)" : String(raw.timestamp || ""));
+  add(T("Time", "समय"), raw.timestamp === "0" ? "genesis (0)" : String(raw.timestamp || ""));
   for (const tx of txs) {
-    add("लेन-देन " + short(String(tx.txid || ""), 8), "", false);
+    add(T("Transaction ", "लेन-देन ") + short(String(tx.txid || ""), 8), "", false);
     const dd = dl.lastChild;
-    dd.append(el("div", "mono", "से: " + String(tx.from || "")));
-    if (tx.to) dd.append(el("div", "mono", "को: " + String(tx.to)));
-    if (tx.amount !== undefined) dd.append(el("div", "", String(tx.amount) + " utzv · फ़ीस " + String(tx.fee ?? "0")));
+    dd.append(el("div", "mono", T("from: ", "से: ") + String(tx.from || "")));
+    if (tx.to) dd.append(el("div", "mono", T("to: ", "को: ") + String(tx.to)));
+    if (tx.amount !== undefined) dd.append(el("div", "", String(tx.amount) + T(" utzv · fee ", " utzv · फ़ीस ") + String(tx.fee ?? "0")));
   }
   d.append(dl); return d;
 }
@@ -704,62 +710,66 @@ async function fetchLiveChain(baseUrl, fetcher = fetch) {
     return response.json();
   };
   const status = await get("/status");
-  need(status && status.chain_id === CHAIN_ID, "नोड का chain_id इस explorer से मेल नहीं खाता");
-  need(Number(status.protocol_version) === PROTOCOL_VERSION, "नोड का protocol version इस explorer से मेल नहीं खाता");
+  need(status && status.chain_id === CHAIN_ID, T("the node's chain_id does not match this explorer", "नोड का chain_id इस explorer से मेल नहीं खाता"));
+  need(Number(status.protocol_version) === PROTOCOL_VERSION, T("the node's protocol version does not match this explorer", "नोड का protocol version इस explorer से मेल नहीं खाता"));
   const height = dec(String(status.height), "node height");
-  need(height <= 100000n, "नोड की height अभी explorer की 100000-block सीमा से बड़ी है");
+  need(height <= 100000n, T("the node's height is above this explorer's 100000-block limit", "नोड की height अभी explorer की 100000-block सीमा से बड़ी है"));
   const blocks = [];
   for (let start = 0; start <= Number(height); start += 8) {
     const end = Math.min(Number(height), start + 7);
     const batch = await Promise.all(Array.from({ length: end - start + 1 }, (_, i) => get("/block/" + (start + i))));
     for (let i = 0; i < batch.length; i++) {
-      need(String(batch[i].height) === String(start + i), "नोड ने गलत block height लौटाई");
+      need(String(batch[i].height) === String(start + i), T("the node returned a wrong block height", "नोड ने गलत block height लौटाई"));
       blocks.push(batch[i]);
     }
   }
   return { status, blocks };
 }
 
+function renderLiveView(status, blocks, baseUrl) {
+  const label = $("node-status");
+  $("result").hidden = false;
+  const v = el("div", "verdict ok");
+  v.append(el("div", "big", T("Connected to a running node", "चलता हुआ नोड कनेक्ट है")));
+  v.append(el("p", "", "API: " + baseUrl + " · Chain: " + status.chain_id));
+  v.append(el("p", "", "Node-reported height: " + status.height + " · API blocks loaded: " + blocks.length));
+  $("result").replaceChildren(v);
+  $("accounts-panel").hidden = true; $("stmt-panel").hidden = true;
+  $("blocks-panel").hidden = false;
+  const box = $("blocks"); box.replaceChildren();
+  for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block));
+  $("btn-more").hidden = true;
+  const txCount = blocks.reduce((n, b) => n + (b.transactions || []).length, 0);
+  label.textContent = "LIVE API · height " + status.height + " · " + txCount + T(" transactions loaded. Live data comes from the API; the read-only API does not give genesis balances/params, so the export-file verifier's verdict does not apply to this view.", " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।");
+}
+
 async function showLiveNode(baseUrl) {
   const label = $("node-status");
-  label.textContent = "नोड से डेटा लिया जा रहा है…";
+  label.textContent = T("Fetching data from the node…", "नोड से डेटा लिया जा रहा है…");
   try {
     const live = await fetchLiveChain(baseUrl);
-    const { status, blocks } = live;
-    $("result").hidden = false;
-    const v = el("div", "verdict ok");
-    v.append(el("div", "big", "चलता हुआ नोड कनेक्ट है"));
-    v.append(el("p", "", "API: " + baseUrl + " · Chain: " + status.chain_id));
-    v.append(el("p", "", "Node-reported height: " + status.height + " · API blocks loaded: " + blocks.length));
-    $("result").replaceChildren(v);
-    $("accounts-panel").hidden = true; $("stmt-panel").hidden = true;
-    $("blocks-panel").hidden = false;
-    const box = $("blocks"); box.replaceChildren();
-    for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block));
-    $("btn-more").hidden = true;
-    const txCount = blocks.reduce((n, b) => n + (b.transactions || []).length, 0);
-    label.textContent = "LIVE API · height " + status.height + " · " + txCount + " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।";
-    window.__tazveraLiveSnapshot = { status, blocks };
+    renderLiveView(live.status, live.blocks, baseUrl);
+    window.__tazveraLiveSnapshot = { status: live.status, blocks: live.blocks, baseUrl };
   } catch (e) {
-    label.textContent = "नोड उपलब्ध नहीं: " + (e && e.message ? e.message : e) + " · सुरक्षित डेमो डेटा दिखाया जा रहा है।";
+    label.textContent = T("Node unavailable: ", "नोड उपलब्ध नहीं: ") + (e && e.message ? e.message : e) + T(" · showing the safe demo data.", " · सुरक्षित डेमो डेटा दिखाया जा रहा है।");
     window.__tazveraLiveSnapshot = null;
     await openChain($("demo-data").textContent);
   }
 }
 
 async function openChain(text) {
-  const result = $("result"); result.hidden = false; result.replaceChildren(el("p", "muted", "जाँच चल रही है…"));
+  const result = $("result"); result.hidden = false; result.replaceChildren(el("p", "muted", T("Verifying…", "जाँच चल रही है…")));
   for (const id of ["accounts-panel", "stmt-panel", "blocks-panel"]) $(id).hidden = true;
   current = null;
   try {
-    if (!(window.crypto && crypto.subtle)) throw new FormatError("यह ब्राउज़र SHA-256 (crypto.subtle) नहीं देता। https या localhost पर खोलिए।");
+    if (!(window.crypto && crypto.subtle)) throw new FormatError(T("This browser does not provide SHA-256 (crypto.subtle). Open the page over https or on localhost.", "यह ब्राउज़र SHA-256 (crypto.subtle) नहीं देता। https या localhost पर खोलिए।"));
     const chain = parseChain(text); const report = await verifyChain(chain);
     current = { chain, report };
     renderVerdict(chain, report); renderAccounts(chain, report); renderBlocks(chain, false);
     $("stmt-panel").hidden = false; $("stmt-out").replaceChildren(); $("stmt-input").value = "";
   } catch (e) {
-    const v = el("div", "verdict bad"); v.append(el("div", "big", "फ़ाइल जाँची नहीं जा सकी"));
-    v.append(el("p", "", e instanceof FormatError ? e.message : "अनपेक्षित गलती: " + (e && e.message ? e.message : e)));
+    const v = el("div", "verdict bad"); v.append(el("div", "big", T("The file could not be verified", "फ़ाइल जाँची नहीं जा सकी")));
+    v.append(el("p", "", e instanceof FormatError ? e.message : T("Unexpected error: ", "अनपेक्षित गलती: ") + (e && e.message ? e.message : e)));
     result.replaceChildren(v);
   }
 }
@@ -793,3 +803,24 @@ $("btn-tamper-safety").addEventListener("click", () => tamper("demo-safety"));
 $("stmt-form").addEventListener("submit", (ev) => { ev.preventDefault(); showStatement($("stmt-input").value); });
 $("btn-more").addEventListener("click", () => current && renderBlocks(current.chain, true));
 openChain($("demo-data").textContent);
+
+/* ---------- language switch: English is the default on every visit; the header buttons swap it ---------- */
+function applyLang() {
+  const hi = LANG === "hi";
+  document.documentElement.lang = hi ? "hi" : "en";
+  for (const n of document.querySelectorAll(".i18n-en")) n.hidden = hi;
+  for (const n of document.querySelectorAll(".i18n-hi")) n.hidden = !hi;
+  for (const n of document.querySelectorAll("[data-ph-en]")) n.setAttribute("placeholder", hi ? n.dataset.phHi : n.dataset.phEn);
+  for (const n of document.querySelectorAll("[data-aria-en]")) n.setAttribute("aria-label", hi ? n.dataset.ariaHi : n.dataset.ariaEn);
+  const en = $("lang-en"), hin = $("lang-hi");
+  if (en) en.setAttribute("aria-pressed", hi ? "false" : "true");
+  if (hin) hin.setAttribute("aria-pressed", hi ? "true" : "false");
+  const snap = window.__tazveraLiveSnapshot;
+  if (snap) renderLiveView(snap.status, snap.blocks, snap.baseUrl);
+  else if (current) {
+    renderVerdict(current.chain, current.report); renderAccounts(current.chain, current.report); renderBlocks(current.chain, false);
+    if ($("stmt-out").lastChild) showStatement($("stmt-input").value);
+  }
+}
+$("lang-en").addEventListener("click", () => { LANG = "en"; applyLang(); });
+$("lang-hi").addEventListener("click", () => { LANG = "hi"; applyLang(); });
