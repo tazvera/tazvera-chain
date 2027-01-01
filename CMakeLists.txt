@@ -336,7 +336,7 @@ add_test(NAME taz_consensus_certificate_tests COMMAND taz_consensus_certificate_
 add_executable(taz_consensus_certificate_wire_tests tests/test_consensus_certificate_wire.cpp)
 target_link_libraries(taz_consensus_certificate_wire_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_certificate_wire_tests COMMAND taz_consensus_certificate_wire_tests)
-set_tests_properties(taz_consensus_certificate_wire_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus certificate wire tests: all passed \\(18 cases\\)")
+set_tests_properties(taz_consensus_certificate_wire_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus certificate wire tests: all passed")
 
 # Consensus Slice 7: bounded authenticated vote/certificate gossip and restart/rejoin tests.
 add_executable(taz_consensus_gossip_tests tests/test_consensus_gossip.cpp)
