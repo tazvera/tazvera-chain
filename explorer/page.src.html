@@ -120,6 +120,8 @@ dt { font-size: 11.5px; text-transform: uppercase; letter-spacing: .06em; color:
 dd { margin: 0; min-width: 0; }
 .note { font-size: 13px; color: var(--muted); }
 .warnline { color: var(--warn); }
+.srcbadge { font: 500 11px var(--font-mono); letter-spacing: .07em; text-transform: uppercase; color: var(--muted);
+  border: 1px solid var(--line); border-radius: 999px; padding: 2px 9px; align-self: flex-start; width: max-content; }
 h2 + .entry { margin-top: 0; }
 @media (prefers-reduced-motion: no-preference) { button, .filebtn, .acct { transition: background-color .12s, border-color .12s, filter .12s; } }
 @media (max-width: 480px) {
@@ -181,6 +183,7 @@ header.brand .lang button[aria-pressed="true"] { border-color: var(--accent); co
       <button type="button" id="btn-tamper-recovery" class="danger"><span class="i18n-en">Tampered (recovery)</span><span class="i18n-hi" lang="hi" hidden>छेड़ी हुई (वापसी वाली)</span></button>
     </div>
     <p class="note"><span class="i18n-en">The demo chains carry temporary keys that were never saved anywhere. The "safety rules" demo shows a daily limit, held amounts, cancelling and delayed loosening. The "family recovery" demo shows guardians being set, one cancelled attempt, and — after the key is lost — the funds moving to a new address on votes from 2 guardians (it is long because of the 300-block wait). The "tampered" buttons change one amount (or, in the recovery demo, the new address) so you can watch the checks catch it.</span><span class="i18n-hi" lang="hi" hidden>डेमो चेन में अस्थायी कुंजियाँ हैं, जो कहीं सेव नहीं हुईं। "सुरक्षा नियमों वाली" डेमो में रोज़ की सीमा, रुकी हुई रकम, रद्द करना और देर से ढीला करना सब दिखता है। "परिवार से वापसी वाली" डेमो में भरोसेमंद लोग तय होना, एक रद्द की गई कोशिश, और खोई चाबी के बाद 2 लोगों के वोट से रकम का नए पते पर जाना दिखता है (300 ब्लॉक इंतज़ार के कारण यह लंबी है)। "छेड़ी हुई" बटन एक रकम (या वापसी वाली में नया पता) बदल देते हैं ताकि आप देख सकें कि जाँच उसे कैसे पकड़ती है।</span></p>
+    <p class="note"><span class="i18n-en">Every data view is labelled with its source: Demo (the built-in demo chain), Local (a node on this machine) or Live (a connected node).</span><span class="i18n-hi" lang="hi" hidden>हर डेटा व्यू पर उसका स्रोत लिखा होता है: डेमो (बिल्ट-इन डेमो चेन), लोकल (इसी मशीन का नोड) या लाइव (जुड़ा हुआ नोड)।</span></p>
   </section>
 
   <section id="result" hidden class="list" aria-live="polite"></section>
