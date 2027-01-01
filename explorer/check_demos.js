@@ -96,7 +96,7 @@ const report = (ok, label, detail) => {
   duplicate.genesis_balances[0].address = duplicate.genesis_balances[1].address;
   duplicate.genesis_balances[0].balance = "0";
   const duplicateReport = await api.verifyChain(api.parseChain(JSON.stringify(duplicate)));
-  assert(duplicateReport.stateBroken && duplicateReport.fails.some((x) => x.includes("एक ही पता")),
+  assert(duplicateReport.stateBroken && duplicateReport.fails.some((x) => x.includes("same address")),
     "शून्य balance वाले duplicate genesis पते मना");
 
   const asset = structuredClone(identityBase);
@@ -113,7 +113,7 @@ const report = (ok, label, detail) => {
   const card = api.blockCard(parsedAsset.blocks[1]);
   const cardText = JSON.stringify(card.children);
   assert(cardText.includes("Asset") && cardText.includes(raw.owner) &&
-    cardText.includes(raw.doc_hash) && cardText.includes("ज़मीन") && cardText.includes(assetTx.assetId),
+    cardText.includes(raw.doc_hash) && cardText.includes("Land") && cardText.includes(assetTx.assetId),
     "RegisterAsset explorer card में owner/kind/doc_hash दिखें");
 
   const assetTransfer = structuredClone(identityBase);
