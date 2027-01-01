@@ -271,9 +271,14 @@ void admission_07_forged_index_or_address_is_rejected() {
     forged_index.validator_address = network->validators[2].address;
     CHECK(!deliver(*network, 3, 1, forged_index, &why));
 
+    // A vote that claims an address other than its signer's must be refused. The address is not
+    // covered by the signed bytes, and sign_vote() would reset it to the signer's real address, so
+    // the mismatch is introduced after signing and the vote is delivered unchanged: the signature is
+    // still valid for validator 1, but the address field claims validator 2. The index/address
+    // binding in validate_vote is what has to catch this. Re-signing here would silently undo the
+    // forgery and turn the case into a plain valid vote, so it is deliberately not done.
     VoteMessage forged_address = make_vote(*network, 1);
     forged_address.validator_address = network->validators[2].address;
-    CHECK(sign_vote(forged_address, network->validators[1].seed));
     why.clear();
     CHECK(!deliver(*network, 3, 1, forged_address, &why));
     cleanup(*network);
