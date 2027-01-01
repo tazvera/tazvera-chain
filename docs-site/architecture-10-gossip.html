@@ -1,0 +1,912 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 10 of 100: gossip · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html" aria-current="page">Tazvera Chain — architecture, part 10 of 100: gossip</a></aside><article><h1 id="tazvera-chain-architecture-part-10-of-100-gossip">Tazvera Chain — architecture, part 10 of 100: gossip</h1>
+<p>This is the tenth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not
+a plan. Part 1 is the map; part 7 covers finality and the vote/certificate formats; part 8
+is the consensus loop; part 9 is the durable safety record; this part is the room called
+"gossip".</p>
+<p>Gossip is the part that decides which protocol-4 consensus messages a validator will
+believe, remember, and pass on. It is deliberately smaller than a networking stack: it
+takes an authenticated peer key from the caller, validates one vote or one commit
+certificate at a time, deduplicates by consensus slot, rejects equivocation, and guards
+relay loops. It does not perform the handshake, own a socket, decide consensus rounds, or
+write the safety file. The types are in <code>include/taz/consensus_gossip.hpp</code>; the
+implementation is <code>src/consensus_gossip.cpp</code>; the sender/receiver helpers are in the same
+file; the in-process tests are <code>tests/test_consensus_gossip.cpp</code>.</p>
+<p>The central rule is in the header comment: the cache is a <strong>bounded, per-process
+deduplication and relay-loop guard for one protocol-4 validator set</strong>, separate from
+protocol-3 peer state. It must be advanced/pruned by the caller only after the durable
+consensus store has advanced. The durable <code>DurableSafetyStore</code> remains the authority for
+what a validator may sign (part 9); the cache mirrors that floor on incoming gossip so a
+restarted node cannot accept an old-round vote or a conflicting committed block.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/consensus_gossip.hpp</code></td>
+<td><code>GossipDisposition</code>, <code>ConsensusGossipKind</code>, <code>ConsensusGossipMessage</code>, <code>ConsensusGossipCache</code>, the cache limits, <code>send_consensus_vote()</code>, <code>send_consensus_certificate()</code>, <code>receive_consensus_gossip()</code></td>
+</tr>
+<tr>
+<td><code>src/consensus_gossip.cpp</code></td>
+<td>the cache constructor and validity check, <code>authenticated_validator_index()</code>, <code>add_peer()</code>, vote/certificate key and digest helpers, <code>accept_vote()</code>, <code>accept_certificate()</code>, <code>should_forward_vote()</code>, <code>should_forward_certificate()</code>, <code>restore_safety_record()</code>, the send/receive helpers</td>
+</tr>
+<tr>
+<td><code>include/taz/net.hpp</code>, <code>src/net.cpp</code></td>
+<td>wire message types <code>kMsgConsensusVote = 10</code>, <code>kMsgConsensusCertificate = 11</code>, the size constants, 64 KiB wire-frame ceiling, <code>send_message()</code> / <code>recv_message()</code>, single-frame enforcement for consensus envelopes</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_vote.hpp</code>, <code>src/consensus_vote.cpp</code></td>
+<td><code>VoteMessage</code>, <code>VoteStep</code>, <code>kVoteEncodedSize = 234</code>, <code>encode_vote()</code>, <code>decode_vote()</code>, <code>validate_vote()</code>; the vote fields and signing rules belong to the earlier consensus part</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_certificate.hpp</code>, <code>src/consensus_certificate.cpp</code></td>
+<td><code>CommitCertificate</code>, <code>kCommitCertificateQuorum = 3</code>, header size 50, encoded range 752..986, <code>encode_commit_certificate()</code>, <code>decode_commit_certificate()</code>, <code>validate_commit_certificate()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_validator_set.hpp</code>, <code>src/consensus_validator_set.cpp</code></td>
+<td><code>ValidatorSetManifest</code>, <code>kProtocol4ValidatorCount = 4</code>, <code>validate_validator_set()</code>; the manifest has exactly four distinct equal-power entries</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_safety.hpp</code>, <code>src/consensus_safety.cpp</code></td>
+<td><code>ConsensusSafetyRecord</code>, <code>DurableSafetyStore</code>; the record fields read by <code>restore_safety_record()</code> belong to part 9</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_runtime.hpp</code>, <code>src/consensus_runtime.cpp</code></td>
+<td>where the cache is owned, restored, advanced, and used on inbound votes/certificates; <code>outbox()</code> builds the votes and certificates the node sends</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td><code>consensus_exchange</code>: a validator peer exchanges consensus messages using <code>outbox()</code> / <code>on_message()</code> and the generic <code>send_message()</code> / <code>recv_message()</code></td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_gossip.cpp</code></td>
+<td>eleven cases <code>g01</code>..<code>g11</code>; CMake expects the line <code>consensus gossip tests: all passed (11 cases)</code></td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_runtime.cpp</code></td>
+<td>runtime-level refusal checks adjacent to this part: outsider sender, wrong-sized garbage, non-block proposal, unknown type and a correctly signed vote for another chain</td>
+</tr>
+</tbody>
+</table>
+<p>Limits and wire constants:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Where used</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kMaxRememberedConsensusVotes</code></td>
+<td><code>4096</code></td>
+<td>maximum entries in <code>votes_</code>; a new vote at the limit is rejected</td>
+</tr>
+<tr>
+<td><code>kMaxRememberedCommitCertificates</code></td>
+<td><code>1024</code></td>
+<td>maximum entries in <code>certificates_</code>; a new certificate at the limit is rejected</td>
+</tr>
+<tr>
+<td><code>kMaxGossipPeersPerMessage</code></td>
+<td><code>64</code></td>
+<td>maximum peer public keys stored in one <code>SeenEntry::peers</code> set</td>
+</tr>
+<tr>
+<td><code>kMaxIgnoredConsensusMessagesPerRead</code></td>
+<td><code>32</code></td>
+<td>duplicates plus unrelated/unknown messages skipped by one <code>receive_consensus_gossip()</code> call</td>
+</tr>
+<tr>
+<td><code>kMaxVoteChainIdBytes</code></td>
+<td><code>50</code></td>
+<td>from <code>consensus_vote.hpp</code>; the cache constructor requires <code>chain_id.size() &lt;= 50</code></td>
+</tr>
+<tr>
+<td><code>kVoteEncodedSize</code> / <code>kMaxConsensusVoteMessageBytes</code></td>
+<td><code>234</code></td>
+<td>one canonical vote is exactly 234 bytes</td>
+</tr>
+<tr>
+<td><code>kMinConsensusCertificateMessageBytes</code></td>
+<td><code>752</code></td>
+<td>50-byte certificate header plus 3 votes</td>
+</tr>
+<tr>
+<td><code>kMaxConsensusCertificateMessageBytes</code></td>
+<td><code>986</code></td>
+<td>50-byte certificate header plus 4 votes</td>
+</tr>
+<tr>
+<td><code>kMaxConsensusVotesPerMessage</code> / <code>kMaxConsensusCertificatesPerMessage</code></td>
+<td><code>1</code> / <code>1</code></td>
+<td>declared in <code>net.hpp</code>; the send and receive functions enforce one item per message directly</td>
+</tr>
+<tr>
+<td><code>kMaxWireMessageBytes</code></td>
+<td><code>64 * 1024</code></td>
+<td>complete wire frame including the 4-byte length and 1-byte type</td>
+</tr>
+<tr>
+<td><code>kMaxPayloadBytes</code></td>
+<td><code>8 * 1024 * 1024</code></td>
+<td>general reassembled logical-payload cap; far above a consensus envelope</td>
+</tr>
+<tr>
+<td><code>kMsgConsensusVote</code></td>
+<td><code>10</code></td>
+<td>protocol-4 only: exactly one canonical vote</td>
+</tr>
+<tr>
+<td><code>kMsgConsensusCertificate</code></td>
+<td><code>11</code></td>
+<td>protocol-4 only: one three-or-four-vote certificate</td>
+</tr>
+</tbody>
+</table>
+<p><code>kMsgConsensusProposal = 12</code>, <code>kMsgConsensusEnd = 13</code>, and
+<code>kMaxConsensusProposalBytes = 1 MiB</code> exist in <code>net.hpp</code> and are handled by the runtime and
+node, not by <code>consensus_gossip.cpp</code>. The proposal is a block in export JSON; it has no
+gossip cache entry and no dedup slot here. The end marker is an empty message that closes
+one side's consensus batch on a node connection.</p>
+<h2 id="what-the-gossip-layer-owns">What the gossip layer owns</h2>
+<p>The layer owns four things:</p>
+<ol>
+<li>A <code>ConsensusGossipCache</code> for one chain ID, one genesis commitment and one fixed
+   protocol-4 validator set. It remembers accepted votes, accepted certificates, and the
+   block hash certified at each height it has seen.</li>
+<li>A deduplication decision at the consensus slot level: a vote is identified by
+   <code>(height, round, step, validator_index)</code> and a certificate by
+   <code>(height, round, block_hash)</code>.</li>
+<li>A relay-loop guard: the authenticated source peer is recorded on accept, and
+   <code>should_forward_*</code> returns true at most once for each target validator.</li>
+<li>Wire helpers that encode, send and receive one vote or one certificate per message,
+   including a bounded skip of duplicates and unknown message types on a dedicated
+   consensus stream.</li>
+</ol>
+<p>It does <strong>not</strong> own: the handshake that proves the authenticated peer key; the Ed25519
+signature or certificate threshold rules themselves (those are in <code>consensus_vote.cpp</code>
+and <code>consensus_certificate.cpp</code>); the durable safety record; the consensus state machine;
+the block proposal; the node's sync or peer loop; or the decision to advance a height or
+round. The caller supplies <code>authenticated_peer</code>, which the header says must come from
+<code>exchange_authenticated_hello</code> on the same connection. The cache checks that this peer key
+is in the validator set, but it does not verify how the caller obtained it.</p>
+<p>The cache is in memory only. It has no save/load file and no constructor that reads the
+safety file. On restart the caller must call <code>restore_safety_record()</code> with the loaded
+durable record before reading gossip. With a fresh cache and no restore, all maps start
+empty and the minimum position is height 0, round 0, not committed.</p>
+<h2 id="cache-state-and-construction">Cache state and construction</h2>
+<p><code>ConsensusGossipCache</code> stores:</p>
+<ul>
+<li><code>chain_id_</code>, <code>genesis_commitment_</code>, <code>validator_set_</code>: immutable copies of the
+  constructor arguments;</li>
+<li><code>valid_</code>: whether the constructor accepted the configuration;</li>
+<li><code>minimum_height_</code> (<code>0</code> initially), <code>minimum_round_</code> (<code>0</code> initially),
+  <code>minimum_height_committed_</code> (<code>false</code> initially): the floor copied from the last
+  restored durable record;</li>
+<li><code>mutable std::mutex mutex_</code>: guards the three maps;</li>
+<li><code>votes_</code>: <code>std::map&lt;VoteKey, SeenEntry&gt;</code> where
+  <code>VoteKey = std::tuple&lt;uint64_t, uint32_t, uint8_t, uint32_t&gt;</code> is
+  <code>(height, round, step, validator_index)</code>;</li>
+<li><code>certificates_</code>: <code>std::map&lt;CertificateKey, SeenEntry&gt;</code> where
+  <code>CertificateKey = std::tuple&lt;uint64_t, uint32_t, Hash32&gt;</code> is
+  <code>(height, round, block_hash)</code>;</li>
+<li><code>certified_blocks_</code>: <code>std::map&lt;uint64_t, Hash32&gt;</code>, height to the one certified block
+  hash observed at that height.</li>
+</ul>
+<p>Each <code>SeenEntry</code> holds <code>digest</code> (a <code>Hash32</code>) and <code>peers</code> (<code>std::set&lt;PubKey&gt;</code>), the set of
+authenticated validator public keys that have supplied this message. Storing public keys
+rather than caller-supplied labels means the loop guard uses the same identity that the
+handshake proved.</p>
+<p>The constructor sets:</p>
+<pre><code class="language-cpp">valid_ = !chain_id_.empty() &amp;&amp; chain_id_.size() &lt;= kMaxVoteChainIdBytes &amp;&amp;
+         validate_validator_set(validator_set_);
+</code></pre>
+<p>It performs no I/O and reports no error string. An invalid cache is not rejected at
+construction time; instead every cache operation that checks <code>valid_</code> later returns false
+with a message. <code>authenticated_validator_index()</code> returns false immediately when
+<code>!valid_</code>. The constructor checks the chain ID length against the vote chain-ID limit (50),
+not <code>CHAIN_ID</code> specifically; a different non-empty ID of at most 50 bytes is structurally
+valid, and the cache compares it to the chain ID inside each vote or certificate.</p>
+<p><code>validate_validator_set()</code> requires exactly four entries, non-zero addresses and public
+keys, each address equal to <code>address_from_pubkey(public_key)</code>, voting power exactly 1,
+and no duplicate address or public key. The manifest is kept by value; later mutation of
+the caller's manifest does not change the cache.</p>
+<p>Thread safety: <code>valid_</code> and the configuration fields never change after construction.
+<code>accept_vote()</code>, <code>accept_certificate()</code>, <code>should_forward_*()</code>, and the map update in
+<code>restore_safety_record()</code> use <code>std::lock_guard</code> on <code>mutex_</code>. Encoding and signature
+validation happen before the lock in the accept functions; the map lookup and mutation
+happen under the lock. The cache is one object per <code>ConsensusRuntime::Impl</code>; there is no
+global cache.</p>
+<h2 id="message-identity-slot-digest-and-peer-set">Message identity: slot, digest, and peer set</h2>
+<h3 id="vote-identity">Vote identity</h3>
+<p><code>vote_key_and_digest()</code> encodes the vote with <code>encode_vote()</code> and requires the encoded
+size to be exactly 234 bytes. It then sets:</p>
+<pre><code class="language-text">VoteKey = (vote.height, vote.round, uint8_t(vote.step), vote.validator_index)
+digest  = sha256(encoded 234-byte canonical vote)
+</code></pre>
+<p>The error if the encoder produces another size is
+<code>"vote message is not exactly 234 bytes"</code>. <code>encode_vote()</code> itself enforces the fixed
+canonical profile, including the step byte, nil/non-nil block hash rule, timestamps,
+validator address/index binding, and signature shape.</p>
+<p>A vote's slot is its <strong>signer's</strong> slot, not the relaying sender's. The vote carries
+<code>validator_index</code>, <code>validator_address</code>, and its own signature; <code>validate_vote()</code> checks
+all of them against the cache's validator set and chain/genesis. This is what lets
+validator B relay validator A's vote to C (case <code>g10</code>) while A's vote still occupies A's
+slot. Two different canonical votes in one slot are a conflict (equivocation), even if the
+same validator authored both and even if they arrive through different relay peers.</p>
+<h3 id="certificate-identity">Certificate identity</h3>
+<p><code>certificate_key_and_digest()</code> encodes the certificate with
+<code>encode_commit_certificate()</code>, requires the encoded size to be in <code>752..986</code>, and sets:</p>
+<pre><code class="language-text">CertificateKey = (certificate.height, certificate.round, certificate.block_hash)
+digest         = sha256(encoded certificate)
+</code></pre>
+<p>The size error is <code>"certificate message size is outside 752..986 bytes"</code>. The size range
+follows from the 50-byte header and the canonical 234-byte votes: three votes make 752
+bytes and four make 986 bytes. <code>encode_commit_certificate()</code> also requires height in
+<code>1..INT64_MAX</code>, round at most <code>INT32_MAX</code>, a non-zero block hash, three or four votes with
+distinct ascending validator indices, all <code>PRECOMMIT</code>, all non-nil, all at the
+certificate's height and round, all targeting the certificate's block hash, and each vote
+canonically encodable. <code>validate_commit_certificate()</code> additionally calls
+<code>validate_validator_set()</code> and verifies every containing vote with <code>validate_vote()</code>
+against the chain ID, genesis commitment and sorted validator keys.</p>
+<p>The vote's <code>digest</code> is compared on a duplicate lookup; a different digest in the same vote
+slot is rejected as a conflict. The certificate's <code>digest</code> is stored in its <code>SeenEntry</code>
+but <code>accept_certificate()</code> does <strong>not</strong> compare it on a duplicate lookup: the certificate
+identity is its <code>(height, round, block_hash)</code> key, and a same-key certificate is classified
+<code>Duplicate</code> after the peer reference is recorded. The height-wide safety check is separate:
+<code>certified_blocks_</code> maps each observed height to one block hash, and a valid certificate
+for a different hash at the same height is rejected as a safety violation.</p>
+<h3 id="dispositions">Dispositions</h3>
+<p><code>GossipDisposition</code> has three values:</p>
+<ul>
+<li><code>New</code>: the item was validated, was not already in the cache, was inserted, and (for the
+  wire reader) should be delivered to the caller.</li>
+<li><code>Duplicate</code>: an entry with the same key was already present; the new peer reference was
+  recorded (if allowed) and the item is not new.</li>
+<li><code>Rejected</code>: the item was refused, including any malformed, stale, conflicting, full or
+  unauthenticated case. Every accept function sets <code>disposition = Rejected</code> before it
+  begins, so a failure leaves <code>Rejected</code> even if the caller passed a previous value.</li>
+</ul>
+<p><code>ConsensusGossipKind</code> is <code>Vote</code> or <code>Certificate</code>. <code>ConsensusGossipMessage</code> carries the kind
+plus a <code>VoteMessage vote</code> and a <code>CommitCertificate certificate</code>; the unused field is
+default-initialized. <code>receive_consensus_gossip()</code> resets the whole <code>out</code> value and fills
+the matching field before returning <code>true</code>.</p>
+<h2 id="accept_vote-step-by-step"><code>accept_vote()</code> step by step</h2>
+<p>Signature:</p>
+<pre><code class="language-cpp">bool accept_vote(const VoteMessage&amp; vote,
+                 const PubKey&amp; authenticated_peer,
+                 GossipDisposition&amp; disposition,
+                 std::string* why = nullptr);
+</code></pre>
+<p>The function works in this order:</p>
+<ol>
+<li>Set <code>disposition = GossipDisposition::Rejected</code>.</li>
+<li>If <code>!valid_</code>, fail with <code>"consensus gossip cache is invalid"</code>.</li>
+<li>Find <code>authenticated_peer</code> in <code>validator_set_.validators</code>. If it is absent, fail with
+   <code>"authenticated peer is not in the protocol-4 validator set"</code>. The index found is
+   intentionally ignored: it identifies the sender for authorization, not the vote slot.</li>
+<li>Build the public-key list from the validator set, in manifest order, and call
+   <code>validate_vote(vote, chain_id_, genesis_commitment_, keys, why)</code>. That checks structural
+   rules, expected chain ID and genesis, validator membership, address binding, and the
+   Ed25519 signature. A vote whose own signature or contents fail is refused even if it
+   arrived from a valid validator.</li>
+<li>Compute <code>vote_key_and_digest()</code>; encoding or size failure is refused.</li>
+<li>Lock <code>mutex_</code>.</li>
+<li>Apply the durable floor and staleness check:</li>
+</ol>
+<p><code>text
+   vote.height &lt; minimum_height_
+   OR (vote.height == minimum_height_ AND
+       (minimum_height_committed_ OR vote.round &lt; minimum_round_))</code></p>
+<p>If true, fail with <code>"vote is stale or its height is already committed"</code>. This rejects
+   heights below the floor, every vote at a committed floor height, and votes below the
+   floor round at the floor height. A vote at the floor height in the floor round or later
+   is eligible.
+8. Look up <code>votes_.find(key)</code>:
+   - If present and <code>found-&gt;second.digest != digest</code>, fail with
+     <code>"conflicting vote for the same height, round, step, and validator"</code>.
+   - If present and the digest matches, call <code>add_peer(found-&gt;second,
+     authenticated_peer)</code>. If that fails, fail with
+     <code>"vote relay peer-reference limit reached"</code>. Otherwise set <code>disposition = Duplicate</code>
+     and return <code>true</code>.
+9. For a new slot, if <code>votes_.size() &gt;= kMaxRememberedConsensusVotes</code> (4096), fail with
+   <code>"vote deduplication cache is full; advance after durable finality"</code>.
+10. Build a new <code>SeenEntry</code> with <code>digest</code>, call <code>add_peer(entry, authenticated_peer)</code>, and
+    fail with <code>"vote relay peer-reference limit reached"</code> if that fails. Insert the entry
+    at <code>key</code>, set <code>disposition = New</code>, and return <code>true</code>.</p>
+<p><code>add_peer()</code> returns <code>true</code> if the peer is already in the entry's set (no change). If it is
+not present and the set already has <code>kMaxGossipPeersPerMessage</code> (64) entries, it returns
+<code>false</code>; otherwise it inserts the public key and returns <code>true</code>. Thus the source/relay
+set for one message is bounded at 64 public keys. With the fixed four-validator protocol-4
+set, at most four distinct validator keys can pass the membership check, so the 64 cap is
+not expected to bind in normal operation; the limit code exists and is exercised only by
+direct construction of cache state (the limit path itself is not exercised by the gossip
+tests read for this part).</p>
+<p>The source peer is always added on a new accept. That is why a message is never forwarded
+back to the peer that supplied it, and why a duplicate from that same peer does not add a
+second reference. A duplicate from a new validator adds that validator to the same
+entry's peer set (subject to the 64 cap) and returns <code>Duplicate</code>; it is not delivered as a
+new message by the wire reader.</p>
+<h2 id="accept_certificate-step-by-step"><code>accept_certificate()</code> step by step</h2>
+<p>Signature:</p>
+<pre><code class="language-cpp">bool accept_certificate(const CommitCertificate&amp; certificate,
+                        const PubKey&amp; authenticated_peer,
+                        GossipDisposition&amp; disposition,
+                        std::string* why = nullptr);
+</code></pre>
+<p>The order is:</p>
+<ol>
+<li>Set <code>disposition = Rejected</code>.</li>
+<li>If <code>!valid_</code>, fail with <code>"consensus gossip cache is invalid"</code>.</li>
+<li>Require <code>authenticated_peer</code> to be in the validator set, else fail with
+   <code>"authenticated peer is not in the protocol-4 validator set"</code>.</li>
+<li>Call <code>validate_commit_certificate(certificate, chain_id_, genesis_commitment_,
+   validator_set_, why)</code>. This revalidates the certificate shape and every contained
+   precommit vote against this cache's chain, genesis and validator set.</li>
+<li>Compute <code>certificate_key_and_digest()</code>; shape/size failure is refused.</li>
+<li>Lock <code>mutex_</code>.</li>
+<li>If <code>certificate.height &lt; minimum_height_</code>, fail with
+   <code>"stale certificate is below the durable committed-height floor"</code>. Notice this test is
+   strictly <strong>below</strong> the floor, not equal: at the floor height itself, a certificate is
+   still allowed if its block hash agrees with what is known. It does not reject a
+   certificate solely because the floor height is marked committed, and it does not reject
+   an earlier round at the floor height; this is what lets a node accept the committing
+   certificate for its recorded height after restart or after moving to a later round.</li>
+<li>Look up <code>certified_blocks_.find(certificate.height)</code>. If a hash is known for that height
+   and it differs from <code>certificate.block_hash</code>, fail with
+   <code>"conflicting valid certificates for the same height: safety violation"</code>. This catches
+   a certificate with a different <code>(height, round, block_hash)</code> key that would otherwise
+   look new.</li>
+<li>Look up <code>certificates_.find(key)</code>:</li>
+<li>If present, call <code>add_peer(found-&gt;second, authenticated_peer)</code>. If that fails, fail
+     with <code>"certificate relay peer-reference limit reached"</code>. Otherwise set
+     <code>disposition = Duplicate</code> and return <code>true</code>.</li>
+<li>For a new key, if <code>certificates_.size() &gt;= kMaxRememberedCommitCertificates</code> (1024),
+    fail with <code>"certificate deduplication cache is full; advance after durable finality"</code>.</li>
+<li>Build the <code>SeenEntry</code>, call <code>add_peer(entry, authenticated_peer)</code>, fail with
+    <code>"certificate relay peer-reference limit reached"</code> if that fails, insert into
+    <code>certificates_</code>, insert <code>certified_blocks_[certificate.height] =
+    certificate.block_hash</code>, set <code>disposition = New</code>, and return <code>true</code>.</li>
+</ol>
+<p>Two separate safety checks therefore protect heights. <code>certified_blocks_</code> remembers one
+block hash per height even across certificate cache entries and restore pruning. It is
+updated only on a <strong>new</strong> certificate entry or by <code>restore_safety_record()</code> when a
+committed marker is restored; a duplicate certificate with the same key does not change
+it. A certificate for the same height and same block hash but a different round has a
+different key and is accepted as <code>New</code> if the certificate itself validates and the cache
+has room; this permits a later or earlier round certificate for the same already-seen
+block. A certificate for the same height and a different block hash is refused at the
+height check regardless of round.</p>
+<h2 id="restore_safety_record-seeding-the-floor-from-durable-safety"><code>restore_safety_record()</code>: seeding the floor from durable safety</h2>
+<p>Signature:</p>
+<pre><code class="language-cpp">bool restore_safety_record(const ConsensusSafetyRecord&amp; record,
+                           std::string* why = nullptr);
+</code></pre>
+<p>The cache never reads the safety file itself. The caller loads the durable record (part 9)
+and passes it here. The function checks the record's binding and shape before acquiring
+the lock, then checks order and map consistency under the lock.</p>
+<p>Pre-lock validation, all reported as
+<code>"durable safety record does not match this gossip cache or has an invalid position"</code>:</p>
+<ul>
+<li><code>!valid_</code>;</li>
+<li><code>record.chain_id != chain_id_</code>;</li>
+<li><code>record.genesis_commitment != genesis_commitment_</code>;</li>
+<li><code>record.height == 0</code>;</li>
+<li><code>record.height &gt; INT64_MAX</code> (<code>std::numeric_limits&lt;int64_t&gt;::max()</code>);</li>
+<li><code>record.round &gt; INT32_MAX</code> (<code>std::numeric_limits&lt;int32_t&gt;::max()</code>);</li>
+<li><code>record.sequence == 0</code>.</li>
+</ul>
+<p>Committed-marker consistency, reported as
+<code>"durable committed-block marker is inconsistent"</code>:</p>
+<ul>
+<li>If <code>record.height_committed</code> is true: <code>record.commit_round &gt; record.round</code> or
+  <code>record.committed_block</code> is all zero bytes is invalid.</li>
+<li>If <code>record.height_committed</code> is false: <code>record.commit_round != 0</code> or
+  <code>record.committed_block</code> is not all zero bytes is invalid.</li>
+</ul>
+<p>Under the mutex, the ordering check is:</p>
+<pre><code class="language-text">record.height &lt; minimum_height_
+OR (record.height == minimum_height_ AND record.round &lt; minimum_round_)
+</code></pre>
+<p>If true, fail with <code>"durable safety record would move the gossip cache backward"</code>. This
+is the monotonicity rule: restore may hold the floor at the same position, advance its
+height, or advance its round at the same height, but may not move it backward.</p>
+<p>The existing <code>certified_blocks_</code> entries impose two more checks:</p>
+<ul>
+<li>If <code>record.height_committed</code> and <code>certified_blocks_</code> already has a hash for
+  <code>record.height</code> that differs from <code>record.committed_block</code>, fail with
+  <code>"durable safety record conflicts with a previously observed certificate"</code>.</li>
+<li>If <code>!record.height_committed</code> and <code>certified_blocks_</code> already has an entry for
+  <code>record.height</code>, fail with
+  <code>"durable safety record lost an already observed commit marker"</code>.</li>
+</ul>
+<p>Only after all checks pass does the function mutate state:</p>
+<ol>
+<li>Set <code>minimum_height_ = record.height</code>, <code>minimum_round_ = record.round</code>,
+   <code>minimum_height_committed_ = record.height_committed</code>.</li>
+<li>Erase from <code>votes_</code> every entry whose height is below the new floor, and every entry at
+   the new floor height when either the new floor is marked committed or the entry's round
+   is below the new floor round. This mirrors the staleness predicate in <code>accept_vote()</code>.</li>
+<li>Erase from <code>certificates_</code> every entry whose height is below the new floor height.
+   Same-height certificates are retained.</li>
+<li>Erase from <code>certified_blocks_</code> every height below the new floor height. Same-height
+   entries are retained.</li>
+<li>If <code>record.height_committed</code> is true, set <code>certified_blocks_[record.height] =
+   record.committed_block</code> (this may be a new height or the same block just checked).</li>
+</ol>
+<p>The cache does not store <code>record.sequence</code>, <code>record.commit_round</code>, locked blocks, or the
+vote/precommit copies in the safety record. It stores only the floor height, floor round,
+committed-height flag, and the committed block hash for that recorded height. A restored
+committed marker at height <code>H</code> causes <code>accept_vote()</code> to reject every vote at height <code>H</code>
+(and all lower heights), while <code>accept_certificate()</code> still accepts a valid certificate at
+height <code>H</code> for the same committed block and rejects one for another block. That is the
+restart/rejoin rule tested by <code>g09</code>: a restarted cache remembers the committed block hash
+even though its vote/certificate maps were freshly created.</p>
+<p><code>restore_safety_record()</code> may be called repeatedly as the durable record advances. It
+never clears entries above the new floor; those remain until their own height is pruned or
+the cache is replaced. It also has no erase-all operation; the intended order is restore
+immediately after loading the durable record and before reading gossip, and again only
+after the store advances.</p>
+<h2 id="forwarding-and-relay-loop-guard">Forwarding and relay-loop guard</h2>
+<p>Signatures:</p>
+<pre><code class="language-cpp">bool should_forward_vote(const VoteMessage&amp; vote, const PubKey&amp; target_peer);
+bool should_forward_certificate(const CommitCertificate&amp; certificate,
+                                const PubKey&amp; target_peer);
+</code></pre>
+<p>Both methods are <strong>state-changing queries</strong>, not just predicates: returning <code>true</code> records
+the target peer in the entry, so the same <code>(message, target)</code> cannot return <code>true</code> again.</p>
+<p>For a vote:</p>
+<ol>
+<li><code>target_peer</code> must be in the validator set; otherwise <code>false</code>.</li>
+<li>Encode the vote and compute its key/digest with <code>vote_key_and_digest()</code>; failure is
+   <code>false</code>.</li>
+<li>Under <code>mutex_</code>, find <code>votes_.find(key)</code>. It must exist and its stored digest must equal
+   the computed digest; otherwise <code>false</code>.</li>
+<li>If the entry's peer set already contains <code>target_peer</code>, return <code>false</code>.</li>
+<li>Otherwise call <code>add_peer(entry, target_peer)</code> and return its result. It returns <code>true</code>
+   and inserts the target unless the per-message peer limit is already reached, in which
+   case it returns <code>false</code> without inserting.</li>
+</ol>
+<p>For a certificate, the same steps use <code>certificate_key_and_digest()</code>, <code>certificates_</code>, and
+the certificate key. The certificate version does not compare the encoded digest against
+the stored digest, consistent with duplicate identity being the key; it only requires the
+key to exist. It does not check <code>certified_blocks_</code>, because the entry was validated when
+it was accepted.</p>
+<p>Consequences:</p>
+<ul>
+<li>The source peer was inserted by <code>accept_vote()</code> / <code>accept_certificate()</code>, so
+  <code>should_forward_*</code> returns <code>false</code> for the source: a message is never echoed to sender.</li>
+<li>A target that already received (or was recorded as receiving) the message returns
+  <code>false</code> forever in this cache lifetime: each message is forwarded at most once to each
+  target.</li>
+<li>The guard uses authenticated validator public keys and refuses non-validator targets.
+  It does not allow forwarding to an arbitrary peer or to a caller label.</li>
+<li>If the caller decides to send after <code>true</code> and the send fails, the target is already
+  marked seen; there is no rollback method. The cache cannot tell whether bytes reached the
+  peer, only that the target was reserved once.</li>
+<li>Because the cache is fresh after a restart, the peer-reference sets reset too; a
+  restarted node may send a message again to peers that already saw it before the restart.
+  This is intentional match for the design note that peer gossip is retransmitted after
+  reconnect; the receiving peers' own duplicate caches still suppress duplicate delivery.</li>
+<li><code>should_forward_*</code> does not call <code>validate_vote()</code> or
+  <code>validate_commit_certificate()</code>; it relies on the message already having been accepted
+  into the cache (and on encoding succeeding now). For a vote it also requires the exact
+  stored digest; for a certificate it only requires the key.</li>
+</ul>
+<h2 id="sending-consensus-votes-and-certificates">Sending consensus votes and certificates</h2>
+<p><code>send_consensus_vote()</code>:</p>
+<ol>
+<li>Encode with <code>encode_vote(vote, encoded, why)</code>. Failure returns false with the encoder's
+   error.</li>
+<li>Require <code>encoded.size() == kMaxConsensusVoteMessageBytes</code> (234); otherwise fail with
+   <code>"one vote per message: encoded vote must be exactly 234 bytes"</code>.</li>
+<li>Copy the bytes into a <code>std::string</code> payload and call
+   <code>send_message(transport, kMsgConsensusVote, payload, why, deadline)</code>.</li>
+</ol>
+<p><code>send_consensus_certificate()</code>:</p>
+<ol>
+<li>Encode with <code>encode_commit_certificate(certificate, encoded, why)</code>.</li>
+<li>Require <code>752 &lt;= encoded.size() &lt;= 986</code>; otherwise fail with
+   <code>"one certificate per message: encoded size must be 752..986 bytes"</code>.</li>
+<li>Copy the bytes and call <code>send_message(transport, kMsgConsensusCertificate, payload, why,
+   deadline)</code>.</li>
+</ol>
+<p>The send helpers perform no check that the sender is in the local validator set, no check
+that a vote belongs to this cache's chain/genesis, and no dedup lookup before sending. They
+are pure encoders plus transport calls. <code>Deadline</code> defaults to <code>no_deadline()</code>.</p>
+<p>Wire framing, applied by <code>net.cpp</code> to every message, is:</p>
+<pre><code class="language-text">u32 big-endian payload length | u8 message type | payload bytes
+</code></pre>
+<p><code>kMaxWireMessageBytes</code> caps the complete frame at <code>64 * 1024</code> bytes, so a logical payload
+at the wire ceiling is at most 65,531 bytes. A 234-byte vote and a 752..986-byte
+certificate are far below that and always travel as one legacy frame.</p>
+<p><code>send_message()</code> enforces <code>valid_consensus_payload_size()</code> before sending: type 10 requires
+exactly 234 bytes; type 11 requires 752..986 bytes. If a caller passes another size for
+these types, it returns false with <code>"consensus message size is outside its fixed limit"</code>.
+It also has special chunking machinery for large general payloads, but consensus
+envelopes are never large enough to trigger it. On the receive side, <code>read_frame()</code> in
+<code>recv_message()</code> performs the same size check before allocating the payload and shuts down
+the transport on a violation. <code>recv_message()</code> also explicitly rejects a chunked wrapper
+whose original type is <code>kMsgConsensusVote</code> or <code>kMsgConsensusCertificate</code> before and after
+reassembly, with <code>"consensus messages must not be chunked"</code>, so consensus envelopes cannot
+bypass the fixed limits through chunking. Those transport checks are the outer boundary;
+<code>receive_consensus_gossip()</code> repeats the size checks for callers that reach it through a
+transport implementation.</p>
+<h2 id="receiving-receive_consensus_gossip">Receiving: <code>receive_consensus_gossip()</code></h2>
+<p>Signature:</p>
+<pre><code class="language-cpp">bool receive_consensus_gossip(Transport&amp; transport,
+                              const PubKey&amp; authenticated_peer,
+                              ConsensusGossipCache&amp; cache,
+                              ConsensusGossipMessage&amp; out,
+                              GossipDisposition&amp; disposition,
+                              std::string* why = nullptr,
+                              Deadline deadline = no_deadline());
+</code></pre>
+<p>The function is intended for a dedicated protocol-4 consensus-gossip stream. The header
+says the authenticated peer key must come from <code>exchange_authenticated_hello</code> on that same
+connection, and that non-gossip and unknown message types are silently skipped while the
+legacy <code>recv_message()</code> and all protocol-3 call sites remain unchanged.</p>
+<p>It begins by clearing <code>*why</code> (if non-null), setting <code>disposition = Rejected</code>, and setting a
+local <code>ignored_messages = 0</code>. It then loops:</p>
+<ol>
+<li>Call <code>recv_message(transport, type, payload, why, deadline)</code>. Failure returns false with
+   the transport error. The same deadline is passed on each iteration; it is not an
+   infinite per-call reset.</li>
+<li>If <code>type == kMsgConsensusVote</code>:</li>
+<li>Require <code>payload.size() == 234</code>; otherwise fail with
+     <code>"vote message must be exactly 234 bytes"</code>.</li>
+<li>Copy the payload into bytes and <code>decode_vote(bytes, vote, why)</code>. A decode failure
+     returns false with the decoder error.</li>
+<li>Call <code>cache.accept_vote(vote, authenticated_peer, disposition, why)</code>. A false return
+     exits with that validation/cache error and <code>Rejected</code>.</li>
+<li>If <code>disposition == Duplicate</code>, increment <code>ignored_messages</code>; if it is now greater
+     than <code>kMaxIgnoredConsensusMessagesPerRead</code> (32), fail with
+     <code>"too many duplicate messages on the consensus gossip stream"</code>. Otherwise <code>continue</code>
+     to read the next frame. The duplicate is not placed in <code>out</code>.</li>
+<li>Otherwise (<code>New</code>) reset <code>out = ConsensusGossipMessage{}</code>, set
+     <code>out.kind = ConsensusGossipKind::Vote</code>, move the vote into <code>out.vote</code>, and return
+     <code>true</code>. <code>disposition</code> remains <code>New</code>.</li>
+<li>If <code>type == kMsgConsensusCertificate</code>:</li>
+<li>Require payload size in <code>752..986</code>; otherwise fail with
+     <code>"certificate message must be 752..986 bytes"</code>.</li>
+<li>Decode with <code>decode_commit_certificate()</code>.</li>
+<li>Call <code>cache.accept_certificate(certificate, authenticated_peer, disposition, why)</code>;
+     false exits as <code>Rejected</code>.</li>
+<li>If <code>Duplicate</code>, increment the same <code>ignored_messages</code> counter, fail with
+     <code>"too many duplicate messages on the consensus gossip stream"</code> when it exceeds 32,
+     otherwise continue.</li>
+<li>Otherwise reset <code>out</code>, set <code>out.kind = ConsensusGossipKind::Certificate</code>, move the
+     certificate into <code>out.certificate</code>, and return <code>true</code>.</li>
+<li>Any other message type is ignored, including unrelated legacy frame types and unknown
+   future types. It increments the same <code>ignored_messages</code> counter; when the count
+   exceeds 32, fail with
+   <code>"too many unrelated or unknown messages on the consensus gossip stream"</code>. Otherwise
+   loop to read again.</li>
+</ol>
+<p>The counter is one shared budget for the single call: duplicates and unknown/unrelated
+messages both consume it. Up to 32 such frames can be skipped without returning a message;
+the 33rd skipped frame fails the read. The counter is local, so the next call starts again
+at zero. A returned <code>New</code> vote or certificate ends the call immediately; the remaining
+bytes on the stream wait for the next call. A malformed envelope, a size violation, a
+signature or chain error, a conflicting slot, a stale message or a full cache fails the
+call and leaves <code>disposition == Rejected</code>; already-accepted entries are not rolled back.</p>
+<p><code>receive_consensus_gossip()</code> does not itself require <code>out</code> to be empty and does not check a
+message against a safety record; it delegates floor checks and conflict checks to
+<code>cache.accept_*</code>. It also does not require <code>authenticated_peer</code> to exist before the first
+frame is read: an invalid/unknown sender is detected when a vote or certificate reaches
+<code>accept_*</code>; if the sender sends only unknown or duplicate-skipped traffic, those frames are
+skipped under the ignored-message budget before any sender check is attempted.</p>
+<h2 id="how-the-runtime-and-node-use-the-cache">How the runtime and node use the cache</h2>
+<p>This section records the call sites in <code>src/consensus_runtime.cpp</code> and
+<code>tools/taznode/main.cpp</code>. It is important for readers to separate the lower-level gossip
+helpers from what the current node actually calls.</p>
+<h3 id="runtime-creation-and-restore">Runtime creation and restore</h3>
+<p><code>ConsensusRuntime::Impl::init()</code> checks that the chain is protocol-4, copies its validator
+set, sets <code>chain_id</code> from <code>CHAIN_ID</code>, records the genesis commitment and the local
+validator's address and index, validates the local key against the set, and creates:</p>
+<pre><code class="language-cpp">store = std::make_unique&lt;DurableSafetyStore&gt;(...);
+cache = std::make_unique&lt;ConsensusGossipCache&gt;(chain_id, genesis, set);
+</code></pre>
+<p>It then loads the durable store and, if the record height is 0, advances the record to
+<code>chain.height() + 1</code> at round 0. The cache itself is untouched by <code>init()</code> until a machine
+is rebuilt.</p>
+<p><code>Impl::rebuild_machine()</code> creates a <code>ConsensusStateMachine</code>, restores it from
+<code>store-&gt;record()</code>, and then calls <code>cache-&gt;restore_safety_record(store-&gt;record(),
+&amp;cache_why)</code>. If the machine restore fails or the cache restore fails, it logs the error,
+sets <code>stopped = true</code> and <code>aligned = false</code>, and returns. On success it sets
+<code>aligned = true</code> and replays the record's own prevote and precommit through
+<code>remember_vote()</code> if present, so local released votes are also in the gossip cache.</p>
+<p><code>remember_vote()</code> inserts a local vote into the runtime's <code>votes</code> map (bounded at
+<code>kMaxVotesPerHeight = 512</code> unless replacing an existing key) and calls
+<code>cache-&gt;accept_vote(vote, cfg.public_key, disposition, &amp;ignored)</code>, discarding the boolean
+and disposition. The local vote was produced by <code>cast_vote()</code> after <code>persist_vote()</code>
+succeeded, and the public key is the local validator key; the call seeds the cache with
+the validator's own vote and source reference.</p>
+<h3 id="round-advance-and-pruning">Round advance and pruning</h3>
+<p>When the state machine's round is ahead of the durable record, <code>step()</code> calls
+<code>store-&gt;advance_to(st.height, st.round, &amp;why)</code> and, on success, calls
+<code>cache-&gt;restore_safety_record(store-&gt;record(), &amp;cache_why)</code> to advance the cache floor and
+prune votes from older rounds at that height. The return value of the cache restore in
+that branch is discarded (<code>(void)</code>) and only the store failure is treated as stopping; the
+source does not branch on <code>cache_why</code> there (this path is recorded from source; whether a
+cache restore could fail after a successful store advance is not separately tested in the
+gossip tests read for this part).</p>
+<p>Height advance and commit reconciliation call <code>rebuild_machine()</code>, which restores the
+cache from the new durable record. <code>apply_commit()</code> itself does not call the cache: it
+marks the durable safety record committed, applies/finalizes the block in the chain, and
+persists the chain. The next reconcile step moves the record to the next height and
+rebuilds the machine/cache, so the cache's committed-height transition is driven by the
+reconcile path rather than inside <code>apply_commit()</code>.</p>
+<h3 id="inbound-vote-path">Inbound vote path</h3>
+<p><code>ConsensusRuntime::on_message()</code> first refuses if the runtime is not started, has stopped
+after a safety persistence failure, or the peer key is not in the chain's validator set
+(<code>"the peer is not one of the chain's validators"</code>). It dispatches vote, certificate and
+proposal types; unknown types fail with <code>"not a consensus message type"</code>. After a
+successful handler it calls <code>drive()</code>.</p>
+<p><code>Impl::on_vote(payload, peer, why)</code>:</p>
+<ol>
+<li>Copies payload bytes and <code>decode_vote()</code>s them.</li>
+<li>Reads the durable record. If <code>vote.height != rec.height</code>, returns <code>true</code> without using
+   the cache (old or future heights are not errors; peers resend what they have).</li>
+<li>If <code>rec.height_committed</code> is true or <code>vote.round &lt; rec.round</code>, returns <code>true</code> without
+   using the cache (old-round or already-committed gossip is ignored).</li>
+<li>Calls <code>cache-&gt;accept_vote(vote, peer, disposition, why)</code>. A false result fails the
+   message. If the result is <code>Duplicate</code>, returns <code>true</code> without storing or observing it.</li>
+<li>If <code>votes.size() &gt;= kMaxVotesPerHeight</code> (512) for a new item, fails with <code>"too many
+   votes for one height"</code>.</li>
+<li>Stores the vote in the runtime's per-height map, keyed by
+   <code>(round, step, validator_index)</code>, and if aligned and the vote is for the machine's
+   current round, calls <code>machine-&gt;observe_vote(vote, &amp;ignored)</code> (a refusal is logged but
+   not fatal). It logs the received prevote/precommit and returns <code>true</code>.</li>
+</ol>
+<p>Thus the runtime has an outer height/round filter from the durable record in addition to
+the cache's own floor filter. The cache still verifies signature/chain/genesis, updates
+the slot and source reference, and rejects conflicts with what it has already accepted.</p>
+<h3 id="inbound-certificate-path">Inbound certificate path</h3>
+<p><code>Impl::on_certificate(payload, peer, why)</code> decodes the certificate, calls
+<code>validate_commit_certificate(cert, chain_id, genesis, set, why)</code>, and reads the store
+record. It has a special <strong>tip certificate</strong> branch before the gossip cache:</p>
+<ul>
+<li>If <code>cert.height + 1 == rec.height</code>, or (<code>cert.height == chain.height()</code> and
+  <code>chain.height() &gt;= 1</code>), the certificate is for the chain tip. The runtime requires the
+  height to equal <code>chain.height()</code>, the chain to be non-empty, and the block hash to equal
+  the tip block's hash; otherwise it returns <code>true</code> (ignore). If the tip certificate is
+  already known, it returns <code>true</code>. Otherwise it calls <code>chain.finalize_tip(cert)</code>, fails
+  with <code>"certificate for the tip refused: ..."</code> on refusal, stores <code>last_cert</code>, optionally
+  persists the chain, logs, and returns <code>true</code>. This tip path does not call
+  <code>cache-&gt;accept_certificate()</code>.</li>
+</ul>
+<p>For all other certificates:</p>
+<ul>
+<li>If <code>cert.height != rec.height</code>, return <code>true</code> (older/newer heights belong to block
+  sync).</li>
+<li>If <code>rec.height_committed</code> and <code>chain.height() &gt;= rec.height</code>, return <code>true</code>.</li>
+<li>Call <code>cache-&gt;accept_certificate(cert, peer, disposition, why)</code>; false fails the message.</li>
+<li>If <code>disposition == Duplicate</code> and <code>pending_commit</code> is already set, return <code>true</code>. If it
+  is duplicate but <code>pending_commit</code> is empty, it stores the certificate in
+  <code>pending_commit</code> as below (the code only returns early when both conditions hold).</li>
+<li>Set <code>pending_commit = cert</code>, log height/round/block prefix, and return <code>true</code>.</li>
+</ul>
+<p>So the current-height non-tip certificate path uses the cache for validation, duplicate
+classification and conflict refusal; the tip-finality path is handled directly against the
+chain before the cache sees it.</p>
+<h3 id="what-taznode-actually-sends-and-receives">What <code>taznode</code> actually sends and receives</h3>
+<p><code>ConsensusRuntime::outbox()</code> builds a bounded batch for the current state: block bodies
+(current proposer's body first, then other stored bodies, each if encoded proposal text is
+at most 1 MiB), every vote in the runtime's current-height <code>votes</code> map (in map order), then
+<code>pending_commit</code> if present, then <code>last_cert</code> if present. It uses <code>encode_vote()</code> and
+<code>encode_commit_certificate()</code> and emits <code>kMsgConsensusProposal</code>, <code>kMsgConsensusVote</code>, and
+<code>kMsgConsensusCertificate</code> wire messages. It does not consult <code>should_forward_*</code> and does
+not use <code>send_consensus_vote()</code> / <code>send_consensus_certificate()</code>.</p>
+<p><code>tools/taznode/main.cpp</code> performs the handshake (with <code>exchange_authenticated_hello</code> in
+strict mode or optional-identity mode; <code>peer_key_proven</code> records whether a connection key
+was authenticated) and only sets <code>consensus_peer</code> when the runtime exists, the peer key is
+proven, and <code>consensus-&gt;is_validator(peer_key)</code> is true. For such a peer,
+<code>consensus_exchange()</code> runs after sync and transaction relay:</p>
+<ul>
+<li>A 10-second <code>phase_deadline</code> bounds the exchange.</li>
+<li><code>send_all()</code> sends every message from <code>consensus-&gt;outbox()</code> via generic
+  <code>send_message(sock, m.type, m.payload, &amp;net_err, phase_deadline)</code>, then sends
+  <code>kMsgConsensusEnd</code> with an empty payload. A send failure is logged and fails the
+  exchange.</li>
+<li><code>receive_all()</code> reads up to 256 frames via generic <code>recv_message()</code> until
+  <code>kMsgConsensusEnd</code>; each other frame is passed to <code>consensus-&gt;on_message(type, payload,
+  peer_key, consensus_clock(), &amp;why)</code> under a <code>std::shared_lock</code>/<code>unique_lock</code> on
+  <code>chain_lock</code>. A refusal logs <code>"consensus message refused"</code>, fails the exchange, and a
+  257th frame without end logs <code>"consensus peer sent too many messages"</code> and fails.</li>
+<li>The connector calls <code>send_all()</code> then <code>receive_all()</code> (<code>we_speak_first</code> true); the
+  accepter calls <code>receive_all()</code> then <code>send_all()</code>, so the two sides do not deadlock
+  waiting to send first.</li>
+</ul>
+<p>The dedicated helpers <code>send_consensus_vote()</code>, <code>send_consensus_certificate()</code>,
+<code>receive_consensus_gossip()</code>, <code>should_forward_vote()</code>, and
+<code>should_forward_certificate()</code> are not called by <code>tools/taznode/main.cpp</code> or by
+<code>ConsensusRuntime</code> on the current main revision read for this part. They are exercised by
+<code>tests/test_consensus_gossip.cpp</code> directly. In particular, the current node's relay is
+achieved by sending its current <code>outbox()</code> to each consensus peer on each exchange, while
+the cache guards inbound acceptance and duplicate classification through
+<code>on_vote()</code> / <code>on_certificate()</code>; the <code>should_forward_*</code> API is the lower-level loop guard
+for a future or alternate relay caller. This is an observation about the current call
+graph, not a claim that the helpers are dead code.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_consensus_gossip.cpp</code> builds a fixed four-validator manifest with keys sorted
+by address, signs votes with real Ed25519 keys, and uses real loopback sockets with
+<code>PlainTransport</code> for the wire cases. Its <code>main()</code> calls the eleven test functions and
+prints <code>consensus gossip tests: all passed (11 cases)</code> on success. CMake registers
+<code>taz_consensus_gossip_tests</code> with that exact regular expression.</p>
+<table>
+<thead>
+<tr>
+<th>Test</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>g01_vote_and_certificate_reach_two_authenticated_nodes</code></td>
+<td>A signed prevote travels from validator 0 to validator 1 through <code>send_consensus_vote()</code> / <code>receive_consensus_gossip()</code> and is <code>New</code>; a three-vote certificate travels the other way through <code>send_consensus_certificate()</code> and is <code>New</code>, with matching height and block hash</td>
+</tr>
+<tr>
+<td><code>g02_vote_must_match_authenticated_validator_identity</code></td>
+<td>The function name is historical (from the full-mesh rule). The body checks that a validly signed vote with the wrong genesis commitment is refused, a valid vote is <code>New</code>, and a vote claiming validator 1's index/address while carrying validator 0's signature is refused whether presented with validator 1's or validator 0's peer key</td>
+</tr>
+<tr>
+<td><code>g03_duplicate_and_looped_gossip_is_harmless</code></td>
+<td>Source peer is never a forward target; another validator target returns true once and then false; duplicate vote/certificate returns <code>Duplicate</code>; a restored floor at height 8 makes the old height-7 vote and certificate stale</td>
+</tr>
+<tr>
+<td><code>g04_conflicting_vote_slot_and_conflicting_certificate_are_rejected</code></td>
+<td>A second prevote with the same <code>(height 7, round 2, step Prevote, validator 0)</code> but a different block hash is rejected as a vote-slot conflict; a certificate at the same height/round for block <code>0x52</code> is rejected because block <code>0x51</code> was already certified at height 7</td>
+</tr>
+<tr>
+<td><code>g05_malformed_and_oversized_network_payloads_are_rejected</code></td>
+<td>A 234-byte frame of <code>'x'</code> fails decoding; a 235-byte vote frame is rejected at the transport size check; a 987-byte certificate frame is rejected at the transport size check</td>
+</tr>
+<tr>
+<td><code>g06_unknown_message_type_is_silently_skipped_on_consensus_stream</code></td>
+<td>A frame with unknown type 200 followed by a valid vote is skipped; the vote is then delivered with <code>New</code></td>
+</tr>
+<tr>
+<td><code>g07_restart_reloads_safety_position_and_rejoins_without_old_round</code></td>
+<td>Writes a durable safety record at height 8, round 4 with a stored prevote; restarts the <code>DurableSafetyStore</code> and <code>ConsensusStateMachine</code>; restores the gossip cache from the record; a vote at round 3 is rejected and a vote at round 4 is received as <code>New</code> over a real loopback socket</td>
+</tr>
+<tr>
+<td><code>g08_duplicate_wire_message_is_skipped_before_next_new_vote</code></td>
+<td>Two identical vote frames followed by a prevote for the next step: the first call returns the first new vote, the duplicate is skipped internally, and the second call returns the precommit; the same duplicate-then-new sequence is checked for certificates at heights 7 and 8</td>
+</tr>
+<tr>
+<td><code>g09_committed_block_survives_gossip_cache_restart</code></td>
+<td>Restores a committed record at height 8, round 4, commit round 3, block <code>0x52</code>; a valid certificate for that same block at height 8/round 3 is <code>New</code>; a certificate for block <code>0x53</code> at height 8/round 3 is refused; every vote at height 8 is refused because the floor height is committed</td>
+</tr>
+<tr>
+<td><code>g10_half_mesh_relays_a_vote_through_a_middle_validator</code></td>
+<td>Validator B accepts A's vote as <code>New</code>, never forwards it back to A, forwards it to C once; C receives the vote over loopback with B's peer key and records it in signer A's slot; a duplicate from B or A is <code>Duplicate</code>; B's own prevote is a different slot and <code>New</code>; a conflicting vote by A from B is refused; C will not forward A's vote back to source B</td>
+</tr>
+<tr>
+<td><code>g11_sender_that_is_not_a_validator_is_refused</code></td>
+<td>A stranger key is refused for <code>accept_vote</code>, <code>accept_certificate</code>, <code>should_forward_vote</code> and <code>should_forward_certificate</code>, and over loopback <code>receive_consensus_gossip</code> returns false; the refused vote was not recorded, so the same vote from a real validator is still <code>New</code></td>
+</tr>
+</tbody>
+</table>
+<p>Adjacent runtime tests in <code>tests/test_consensus_runtime.cpp</code> exercise the
+<code>ConsensusRuntime</code> side: an outsider peer is refused before the cache; a 234-zero-byte
+vote and an 800-byte <code>0x01</code> certificate are refused by decoding/validation; an unknown
+message type is refused by <code>on_message()</code>; and a validly signed vote for another chain is
+refused. The runtime integration tests also exercise normal four-validator consensus and
+restart through <code>outbox()</code> and <code>on_message()</code>.</p>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>The vote envelope's exact field layout, signing bytes and signature rules:
+  <code>consensus_vote.cpp</code>, covered by the vote/consensus part.</li>
+<li>The commit certificate's exact 50-byte header layout, quorum arithmetic, vote ordering
+  and validation against the validator set: <code>consensus_certificate.cpp</code>.</li>
+<li>Validator-set encoding, the genesis commitment binding, and the fixed four-validator
+  assumption: <code>consensus_validator_set.cpp</code> and the chain/genesis parts.</li>
+<li>The durable safety file format, atomic replace, lock sidecar and the state machine's
+  voting rules: part 9 (safety) and the consensus part.</li>
+<li>The handshake, authenticated hello exchange, connection authentication transcript,
+  rate limits, TLS transport, and peer-session lifecycle: the network/node parts.</li>
+<li>Block proposals, <code>kMsgConsensusEnd</code>, the node's sync/relay exchange loop, and the
+  <code>outbox()</code> contents beyond their use of gossip messages: the consensus runtime and node
+  parts.</li>
+<li><code>durable</code> persistence of the gossip cache itself: it has none; the durable safety store
+  is the authority and is restored into the cache.</li>
+</ul>
+<h2 id="observations-from-the-code-read-for-this-part">Observations from the code read for this part</h2>
+<p>These are recorded from the source rather than assumed design intent:</p>
+<ul>
+<li><strong>Current node path versus helper API:</strong> as noted above, <code>tools/taznode/main.cpp</code> sends
+  <code>outbox()</code> batched messages with <code>send_message()</code> and receives all frame types through
+  <code>recv_message()</code> / <code>on_message()</code>. It does not call <code>receive_consensus_gossip()</code> or the
+  <code>should_forward_*</code> functions. Those functions are covered by the gossip unit tests but
+  are not the path that moves bytes between real <code>taznode</code> consensus processes on this
+  revision. The unit tests are therefore the evidence for the dedicated stream reader's
+  skip/limit behavior (and <code>g05</code>/<code>g06</code>/<code>g08</code> in particular), not a node-process integration
+  test for that reader.</li>
+<li><strong>Certificate duplicate digest:</strong> the digest of a certificate is computed and stored,
+  but duplicate classification uses the <code>(height, round, block_hash)</code> key only. A
+  differently encoded certificate for the same key is treated as a duplicate; a
+  different-block certificate at the same height is rejected by the
+  <code>certified_blocks_</code> safety check. This is not contradicted by the tests read here, but
+  the exact same-key/different-bytes case is not exercised by <code>test_consensus_gossip.cpp</code>
+  (recorded from source, not verified by a test).</li>
+<li><strong>Full-cache and 64-peer paths:</strong> no test in <code>test_consensus_gossip.cpp</code> fills <code>votes_</code>
+  to 4096, <code>certificates_</code> to 1024, or one <code>SeenEntry::peers</code> set to 64; the error strings
+  and boundaries are recorded from the source. With the mandated four-validator manifest,
+  at most four distinct validator keys can pass membership checks, so the 64-peer limit is
+  not reachable through normally validated peers.</li>
+<li><strong>Cache restore errors in the runtime:</strong> <code>rebuild_machine()</code> checks the return of
+  <code>cache-&gt;restore_safety_record()</code> and stops/unaligns on failure, while the round-advance
+  branch in <code>step()</code> calls <code>restore_safety_record()</code> and discards its boolean and error
+  text (<code>(void)cache-&gt;restore_safety_record(store-&gt;record(), &amp;cache_why)</code>). The source
+  therefore does not treat a cache-restore failure in that branch as a stop condition; the
+  branch is reached only after <code>store-&gt;advance_to()</code> succeeded. Its failure behavior is
+  not covered by a dedicated test in the gossip test file (recorded from source, not
+  verified by test).</li>
+<li><strong><code>restore_safety_record()</code> does not copy <code>sequence</code> or <code>commit_round</code>:</strong> they are checked
+  for record validity (<code>sequence != 0</code>; <code>commit_round &lt;= round</code> when committed;
+  <code>commit_round == 0</code> when not), but the cache's only persistent state is the floor
+  height/round/committed flag and the committed block hash at the floor height. A restore
+  at the same height and round with a different committed hash is caught by the
+  <code>certified_blocks_</code> conflict check if a marker is already known, and otherwise replaces
+  the marker only when <code>record.height_committed</code> is true.</li>
+<li><strong>Tip certificate branch bypasses the cache:</strong> <code>Impl::on_certificate()</code> handles a
+  certificate for the tip (or <code>cert.height + 1 == rec.height</code>) directly against
+  <code>Chain::finalize_tip()</code> before calling <code>cache-&gt;accept_certificate()</code>. The cache's
+  certified-block check therefore applies to the current-height commit certificate path,
+  not to every certificate that reaches the runtime. This is visible in the source and is
+  not a separate gossip test case (not verified by a gossip unit test).</li>
+<li><strong>The test file has eleven functions but the original Slice 7 feature was followed by
+  Slice 7b changes:</strong> <code>g10</code> and <code>g11</code> cover relayed votes and non-validator senders; <code>g02</code>
+  retains its old function name from the earlier full-mesh test while its body checks the
+  later rule (the sender must be a validator, the signer need not be the sender), and
+  <code>g09</code>/<code>g03</code> pin restart/floor behavior added after the initial implementation. The
+  CMake expected string counts eleven cases, matching the eleven functions called by
+  <code>main()</code>.</li>
+</ul></article></div></body></html>
