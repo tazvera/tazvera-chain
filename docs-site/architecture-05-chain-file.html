@@ -1,0 +1,815 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 5 of 100: the chain file · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular-devanagari.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-SemiBold-devanagari.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Mukta",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html" aria-current="page">Tazvera Chain — architecture, part 5 of 100: the chain file</a></aside><article><h1 id="tazvera-chain-architecture-part-5-of-100-the-chain-file">Tazvera Chain — architecture, part 5 of 100: the chain file</h1>
+<p>This is the fifth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not
+a plan. Part 1 is the map; part 2 is the transaction; part 3 is the state; part 4 is the
+block; this part is the room called "the chain file".</p>
+<p>The chain file is the one persistent artifact: a JSON document holding the genesis
+manifest, the parameters of the build and every block from height 0 to the tip. It is also
+the explorer's export format and the block-by-block wire format's source of truth. Writing
+it is <code>save_chain_json()</code> in <code>src/persist.cpp</code>; reading it is <code>load_chain_json()</code> /
+<code>load_chain_json_text()</code> in the same file; producing the bytes is <code>to_json()</code> in
+<code>src/export.cpp</code>; the fail-closed startup wrapper is <code>load_chain_at_startup()</code> in
+<code>src/startup.cpp</code>.</p>
+<p>The central rule of loading is stated in <code>include/taz/persist.hpp</code>: loading does <strong>not</strong>
+trust the file. It rebuilds genesis from the file's own manifest, checks the file's
+commitment against that rebuilt genesis, then re-parses and re-plays every block through
+<code>Chain::accept_block()</code>, so every block hash, transaction signature, state root, timestamp,
+producer rule and protocol-4 certificate is checked again. On any failure the caller's
+<code>Chain</code> is not touched.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/persist.hpp</code></td>
+<td><code>LoadOptions</code>, <code>save_chain_json()</code>, <code>load_chain_json()</code>, <code>load_chain_json_text()</code>, <code>parse_block_text()</code>, <code>parse_transaction_text()</code>, and the <code>testing::persist_stop_before_rename</code> hook</td>
+</tr>
+<tr>
+<td><code>src/persist.cpp</code></td>
+<td>the strict JSON parser, typed field access, <code>parse_tx()</code>, <code>parse_block()</code>, <code>level_of()</code>, <code>load_document()</code>, the atomic writer and <code>WriterLock</code></td>
+</tr>
+<tr>
+<td><code>include/taz/export.hpp</code>, <code>src/export.cpp</code></td>
+<td><code>to_json()</code> for a whole chain, <code>block_to_json()</code>, <code>transaction_to_json()</code>, and the format-label rule</td>
+</tr>
+<tr>
+<td><code>include/taz/startup.hpp</code>, <code>src/startup.cpp</code></td>
+<td><code>StartupConfig</code>, <code>StartupResult</code>, <code>load_chain_at_startup()</code>: the mandatory genesis pin</td>
+</tr>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td><code>PROTOCOL_VERSION</code>, <code>CHAIN_ID</code>, <code>CORE_VERSION</code>, the fee/limit constants written into <code>params</code>, <code>MAX_BLOCK_TXS</code></td>
+</tr>
+<tr>
+<td><code>include/taz/tx.hpp</code></td>
+<td><code>TxKind</code> ordering used by the format-level rule; transaction fields</td>
+</tr>
+<tr>
+<td><code>include/taz/block.hpp</code>, <code>src/block.cpp</code></td>
+<td><code>Block::hash()</code>, which the loader recomputes</td>
+</tr>
+<tr>
+<td><code>include/taz/chain.hpp</code>, <code>src/chain.cpp</code></td>
+<td><code>init_genesis()</code>, <code>set_producers()</code>, <code>set_validator_set()</code>, <code>genesis_commitment()</code>, <code>accept_block()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_validator_set.hpp</code>, <code>src/consensus_validator_set.cpp</code></td>
+<td><code>validate_validator_set()</code> and the set's hash used for <code>genesis_validators</code></td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_certificate.hpp</code>, <code>src/consensus_certificate.cpp</code></td>
+<td>commit-certificate bounds and decoding used by <code>parse_block()</code></td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td><code>--init-genesis</code>, <code>--expect-genesis</code>, <code>--producers</code>, <code>--slot-seconds</code>, <code>--validators</code>; creation and load paths</td>
+</tr>
+<tr>
+<td><code>tests/test_persist.cpp</code>, <code>tests/test_startup.cpp</code>, <code>tests/test_security82.cpp</code>, <code>tests/test_node_binary.cpp</code>, <code>tests/fuzz/fuzz_load_chain.cpp</code></td>
+<td>the tests listed under "Tests" at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Limits and defaults:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Where enforced</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LoadOptions::max_file_bytes</code></td>
+<td><code>64 * 1024 * 1024</code> (64 MiB)</td>
+<td>checked against the text size in <code>load_chain_json_text()</code> and against the file size in <code>load_chain_json()</code> before reading</td>
+</tr>
+<tr>
+<td><code>LoadOptions::max_nodes</code></td>
+<td><code>2'000'000</code></td>
+<td><code>Parser</code>: every JSON value and every object key counts; exceeding it fails with <code>"the file holds too many JSON values"</code></td>
+</tr>
+<tr>
+<td><code>LoadOptions::max_blocks</code></td>
+<td><code>200'000</code></td>
+<td><code>blocks</code> array length check (<code>"the file holds more blocks than this loader allows"</code>)</td>
+</tr>
+<tr>
+<td><code>LoadOptions::expected_genesis_commitment</code></td>
+<td>empty <code>std::optional</code></td>
+<td>optional out-of-band pin; compared after the file's own commitment check</td>
+</tr>
+<tr>
+<td><code>LoadOptions::require_genesis_pin</code></td>
+<td><code>false</code></td>
+<td>when true, a load with no expected pin is refused</td>
+</tr>
+<tr>
+<td>JSON depth</td>
+<td><code>MAX_DEPTH = 12</code></td>
+<td><code>value(depth)</code> refuses <code>depth &gt; 12</code> (<code>"JSON is nested too deeply"</code>)</td>
+</tr>
+<tr>
+<td>JSON string length</td>
+<td><code>MAX_STRING = 4096</code> bytes</td>
+<td>refuses a string once it would exceed 4096 printable ASCII characters</td>
+</tr>
+<tr>
+<td>JSON object members</td>
+<td><code>MAX_MEMBERS = 64</code></td>
+<td>refuses an object with more than 64 members</td>
+</tr>
+<tr>
+<td><code>parse_block_text()</code> text</td>
+<td><code>32 * 1024 * 1024</code> bytes, <code>1'500'000</code> nodes</td>
+<td>hard-coded inside <code>parse_block_text()</code></td>
+</tr>
+<tr>
+<td><code>parse_transaction_text()</code> text</td>
+<td><code>64 * 1024</code> bytes, <code>1'000</code> nodes</td>
+<td>hard-coded inside <code>parse_transaction_text()</code></td>
+</tr>
+</tbody>
+</table>
+<p>The file constants written in <code>params</code> are the ones in <code>include/taz/types.hpp</code>:
+<code>FEE_TRANSFER_V1 = 1000</code>, <code>MAX_BLOCK_TXS = 7000</code>, <code>LIMIT_WINDOW_BLOCKS = 1000</code>,
+<code>MAX_HOLD_BLOCKS = 100000</code>, <code>SAFETY_DELAY_BLOCKS = 500</code>, <code>MAX_GUARDIANS = 5</code>,
+<code>RECOVERY_DELAY_BLOCKS = 300</code>.</p>
+<h2 id="the-json-grammar-the-loader-accepts">The JSON grammar the loader accepts</h2>
+<p><code>src/persist.cpp</code> contains its own small parser (<code>struct JVal</code>, <code>class Parser</code>) rather than a
+general JSON library. It accepts only the subset the chain file uses:</p>
+<ul>
+<li>The document must be an object; values are only objects, arrays and strings. Numbers,
+  <code>true</code>, <code>false</code>, <code>null</code>, comments and single quotes are refused. So are trailing commas,
+  missing commas/colons, duplicate object keys and any bytes after the closing brace.</li>
+<li>Whitespace is limited to space, <code>\n</code>, <code>\r</code>, <code>\t</code>. Indentation, compact formatting and
+  arbitrary whitespace are all accepted; the final newline is optional.</li>
+<li>Strings are printable ASCII only: bytes <code>&lt; 0x20</code> and <code>&gt; 0x7e</code> are refused, as are
+  backslash escape sequences. A UTF-8 byte-order mark at the start of the file is refused
+  with its own message (<code>"the file starts with a byte-order mark; it must be plain ASCII
+  JSON"</code>). A NUL byte truncates nothing; it is simply a control character inside a string
+  and is refused.</li>
+<li>An empty document or one cut short fails with <code>"the file ends too early (cut short?)"</code>.
+  Parser errors carry <code>(at byte N)</code>.</li>
+<li><code>Parser::count_node()</code> counts every value plus every object key against <code>max_nodes</code>.</li>
+</ul>
+<p>Typed access in <code>src/persist.cpp</code> is equally strict:</p>
+<ul>
+<li><code>exact_keys()</code> / <code>exact_keys_with_optional()</code> require every listed key, allow only listed
+  optional keys, and refuse any unknown key. Errors read <code>&lt;what&gt; is missing the field "x"</code>
+  or <code>&lt;what&gt; has an unknown field "x"</code>.</li>
+<li><code>dec_u64()</code> requires a non-empty decimal string of at most 20 digits, with no leading zero
+  unless the value is exactly <code>"0"</code>, no <code>+</code> or <code>-</code>, no spaces, no fraction, and no overflow
+  of <code>uint64_t</code>. Values such as <code>"+1"</code>, <code>"01"</code>, <code>"-1"</code>, <code>"1.0"</code>, <code>""</code>, <code>" 1"</code> and
+  <code>"18446744073709551616"</code> are refused.</li>
+<li><code>dec_i64()</code> accepts one leading <code>-</code> for signed fields (timestamp), then applies the same
+  canonical decimal rules; <code>"-0"</code> is refused as well as values outside <code>int64_t</code>.</li>
+<li><code>hex_of&lt;T&gt;()</code> requires exactly <code>2 * sizeof(T)</code> lowercase hex characters
+  (<code>[0-9a-f]</code>); uppercase, a wrong length and non-hex characters are refused. Addresses are
+  40 hex characters, public keys and 32-byte hashes are 64, signatures are 128.</li>
+<li><code>hex_bytes_of()</code> requires even length, lowercase hex and at most
+  <code>2 * kMaxCommitCertificateEncodedSize</code> hex characters; an empty string (empty
+  certificate) is valid.</li>
+</ul>
+<p>The writer's <code>json_escape()</code> can escape quotes, backslashes and control characters, but a
+valid chain only contains fixed ASCII strings and hex, so normally no escapes are emitted.
+Because the parser refuses escapes, a file with an escaped character is not accepted even
+if it would decode to valid text.</p>
+<h2 id="the-top-level-file-layout">The top-level file layout</h2>
+<p><code>to_json(Chain)</code> in <code>src/export.cpp</code> writes the whole file. Every number is a decimal
+<strong>string</strong> (a 64-bit integer does not fit in a JavaScript number); every byte array is
+lowercase hex. The layout, in writer order, is:</p>
+<pre><code class="language-json">{
+  &quot;format&quot;: &quot;tazvera-chain-export-v4&quot;,
+  &quot;chain_id&quot;: &quot;tazvera-local-prototype-v1&quot;,
+  &quot;protocol_version&quot;: &quot;3&quot;,
+  &quot;genesis_commitment&quot;: &quot;&lt;64 hex&gt;&quot;,
+  &quot;params&quot;: {&quot;fee_transfer_v1&quot;: &quot;1000&quot;, &quot;max_block_txs&quot;: &quot;7000&quot;, &quot;limit_window_blocks&quot;: &quot;1000&quot;, &quot;max_hold_blocks&quot;: &quot;100000&quot;, &quot;safety_delay_blocks&quot;: &quot;500&quot;, &quot;max_guardians&quot;: &quot;5&quot;, &quot;recovery_delay_blocks&quot;: &quot;300&quot;},
+  &quot;genesis_balances&quot;: [
+    {&quot;address&quot;: &quot;&lt;40 hex&gt;&quot;, &quot;balance&quot;: &quot;&lt;decimal&gt;&quot;},
+    {&quot;address&quot;: &quot;&lt;40 hex&gt;&quot;, &quot;balance&quot;: &quot;&lt;decimal&gt;&quot;}
+  ],
+  &quot;genesis_producers&quot;: [
+    &quot;&lt;40 hex&gt;&quot;
+  ],
+  &quot;genesis_slot_seconds&quot;: &quot;40&quot;,
+  &quot;genesis_validators&quot;: [
+    &quot;&lt;64 hex public key&gt;&quot;,
+    &quot;&lt;64 hex public key&gt;&quot;,
+    &quot;&lt;64 hex public key&gt;&quot;,
+    &quot;&lt;64 hex public key&gt;&quot;
+  ],
+  &quot;blocks&quot;: [
+    { &quot;height&quot;: &quot;0&quot;, ... }
+  ]
+}
+</code></pre>
+<p>The fields and their loader rules:</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Required?</th>
+<th>Rule</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>format</code></td>
+<td>yes</td>
+<td>must start with <code>tazvera-chain-export-</code>; tag must be <code>v1</code>, <code>v2</code>, <code>v3</code>, <code>v4</code> or <code>v5</code> (see format labels below)</td>
+</tr>
+<tr>
+<td><code>chain_id</code></td>
+<td>yes</td>
+<td>must equal <code>CHAIN_ID</code> (<code>"tazvera-local-prototype-v1"</code>); otherwise <code>"the file belongs to a different chain (chain ID differs)"</code></td>
+</tr>
+<tr>
+<td><code>protocol_version</code></td>
+<td>yes</td>
+<td>must equal <code>PROTOCOL_VERSION</code> (3). Lower values fail as older than this build; higher fail as unsupported. The writer always puts <code>PROTOCOL_VERSION</code> here, even when the blocks themselves are protocol 4</td>
+</tr>
+<tr>
+<td><code>genesis_commitment</code></td>
+<td>yes</td>
+<td>32-byte lowercase hex; must equal the commitment recomputed from the genesis manifest</td>
+</tr>
+<tr>
+<td><code>params</code></td>
+<td>yes</td>
+<td>object with exactly the seven keys above, in any order; every value must equal the constant in <code>include/taz/types.hpp</code>, otherwise <code>"parameter &lt;name&gt; differs from this build, so the chain cannot be verified here"</code></td>
+</tr>
+<tr>
+<td><code>genesis_balances</code></td>
+<td>yes</td>
+<td>array of exactly two objects, each with exactly <code>address</code> and <code>balance</code>; the addresses must differ; a balance of zero is allowed and recorded; one entry produces the older-file message, other counts <code>"genesis_balances must list exactly 2 accounts"</code></td>
+</tr>
+<tr>
+<td><code>genesis_producers</code></td>
+<td>optional</td>
+<td>when present, array of 1 to 64 addresses. <code>Chain::init_genesis()</code> / <code>set_producers()</code> then refuse the zero address, duplicates and out-of-range counts; the failure surfaces as <code>"genesis could not be created"</code>. Order matters: it is the producer schedule and is committed</td>
+</tr>
+<tr>
+<td><code>genesis_slot_seconds</code></td>
+<td>optional</td>
+<td>only allowed when <code>genesis_producers</code> is present (<code>"genesis_slot_seconds needs genesis_producers"</code>); must be canonical decimal in the range 4..86400 (<code>MIN_SLOT_SECONDS</code>..<code>MAX_SLOT_SECONDS</code>). Omitting it means no slots; writing <code>"0"</code> is out of range</td>
+</tr>
+<tr>
+<td><code>genesis_validators</code></td>
+<td>optional</td>
+<td>when present, array of exactly 4 public keys (32 bytes each). Each becomes <code>{address_from_pubkey(key), key, 1}</code>; <code>validate_validator_set()</code> requires non-zero keys/addresses, matching address, power 1 and no duplicate address or key. The list must also be in strictly ascending address order, and <code>Chain::set_validator_set()</code> must accept it. A present key binds the chain to protocol 4</td>
+</tr>
+<tr>
+<td><code>blocks</code></td>
+<td>yes</td>
+<td>non-empty array; must contain at least block 0; at most <code>options.max_blocks</code> entries</td>
+</tr>
+</tbody>
+</table>
+<p>Unknown top-level fields are refused. The writer emits <code>genesis_producers</code> only when the
+chain has a producer set, <code>genesis_slot_seconds</code> only when that set has a non-zero slot
+length, and <code>genesis_validators</code> only when the chain has a validator set. A protocol-3
+chain therefore has no <code>genesis_validators</code> key.</p>
+<p>Reader/writer ordering detail: the two genesis accounts are stored and written in the order
+<code>init_genesis()</code> was called with, and the loader rebuilds the chain from the two entries in
+file order. <code>genesis_commitment_of()</code> sorts the two accounts by address before hashing, so
+swapping the two entries preserves the commitment and the genesis state root; the loaded
+chain's <code>genesis_balances()</code> vector keeps the file order. The tests checked for this part
+exercise commitment order independence, but a full file with the two entries swapped is not
+separately asserted here (not verified).</p>
+<h2 id="format-labels-and-the-level-rule">Format labels and the level rule</h2>
+<p>The <code>format</code> string is <code>"tazvera-chain-export-v" + level</code>. Both <code>to_json()</code> and the loader's
+<code>level_of()</code> implement the same rule:</p>
+<ol>
+<li>Start at level 1.</li>
+<li>For every block: if <code>block.producer != Address{}</code>, level is at least 5.</li>
+<li>For every transaction in every block:</li>
+<li><code>TxKind::Transfer</code> (kind 0) needs level 1;</li>
+<li>any other kind below <code>TxKind::SetGuardians</code> (<code>SetSafety</code> 1, <code>CancelHeld</code> 2) needs
+     level 2;</li>
+<li>any kind at or above <code>TxKind::SetGuardians</code> (<code>SetGuardians</code> 3, <code>RecoveryVote</code> 4,
+     <code>RecoveryCancel</code> 5, <code>RegisterAsset</code> 6, <code>TransferAsset</code> 7, <code>AcceptVeto</code> 8) needs level
+     4.</li>
+<li>The chain's level is the maximum of the starting value and all needs.</li>
+</ol>
+<p>The level depends only on producer fields and transaction kinds. It does <strong>not</strong> depend on
+block <code>protocol_version</code> or on the presence of a validator set: a protocol-4 chain with only
+plain transfers and no producers is written with format <code>v1</code>, and upgrades to <code>v5</code> only when
+a block carries a producer.</p>
+<p>The writer emits only <code>v1</code>, <code>v2</code>, <code>v4</code> and <code>v5</code>. <code>v3</code> is deliberately never written. The
+loader's table:</p>
+<table>
+<thead>
+<tr>
+<th>Tag</th>
+<th>Declared level</th>
+<th>Veto layout expected</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>v1</code></td>
+<td>1</td>
+<td>no (legacy layout without <code>veto</code> accepted; veto layout also accepted if every tx has it)</td>
+<td>plain transfers</td>
+</tr>
+<tr>
+<td><code>v2</code></td>
+<td>2</td>
+<td>no (same allowance as v1)</td>
+<td>safety rules</td>
+</tr>
+<tr>
+<td><code>v4</code></td>
+<td>4</td>
+<td>yes (<code>veto</code> required in every transaction)</td>
+<td>guardian recovery with the veto key, Core v7+</td>
+</tr>
+<tr>
+<td><code>v3</code></td>
+<td>4</td>
+<td>yes, with a special check</td>
+<td>Core v7 label before <code>-v4</code> existed: accepted as alias when all transactions use the veto layout. If any transaction lacks <code>veto</code>, the file is diagnosed as a Core v6 file (guardian recovery without veto; different signatures and state roots) and refused with a message naming Core v6</td>
+</tr>
+<tr>
+<td><code>v5</code></td>
+<td>5</td>
+<td>yes (<code>veto</code> required in every transaction)</td>
+<td>producer signatures (v9)</td>
+</tr>
+</tbody>
+</table>
+<p>Anything else fails with <code>"unsupported chain file format ..."</code>. The current error string
+says this build reads <code>v1</code>, <code>v2</code>, <code>v4</code> and <code>v5</code>; it does not mention the accepted <code>v3</code>
+alias. After replay, the computed level must equal the declared level, otherwise
+<code>"the file's format label (&lt;tag&gt;) does not match what the chain contains"</code>. A label cannot
+claim less than the chain contains (for example a safety transaction under <code>v1</code>), and cannot
+claim more (a plain chain under <code>v2</code> or <code>v4</code>, or a non-producer chain under <code>v5</code>).</p>
+<h3 id="how-the-loader-detects-the-transaction-layout">How the loader detects the transaction layout</h3>
+<p>Before parsing blocks, the loader scans the raw <code>blocks</code> array for objects with a
+<code>transactions</code> array and records whether any transaction object has a <code>"veto"</code> key and
+whether any lacks it. Malformed entries are skipped by this pre-scan and fail later in the
+strict parser. The outcomes:</p>
+<ul>
+<li>both <code>any_with_veto</code> and <code>any_without_veto</code>: refused with
+  <code>"transactions in this file use two different layouts"</code>;</li>
+<li>tag <code>v3</code> with any transaction lacking <code>veto</code>: refused with the Core v6 explanation;</li>
+<li>tag <code>v4</code> or <code>v5</code> with any transaction lacking <code>veto</code>: refused with
+  <code>"format &lt;tag&gt; requires the veto field in every transaction (this looks like an older
+  layout)"</code>;</li>
+<li>otherwise <code>with_veto = any_with_veto</code> is passed to <code>parse_block()</code> and <code>parse_tx()</code>.</li>
+</ul>
+<p>A file with no transactions at all has <code>with_veto = false</code>; blocks with empty transaction
+lists still parse. Legacy <code>v1</code>/<code>v2</code> files without <code>veto</code> (Core v6 plain/safety chains) load
+because their rules are unchanged. A <code>v1</code>/<code>v2</code> file whose transactions all carry <code>veto</code>
+(Core v7+ writer) also loads. A plain file cannot add a <code>veto</code> key to only one transaction:
+that produces mixed layouts and is refused.</p>
+<h2 id="transactions-and-blocks-inside-the-file">Transactions and blocks inside the file</h2>
+<h3 id="transaction-object">Transaction object</h3>
+<p><code>parse_tx(jv, with_veto, where)</code> requires an object with an exact key set:</p>
+<ul>
+<li>without the veto layout:
+  <code>txid</code>, <code>protocol_version</code>, <code>chain_id</code>, <code>kind</code>, <code>from</code>, <code>to</code>, <code>amount</code>, <code>fee</code>, <code>nonce</code>,
+  <code>expiry_height</code>, <code>daily_limit</code>, <code>hold_threshold</code>, <code>hold_blocks</code>, <code>ref</code>, <code>new_owner</code>,
+  <code>guardian_threshold</code>, <code>guardians</code>, <code>pubkey</code>, <code>signature</code>;</li>
+<li>with the veto layout: the same plus <code>veto</code>;</li>
+<li>for kinds <code>RegisterAsset</code> (6) and <code>TransferAsset</code> (7): the veto layout keys plus <code>owner</code>,
+  <code>asset_kind</code> and <code>doc_hash</code>. Only those two kinds carry the three asset fields; every
+  other kind must not have them. Asset kinds require the veto layout
+  (<code>"&lt;where&gt; is an asset registration, which this file's format cannot carry"</code>). The
+  message says "registration" for both kinds because the check tests both kind values.</li>
+</ul>
+<p>Field rules in <code>parse_tx()</code>:</p>
+<ul>
+<li><code>protocol_version</code> must equal <code>PROTOCOL_VERSION</code> (3); no other value is accepted.</li>
+<li><code>kind</code> must be at most <code>TxKind::AcceptVeto</code> (8); <code>"&lt;where&gt; has an unknown transaction
+  kind"</code> otherwise.</li>
+<li><code>from</code>, <code>to</code>, <code>new_owner</code>, <code>veto</code>, <code>owner</code> are 20-byte addresses; <code>ref</code>, <code>doc_hash</code> are
+  32-byte hashes; <code>pubkey</code> is 32 bytes; <code>signature</code> is 64 bytes; all lowercase hex.</li>
+<li><code>amount</code>, <code>fee</code>, <code>nonce</code>, <code>expiry_height</code>, <code>daily_limit</code>, <code>hold_threshold</code>,
+  <code>hold_blocks</code>, <code>guardian_threshold</code> are canonical <code>uint64</code> decimal strings.</li>
+<li><code>guardians</code> is an array of at most 64 addresses (the constant in the file parser is 64;
+  the state rule <code>MAX_GUARDIANS = 5</code> is enforced later).</li>
+<li><code>asset_kind</code> is a canonical decimal string that must fit in one byte (<code>&lt;= 255</code>); the
+  value 1..4 and non-zero <code>doc_hash</code> are shape rules checked by <code>validate_tx_shape()</code> during
+  replay.</li>
+<li><code>txid</code> must equal the recomputed <code>Transaction::txid()</code>
+  (<code>"&lt;where&gt;: txid does not match the transaction contents (data was changed)"</code>).</li>
+</ul>
+<p><code>parse_tx()</code> checks only shape, widths, ranges, canonical numbers and the txid. Signatures,
+nonces, balances, kind-specific fields and all state rules are checked when the block is
+replayed through <code>Chain::accept_block()</code> (parts 2 and 3). <code>parse_transaction_text()</code> uses
+the same function with <code>with_veto = true</code>, an empty-text refusal, the 64 KiB/1,000-node
+bounds and the label <code>"transaction"</code>; the HTTP API and RPC use it for <code>POST /tx</code> and related
+paths.</p>
+<h3 id="block-object">Block object</h3>
+<p><code>parse_block(jv, with_veto, where)</code> is described in part 4; the file-specific points are:</p>
+<ul>
+<li>Required keys: <code>height</code>, <code>protocol_version</code>, <code>chain_id</code>, <code>previous_hash</code>, <code>timestamp</code>,
+  <code>state_root</code>, <code>hash</code>, <code>transactions</code>. Optional keys: <code>producer</code>, <code>producer_pubkey</code>,
+  <code>producer_signature</code>, <code>consensus_round</code>, <code>validator_set_hash</code>,
+  <code>last_commit_certificate</code>. Unknown keys are refused.</li>
+<li><code>protocol_version</code> must be <code>PROTOCOL_VERSION</code> (3) or 4.</li>
+<li>A protocol-4 block must have all three of <code>consensus_round</code>, <code>validator_set_hash</code> and
+  <code>last_commit_certificate</code>, with <code>consensus_round</code> fitting in <code>uint32_t</code>. At height 0 or 1
+  the certificate must be empty; at height 2 and above it must decode and name
+  <code>height - 1</code> and <code>previous_hash</code>. A protocol-3 block must not contain any of the three
+  keys.</li>
+<li>The producer keys are all-or-none: <code>producer</code> requires both <code>producer_pubkey</code> and
+  <code>producer_signature</code>; a key or signature without <code>producer</code> is refused. The trio is
+  written only when <code>producer != Address{}</code>.</li>
+<li><code>transactions</code> may contain at most <code>MAX_BLOCK_TXS</code> (7000) entries; each is parsed with
+  <code>parse_tx(..., with_veto, ...)</code>.</li>
+<li><code>timestamp</code> is a canonical signed decimal string (<code>dec_i64</code>); <code>height</code> is <code>uint64</code>.</li>
+<li><code>hash</code> must equal the recomputed <code>Block::hash()</code>
+  (<code>"&lt;where&gt;: block hash does not match the block contents (data was changed)"</code>).</li>
+</ul>
+<p><code>parse_block_text()</code> and <code>parse_transaction_text()</code> are the text entry points shared with
+the network and API. <code>parse_block_text()</code> refuses empty text, text over 32 MiB and more than
+1.5 million JSON values, then tries <code>parse_block(jv, true, "block message")</code> and on a parse
+failure tries <code>parse_block(jv, false, "block message")</code>. It is the parser used by
+block-by-block sync and consensus proposals, and therefore the same strictness applies to
+a block received from a peer and a block read from disk. Part 4 covers the rest of the
+block rules.</p>
+<h2 id="genesis-reconstruction-and-the-commitment">Genesis reconstruction and the commitment</h2>
+<p>After the top-level fields and layout are known, the loader rebuilds genesis in this order:</p>
+<ol>
+<li>Read <code>genesis_balances</code> and reject a single entry or any count other than two; reject
+   duplicate addresses.</li>
+<li>Read optional <code>genesis_producers</code> (1..64 addresses) and optional
+   <code>genesis_slot_seconds</code> (only with producers, 4..86400).</li>
+<li>Call <code>Chain::init_genesis(address0, balance0, address1, balance1, producers, slot)</code>.
+   The call validates the two balances fit in <code>Amount</code>, the addresses differ, the producer
+   list is valid and the slot range is valid; failure becomes
+   <code>"genesis could not be created"</code>. This builds block 0 with its state root and its
+   <code>previous_hash = genesis_commitment()</code> using domain <code>TAZVERA-GENESIS-V2</code> (no
+   producers), <code>V3</code> (producers), or <code>V4</code> (producers with slots).</li>
+<li>Read optional <code>genesis_validators</code>: exactly four 32-byte public keys, each with voting
+   power one and derived address, validated by <code>validate_validator_set()</code>, in strictly
+   ascending address order. <code>Chain::set_validator_set(manifest)</code> then turns block 0 into
+   protocol 4 with <code>validator_set_hash</code> and recomputes <code>previous_hash</code> under domain
+   <code>TAZVERA-GENESIS-V5</code>. A failure is prefixed <code>"genesis_validators: "</code>.</li>
+<li>Compare <code>chain.genesis_balances()</code> with the parsed vector
+   (<code>"genesis balances do not match"</code>).</li>
+<li>Compute <code>expect_c = chain.genesis_commitment()</code>. The <code>genesis_commitment</code> field is
+   required; parse it as 32 bytes and require equality
+   (<code>"genesis_commitment does not match genesis_balances"</code>). This proves the file agrees
+   with itself, not that it is the chain the caller wanted.</li>
+<li>If <code>options.expected_genesis_commitment</code> is set and differs from <code>expect_c</code>, refuse with
+   <code>"the genesis commitment does not match the value pinned for this chain (wrong chain, or
+   a rebuilt genesis)"</code>.</li>
+<li>If <code>options.require_genesis_pin</code> is true and no expected commitment was supplied, refuse
+   with <code>"this build requires a pinned genesis commitment: set
+   LoadOptions::expected_genesis_commitment"</code>. The ordering means a wrong pin is reported
+   before the missing-pin message when both conditions somehow apply; the node always
+   supplies a pin (<code>src/startup.cpp</code>).</li>
+</ol>
+<p>The commitment covers the two genesis accounts sorted by address (zero balances included),
+the chain ID, <code>PROTOCOL_VERSION</code>, the producer list in order, the slot length when present,
+and the validator-set hash when present. The exact byte layouts are in parts 3 and 4 and in
+<code>src/chain.cpp</code>; the file only carries the values from which the loader recomputes it.</p>
+<h2 id="loading-block-0-replay-and-what-is-refused">Loading: block 0, replay, and what is refused</h2>
+<p>After the genesis commitment checks, the loader processes <code>blocks</code>:</p>
+<ol>
+<li><code>blocks</code> must not be empty (<code>"blocks is empty (the genesis block is missing)"</code>).</li>
+<li><code>parse_block(blocks[0], with_veto, "block 0")</code> parses the genesis block. It must satisfy:
+   <code>height == 0</code>, empty <code>transactions</code>, <code>timestamp == 0</code>,
+   <code>previous_hash == chain.blocks()[0].previous_hash</code> (the genesis commitment),
+   <code>protocol_version == chain.blocks()[0].protocol_version</code> (3, or 4 with a validator set),
+   <code>chain_id == chain.blocks()[0].chain_id</code>, <code>state_root == chain.blocks()[0].state_root</code>,
+   and <code>g.hash() == chain.blocks()[0].hash()</code>. Failures report <code>"block 0 is not a valid
+   genesis block"</code>, <code>"block 0: genesis state root does not match the genesis balances"</code> or
+   <code>"block 0: genesis hash does not match the genesis commitment"</code>. Because <code>parse_block()</code>
+   already checked the <code>hash</code> field, this confirms both the block header and the genesis
+   manifest.</li>
+<li>Every block from index 1 upward is parsed first into a vector with
+   <code>parse_block(blocks[i], with_veto, "block &lt;i&gt;")</code>.</li>
+<li>The parsed blocks are then applied in order with <code>chain.accept_block(parsed[i])</code> using
+   the default <code>max_timestamp = NO_TIMESTAMP_LIMIT</code>. On failure the loader reports
+   <code>"block &lt;i+1&gt; (height &lt;h&gt;) is invalid: &lt;res.error&gt;"</code> and aborts. <code>accept_block()</code> checks
+   every rule covered in parts 2–4: height increments by one, <code>previous_hash</code> equals the
+   tip hash, chain ID, protocol version (a chain with a validator set accepts only protocol
+   4; otherwise only protocol 3), protocol-4 metadata and parent commit certificate at
+   height 2+, producer round-robin/slot schedule and block signature, strictly increasing
+   timestamp, transaction shape/signature/nonce/balance/rules per state, <code>MAX_BLOCK_TXS</code>,
+   and the resulting state root. There is no wall-clock bound during load because no clock
+   is supplied; the timestamp rule is strictly greater than the parent.</li>
+<li>After replay, <code>level_of(chain)</code> must equal the declared format level.</li>
+</ol>
+<p>Consequences of replay:</p>
+<ul>
+<li>A missing middle block is refused (height/link mismatch): <code>"block 5 ..."</code> in the
+  <code>t04_replay</code> test.</li>
+<li>A swapped pair, a repeated block, a duplicate last block or a block from a different
+  chain is refused.</li>
+<li>Dropping the <strong>last</strong> block(s) yields a shorter chain that is still internally valid:
+  the file has no tip commitment, so the loader accepts an earlier prefix. This is a known
+  limitation recorded in <code>README.md</code> and asserted in <code>t04_replay</code>; it is not a substitute
+  for the out-of-band pin when a specific tip matters.</li>
+<li>A genesis balance or address change, a tampered block hash, state root, previous hash,
+  height, timestamp, chain ID, protocol version, transaction field, signature, txid,
+  guardian/veto field or zero-balance genesis address is refused.</li>
+<li>A damaged/cut-short file is refused at every prefix length; an empty file, binary data,
+  directory, missing path, oversized file, too many JSON nodes or too many blocks is
+  refused.</li>
+</ul>
+<p>Atomicity of loading: <code>load_chain_json_text()</code> parses into a local <code>Chain loaded</code> and only
+does <code>out = std::move(loaded)</code> after every check succeeds; <code>load_chain_json()</code> reads the
+file and delegates to the text function. Any failure leaves <code>out</code> byte-for-byte as it was.
+<code>load_chain_json()</code> first checks that the path is a regular file, obtains its size, refuses
+size above <code>max_file_bytes</code>, reads it in binary and verifies it read the whole size. It
+holds no writer lock: a reader may open the previous complete file while a writer replaces
+it.</p>
+<h2 id="saving-atomic-replace-locking-and-exclusive-creation">Saving: atomic replace, locking, and exclusive creation</h2>
+<p><code>save_chain_json(chain, path, error, refuse_if_exists)</code> returns false and sets <code>*error</code> on
+any failure; it does not throw on ordinary filesystem problems (tested in <code>t16</code>). Its
+steps:</p>
+<ol>
+<li>If <code>chain.blocks().empty()</code>, return false with
+   <code>"the chain has no genesis; nothing to save"</code> before creating anything. It does not
+   otherwise validate the chain or re-run acceptance rules; it serializes whatever
+   <code>to_json(chain)</code> produces (a hand-built inconsistent chain can be saved and will then be
+   refused on load; not separately tested).</li>
+<li>Acquire the sidecar writer lock on <code>&lt;path&gt;.lock</code>. The lock file is opened/created and
+   locked non-blocking and exclusively: <code>flock(fd, LOCK_EX | LOCK_NB)</code> on POSIX,
+   <code>LockFileEx(... LOCKFILE_EXCLUSIVE_LOCK | LOCKFILE_FAIL_IMMEDIATELY ...)</code> on Windows.
+   The lock file is permanent and is never removed or renamed, because removing it could
+   let two writers lock different inodes. Lock errors include a warning that <code>NFS/SMB</code> and
+   other network filesystems may not provide reliable OS file locking and recommend a local
+   filesystem. When the lock is busy, ordinary saves fail immediately.</li>
+<li>For exclusive creation (<code>refuse_if_exists = true</code>), retry a busy lock for up to 10
+   seconds in 1 ms sleeps (the normal writer lock is non-blocking; the retry only exists so
+   a losing creator can report the authoritative "exists" result). Once the lock is held,
+   check <code>std::filesystem::exists(path)</code> under the same lock. If it exists, return false
+   with <code>"the chain file already exists; refusing to overwrite it (creation is exclusive)"</code>.
+   A filesystem error during the existence check is also returned. (A non-busy lock error
+   fails immediately without the retry loop.)</li>
+<li>Run <code>sweep_stale_temp_files(path)</code>: in the target's directory (or <code>.</code>), remove files
+   whose name starts with <code>&lt;target filename&gt;.tmp.</code>, that are regular files and whose
+   modification time is older than one hour. It is <code>noexcept</code> and best effort; it never
+   fails the save and never touches files with another prefix. A younger temp file may
+   belong to another process still writing and is left alone. The sweep is wrapped in a
+   <code>try/catch (...)</code> and uses UTF-8 paths (<code>u8string()</code>) so non-ASCII names work on Windows.</li>
+<li>Serialize <code>body = to_json(chain)</code>. Choose a unique temporary name
+   <code>&lt;path&gt;.tmp.&lt;pid&gt;.&lt;counter&gt;</code> where <code>counter</code> is a process-wide atomic incremented on each
+   call. Create it exclusively (<code>O_CREAT | O_EXCL</code> on POSIX, <code>CREATE_NEW</code> on Windows).</li>
+<li>Write all bytes, flush to disk (<code>fsync</code> on POSIX, <code>FlushFileBuffers</code> on Windows), close,
+   and read the temporary file back. If the bytes read differ from <code>body</code>, delete the
+   temporary file and return <code>"the temporary file does not match what was written"</code>.</li>
+<li>Test hook: if <code>testing::persist_stop_before_rename</code> is true, return false with
+   <code>"stopped before rename (test)"</code> right before the rename, leaving the temporary file
+   behind to simulate a crash at the worst moment.</li>
+<li>Atomically replace the target: <code>std::filesystem::rename(tmp, path)</code> on POSIX, and
+   <code>MoveFileExW(..., MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)</code> on Windows.
+   Windows retries up to 10 times with increasing sleeps (10 ms × attempt) when the error
+   is <code>ERROR_ACCESS_DENIED</code>, <code>ERROR_SHARING_VIOLATION</code> or <code>ERROR_LOCK_VIOLATION</code> (an
+   antivirus or indexer may briefly hold the target open), then deletes the temp file and
+   reports the last Windows error. On POSIX the parent directory is opened and <code>fsync</code>ed
+   for rename durability (best effort: a failure to open or flush the directory is ignored).</li>
+<li>On failure in the try body, the outer <code>catch (const std::exception&amp;)</code> sets the error,
+   removes the temporary file if its name was chosen, and returns false. A successful save
+   leaves no <code>.tmp.</code> file behind. The <code>.lock</code> file remains.</li>
+</ol>
+<p>The temp file is a complete file in its own right: <code>t07_atomic_save</code> loads the temp left by
+the stopped-before-rename hook and gets the new chain. A failed overwrite leaves the old
+target intact. Multiple concurrent ordinary writers serialize on the lock; a writer that
+finds it busy must retry (<code>t07</code> retries with a 60-second budget and all 60 saves succeed).
+A process killed while holding the lock releases the OS lock automatically; the lock file
+stays (<code>t19</code>). Exclusive creation races resolve to exactly one winner (<code>t20</code> and the
+two-process <code>test_node_binary</code> race).</p>
+<h3 id="what-the-writer-does-and-does-not-guarantee">What the writer does and does not guarantee</h3>
+<ul>
+<li>The file contains public data only: addresses, public keys, signatures, hashes and
+  amounts. <code>save_chain_json()</code> never receives or writes a private key; <code>t01_save</code> searches
+  the written file for every test private key and for the words <code>private</code>, <code>secret</code> and
+  <code>seed</code> and finds none.</li>
+<li>The bytes are exactly <code>to_json(chain)</code>, and <code>to_json()</code> writes every block through the
+  same <code>block_to_json()</code> used by block sync. The file ends with a newline; indentation is
+  fixed two spaces at the top level and six spaces inside a block. A file is byte-for-byte
+  stable across save → load → save (<code>t08_restart</code>).</li>
+<li>There is no rollback or corruption detection beyond read-back and atomic rename; the
+  read-back check catches a short or mismatched write to the temp file, and the rename
+  shows either the old or the new complete file. Crash durability of the directory entry
+  is requested on POSIX and via <code>MOVEFILE_WRITE_THROUGH</code> on Windows; whether every
+  filesystem and device honors it is a platform/storage property, not verified by this
+  part.</li>
+<li>The lock is advisory at the file API level and only coordinates writers that go through
+  <code>save_chain_json()</code>. Readers do not take it. The warning explicitly says NFS/SMB and other
+  network filesystems may not provide reliable OS locking.</li>
+</ul>
+<h2 id="startup-pins-and-the-node">Startup, pins and the node</h2>
+<p><code>load_chain_at_startup(const StartupConfig&amp;, Chain&amp; out, std::string* error)</code> in
+<code>src/startup.cpp</code> is the mandated load path for a program that starts and joins a chain:</p>
+<ol>
+<li>If <code>cfg.trusted_genesis</code> is empty, refuse immediately with
+   <code>"refusing to start: no trusted genesis commitment is configured"</code>.</li>
+<li>If <code>cfg.chain_file</code> is empty, refuse with
+   <code>"refusing to start: no chain file is configured"</code>.</li>
+<li>Build <code>LoadOptions</code> with <code>require_genesis_pin = true</code> and
+   <code>expected_genesis_commitment = cfg.trusted_genesis</code>; call <code>load_chain_json()</code>. On failure
+   return the message <code>"cannot load &lt;chain_file&gt;: &lt;loader_error&gt;"</code>.</li>
+<li>Return <code>StartupResult{true, {}}</code> on success.</li>
+</ol>
+<p><code>StartupConfig::trusted_genesis</code> is described as coming from outside the file (release
+note, signed tag, operator configuration). <code>load_chain_json()</code> itself is documented as the
+import path: with no pin it accepts any internally consistent chain, including one an
+attacker rebuilt; <code>require_genesis_pin</code> defaults to false so library users and old tests are
+unchanged. <code>load_chain_at_startup()</code> is fail-closed, and on failure <code>out</code> is untouched
+because <code>load_chain_json()</code> assigns only on success (tested with an empty loaded chain and
+a sentinel target).</p>
+<p>In <code>tools/taznode/main.cpp</code>:</p>
+<ul>
+<li><strong>Creation:</strong> <code>--init-genesis &lt;address&gt;:&lt;amount&gt;</code> (given twice) creates a fresh chain
+  without any pin, because there is nothing to trust yet. <code>--producers</code> parses 1..64
+  comma-separated 40-hex addresses (no spaces, non-zero, distinct); <code>--slot-seconds</code> checks
+  4..86400; <code>--validators</code> parses exactly four 64-hex public keys, sorts them by address
+  (the file's canonical order), and validates the set. The node calls
+  <code>save_chain_json(fresh, chain_file, &amp;err, true)</code> — exclusive creation — and exits 3 on a
+  write failure. It prints the genesis commitment; tests read the file back rather than
+  parsing stdout. A second creation on an existing path fails with exit code 3 and leaves
+  the file byte-for-byte unchanged; two racing creation processes have exactly one winner.</li>
+<li><strong>Loading:</strong> after creation handling, <code>--expect-genesis</code> is required
+  (<code>"--expect-genesis is required: a node must be able to name its chain"</code>), must be
+  exactly 64 hex characters (a malformed pin is a usage error, exit 2, and does not touch
+  the file), and is passed as <code>StartupConfig::trusted_genesis</code> to
+  <code>load_chain_at_startup()</code>. A wrong pin, a missing pin or an unreadable/invalid file makes
+  the node print the error and exit 3. With no <code>--expect-genesis</code> and no creation flag, the
+  node refuses; a valid chain file alone is not enough.</li>
+<li><strong>Later saves:</strong> the node saves through <code>save_chain_json(chain, chain_file, ...)</code> without
+  the exclusive flag; consensus runtime persistence uses the same callback, and the
+  safety state lives in a separate file (<code>chain_file + ".consensus"</code> by default). Node
+  serving, peer sync and consensus are covered in their own parts; this part records only
+  the file load/create/save calls.</li>
+</ul>
+<h2 id="where-the-chain-file-meets-the-rest-of-the-system">Where the chain file meets the rest of the system</h2>
+<ul>
+<li><strong>Export and explorer:</strong> <code>to_json(Chain)</code> is both the chain file writer and the explorer
+  export. The format label exists so an older explorer refuses a newer layout instead of
+  mis-verifying it. The explorer's JavaScript mirror is checked against files the core
+  writes (part 1).</li>
+<li><strong>Block sync and consensus:</strong> <code>block_to_json()</code> is the single block serializer;
+  <code>parse_block_text()</code> uses the file parser's <code>parse_block()</code> and is shared by sync and
+  proposals. A block read from disk and a block received from a peer pass the same field
+  and hash checks. <code>ConsensusRuntime</code> calls the node's <code>save_chain_json</code> callback to
+  commit the chain.</li>
+<li><strong>Genesis and state:</strong> <code>load_document()</code> reconstructs genesis from the manifest and
+  then replays every block through <code>accept_block()</code>, which rebuilds state and checks every
+  transaction and state root. The file never stores a separate state snapshot or history
+  table.</li>
+<li><strong>Startup:</strong> <code>load_chain_at_startup()</code> is the only sanctioned startup load; it combines
+  the loader's optional pin checks with a mandatory external commitment. <code>load_chain_json()</code>
+  remains available for tools that convert or inspect files, with its unauthenticated
+  status documented.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>The chain-file code is covered by these files under <code>tests/</code> (and the fuzzer under
+<code>tests/fuzz/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_persist.cpp</code></td>
+<td>all numbered sections: <code>t01_save</code> (file equals <code>to_json</code>, v4 label, no private keys or <code>private</code>/<code>secret</code>/<code>seed</code>, no temp leftovers, empty chain refused); <code>t02_load</code> (full feature chain round trip, zero balances, amounts above 2^53, missing file leaves target untouched); <code>t03_strict_json</code> (compact/reformatted JSON accepted, ~45 malformed cases including trailing data/commas/comments/BOM/NUL/quotes/escapes/control/non-ASCII/duplicate key/number-as-string/canonical-number/uppercase/hex-length/timestamp <code>-0</code>, nesting bombs, <code>max_file_bytes</code>, <code>max_nodes</code>); <code>t04_replay</code> (missing/swapped/repeated/foreign blocks, last block dropped gives valid shorter chain, genesis balance/address changes); <code>t05_integrity</code> (tampered hashes, signatures, pubkeys, txids, amounts, fees, nonces, state roots, previous hashes, heights, timestamps, chain IDs, protocol versions, kinds, guardian/veto/new_owner fields, zero-balance genesis address); <code>t06_incomplete</code> (every prefix cut refused, final newline optional, missing/dir/empty/binary/half files, size limit); <code>t07_atomic_save</code> (overwrite, stop-before-rename leaves old file + valid temp, damaged target repaired, impossible targets no throw/no leftovers, concurrent writers); <code>t08_restart</code> (saved mid-hold/mid-recovery states continue identically after reload, save-load-save byte stable); <code>t09_versions</code> (unknown labels, label/level mismatch in both directions, v3 alias, Core v6 guardian refusal with explanation, v6 plain/safety load, mixed layouts, veto smuggling, changed params, old layout refusal); <code>t10_random_damage</code> (7,500 deterministic mutations across plain/safety/guardian chains: accepted only when the chain is identical, otherwise refused); <code>t11_repository_demo_files</code> (explorer demo files load and re-export byte-for-byte); <code>t13_non_ascii_path</code>; <code>t14_require_genesis_pin</code>; <code>t15_version_consistency</code>; <code>t16_save_never_throws</code>; <code>t17_cleanup_on_failure_utf8</code>; <code>t18_stale_cleanup_unicode</code>; <code>t19_writer_lock_process_and_crash</code> (child holds lock, reader succeeds, second writer fails quickly with the NFS/SMB warning, forced kill releases the lock, lock file persists); <code>t20_exclusive_create_race</code> (two threads, exactly one creator wins, exact refusal message, later overwrite works)</td>
+</tr>
+<tr>
+<td><code>tests/test_startup.cpp</code></td>
+<td><code>s01</code> right pin loads; <code>s02</code> wrong pin refused and nothing loaded; <code>s03</code> missing pin fails closed before the file; <code>s04</code> a self-consistent forged chain is refused by the pin; <code>s05</code> old plain files and producer chains load with their pin</td>
+</tr>
+<tr>
+<td><code>tests/test_security82.cpp</code></td>
+<td>genesis commitment and zero-balance address binding, file tampering refused, restart in the middle of a recovery, and deterministic file/transaction fuzzing (6,000 file cases in normal builds, 1,200 under sanitizers) checking accepted chains conserve supply and re-export consistently</td>
+</tr>
+<tr>
+<td><code>tests/test_node_binary.cpp</code></td>
+<td>real <code>taznode</code> process: create without pin, second create refused (exit 3) leaves file unchanged, two-process creation race, right pin starts, wrong pin exit 3, malformed pin exit 2, missing pin with a valid file refused, sign-only mode leaves the chain file byte-for-byte unchanged</td>
+</tr>
+<tr>
+<td><code>tests/test_producer.cpp</code></td>
+<td>producer chain export/load round trip, <code>genesis_producers</code> and v5 label, v8 files unchanged, restart preserves producer list and order, tampered producer list refused</td>
+</tr>
+<tr>
+<td><code>tests/test_producer_slots.cpp</code></td>
+<td><code>genesis_slot_seconds</code> save/load, removed/changed/invalid values refused, omitted slot loads, slot key without producers refused</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_genesis_validators.cpp</code></td>
+<td><code>genesis_validators</code> save/load, protocol-3 files have no key, tampering/swapping/removing/reordering/duplicates refused, adding a set to a protocol-3 file refused, pin works on a protocol-4 file, loaded protocol-4 chain keeps enforcing</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_finality.cpp</code>, <code>tests/test_chain_p4_simulation.cpp</code></td>
+<td>protocol-4 chains save and load, finality and certificate checks survive restart</td>
+</tr>
+<tr>
+<td><code>tests/test_node_init_producers.cpp</code>, <code>tests/test_node_init_validators.cpp</code></td>
+<td>CLI creation with producers/slots/validators and resulting file/later load</td>
+</tr>
+<tr>
+<td><code>tests/test_export.cpp</code></td>
+<td>block/tx JSON shape and round trip, malformed/truncated refusal</td>
+</tr>
+<tr>
+<td><code>tests/test_api_post_tx.cpp</code></td>
+<td><code>parse_transaction_text()</code> empty/oversize refusal, txid/signature-preserving parse, asset fields</td>
+</tr>
+<tr>
+<td><code>tests/test_hardening91.cpp</code></td>
+<td>worst-case legal block parses through <code>parse_block_text()</code>, size limits</td>
+</tr>
+<tr>
+<td><code>tests/fuzz/fuzz_load_chain.cpp</code></td>
+<td>any chain the loader accepts replays without crashing, preserves supply (<code>circulating + held + burned == genesis total</code>) and re-exports/reloads to the same state root</td>
+</tr>
+</tbody>
+</table>
+<p>The exact constants, field names, error strings, limits and message ordering above are
+taken from <code>include/taz/persist.hpp</code>, <code>include/taz/startup.hpp</code>, <code>include/taz/export.hpp</code>,
+<code>include/taz/types.hpp</code>, <code>src/persist.cpp</code>, <code>src/startup.cpp</code>,
+<code>src/export.cpp</code>, <code>src/chain.cpp</code> and <code>tools/taznode/main.cpp</code> at this commit. Anything not
+exercised by the named tests is marked not verified rather than assumed.</p>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Transaction fields, kind-specific rules, signing bytes and signature/txid internals:
+  part 2.</li>
+<li>State accounts, holds, guardians, recovery, assets and the state-root byte layout: part 3.</li>
+<li>Block shape, block hashing, timestamps, producer schedule and protocol-4 certificate
+  rules: part 4; consensus votes/certificates/finality: their own parts.</li>
+<li>Explorer export details and the JavaScript mirror: the explorer part.</li>
+<li>Node serving, peer sync, mempool, HTTP API, RPC, TLS and the node's general CLI: their
+  own parts.</li>
+<li>The consensus safety record file (<code>chain_file + ".consensus"</code>) is a separate file with
+  its own format, not the chain file described here.</li>
+</ul>
+<p>Observations from the code read for this part, recorded without guessing intent:</p>
+<ul>
+<li>A file with trailing blocks removed is accepted as a shorter valid chain (the loader has
+  no tip commitment); <code>README.md</code> records this limitation and <code>t04_replay</code> asserts it.</li>
+<li>The top-level <code>protocol_version</code> is always <code>PROTOCOL_VERSION</code> (3) even for a protocol-4
+  chain; protocol-4 blocks say <code>"4"</code> in their own field and carry the three consensus
+  metadata keys. The loader requires the top-level value to equal <code>PROTOCOL_VERSION</code> and
+  lets replay decide whether the blocks are protocol 3 or 4.</li>
+<li>The format label is not tied to the block protocol version: a protocol-4 chain with
+  only plain transfers and no producers is labelled <code>v1</code>; <code>v5</code> means producer fields are
+  present, not that the chain uses protocol 4.</li>
+<li>The unsupported-format error text lists <code>v1, v2, v4 and v5</code> although <code>v3</code> is accepted as
+  the v4 alias. The stale comment in <code>parse_block_text()</code> still says <code>MAX_BLOCK_TXS = 10000</code>
+  while the enforced constant is 7000 (also noted in part 4).</li>
+<li>The loader's block-0 check compares the fields listed above and the rebuilt block hash;
+  the producer trio is parsed all-or-none and is not part of <code>Block::hash()</code>, and is not
+  separately compared to a producer expected at height 0. Whether a genesis block carrying
+  a nonzero producer trio (requiring a <code>v5</code> label) is accepted is not exercised by the
+  tests read for this part.</li>
+<li><code>save_chain_json()</code> refuses only an empty block list and otherwise serializes the object
+  it is given without re-validating it; the loader is the place where consistency is
+  checked.</li>
+</ul></article></div></body></html>
