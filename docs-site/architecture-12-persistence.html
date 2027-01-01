@@ -1,0 +1,608 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 12 of 100: persistence · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html" aria-current="page">Tazvera Chain — architecture, part 12 of 100: persistence</a></aside><article><h1 id="tazvera-chain-architecture-part-12-of-100-persistence">Tazvera Chain — architecture, part 12 of 100: persistence</h1>
+<p>This is the twelfth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not
+a plan. Part 1 is the map; part 5 covers the chain file's JSON format, grammar and loader;
+this part is the room called "persistence".</p>
+<p>Persistence is the rule that nothing the node will rely on after a restart exists only in
+memory. Three artifacts carry state across a process boundary, each with its own writer,
+lock and failure rule:</p>
+<table>
+<thead>
+<tr>
+<th>Artifact</th>
+<th>File</th>
+<th>Format</th>
+<th>Written by</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chain</td>
+<td>the <code>--chain</code> path (JSON)</td>
+<td><code>to_json(chain)</code> (part 5)</td>
+<td><code>save_chain_json()</code> in <code>src/persist.cpp</code></td>
+</tr>
+<tr>
+<td>Node key</td>
+<td>the <code>--key-file</code> / <code>--identity</code> / <code>--new-key</code> path</td>
+<td>two lines of 64 hex</td>
+<td><code>write_new_key_file()</code> in <code>tools/taznode/main.cpp</code></td>
+</tr>
+<tr>
+<td>Consensus safety record</td>
+<td><code>--consensus-state</code>, default <code>&lt;chain file&gt;.consensus</code></td>
+<td>fixed binary record with SHA-256</td>
+<td><code>DurableSafetyStore</code> in <code>src/consensus_safety.cpp</code></td>
+</tr>
+</tbody>
+</table>
+<p>The chain file is the public ledger. The key file holds the private seed and its public key.
+The safety record is the validator's local anti-double-sign memory. The chain file's JSON
+layout, strict parser, replay checks and <code>LoadOptions</code> are part 5; this part covers how the
+three artifacts are created, locked, flushed, replaced, read back and wired into <code>taznode</code>.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/persist.hpp</code></td>
+<td><code>LoadOptions</code>, <code>save_chain_json()</code>, <code>load_chain_json()</code>, <code>load_chain_json_text()</code>, <code>parse_block_text()</code>, <code>parse_transaction_text()</code>, <code>testing::persist_stop_before_rename</code></td>
+</tr>
+<tr>
+<td><code>src/persist.cpp</code></td>
+<td>strict JSON parser, <code>WriterLock</code>, stale-temp sweep, read-back and atomic replace, <code>load_document()</code>, <code>load_chain_json()</code></td>
+</tr>
+<tr>
+<td><code>include/taz/startup.hpp</code>, <code>src/startup.cpp</code></td>
+<td><code>StartupConfig</code>, <code>StartupResult</code>, <code>load_chain_at_startup()</code>: fail-closed genesis pin</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_safety.hpp</code></td>
+<td><code>ConsensusSafetyRecord</code>, <code>DurableSafetyStore</code>, <code>ConsensusStateMachine</code></td>
+</tr>
+<tr>
+<td><code>src/consensus_safety.cpp</code></td>
+<td>record encoding/decoding, checksum, <code>LockHandle</code>, <code>durable_replace()</code>, store operations, state-machine restore</td>
+</tr>
+<tr>
+<td><code>src/consensus_runtime.cpp</code></td>
+<td>constructs <code>DurableSafetyStore</code>, orders safety writes before votes/commits, calls the node's chain-save callback</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>key creation/reading (<code>write_new_key_file()</code>, <code>read_key_file()</code>, <code>kMaxKeyFileBytes</code>), startup load, every chain-save call site, <code>--consensus-state</code></td>
+</tr>
+<tr>
+<td><code>src/export_demo.cpp</code></td>
+<td>separate demo tool: writes generated demo chain JSON directly with <code>std::ofstream</code>, no lock or atomic replace</td>
+</tr>
+<tr>
+<td><code>tests/test_persist.cpp</code>, <code>tests/test_startup.cpp</code>, <code>tests/test_consensus_safety.cpp</code>, <code>tests/test_node_key_file.cpp</code>, <code>tests/test_consensus_runtime.cpp</code>, <code>tests/test_node_consensus.cpp</code></td>
+<td>persistence tests listed at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Constants and limits enforced in this code:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Where</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>chain writer lock retry for exclusive create</td>
+<td>up to 10 s, 1 ms sleeps</td>
+<td><code>save_chain_json()</code> when <code>refuse_if_exists = true</code></td>
+</tr>
+<tr>
+<td>stale chain temp age</td>
+<td>older than 1 hour</td>
+<td><code>sweep_stale_temp_files()</code></td>
+</tr>
+<tr>
+<td>chain temp name</td>
+<td><code>&lt;path&gt;.tmp.&lt;pid&gt;.&lt;atomic counter&gt;</code></td>
+<td><code>save_chain_json()</code></td>
+</tr>
+<tr>
+<td>Windows replace retries</td>
+<td>10 attempts, sleep <code>10 * (attempt + 1)</code> ms</td>
+<td><code>save_chain_json()</code> on access/sharing/lock errors</td>
+</tr>
+<tr>
+<td>chain reader limit</td>
+<td><code>LoadOptions::max_file_bytes = 64 MiB</code> by default</td>
+<td><code>load_chain_json()</code> (and part 5)</td>
+</tr>
+<tr>
+<td>key file max size</td>
+<td><code>kMaxKeyFileBytes = 4096</code> bytes</td>
+<td><code>read_key_file()</code></td>
+</tr>
+<tr>
+<td>new key file length</td>
+<td>130 bytes (<code>64 hex + '\n'</code> twice)</td>
+<td><code>--new-key</code> output / <code>test_node_key_file</code></td>
+</tr>
+<tr>
+<td>key file POSIX mode</td>
+<td><code>0600</code>, created with <code>O_EXCL</code></td>
+<td><code>write_new_key_file()</code></td>
+</tr>
+<tr>
+<td>safety magic</td>
+<td><code>"TZSAFE6\0"</code> (8 bytes)</td>
+<td><code>src/consensus_safety.cpp</code></td>
+</tr>
+<tr>
+<td>safety record version</td>
+<td><code>2</code> (<code>u32</code> little-endian)</td>
+<td><code>encode_record()</code> / <code>decode_record()</code></td>
+</tr>
+<tr>
+<td>safety record max size</td>
+<td><code>kMaxRecordBytes = 4096</code> bytes</td>
+<td>read, decode and encode</td>
+</tr>
+<tr>
+<td>safety vote size inside record</td>
+<td><code>234</code> bytes each (<code>kVoteEncodedSize</code>)</td>
+<td><code>consensus_vote.hpp</code></td>
+</tr>
+<tr>
+<td>safety chain ID max</td>
+<td><code>50</code> bytes (<code>kMaxVoteChainIdBytes</code>)</td>
+<td>encode/decode</td>
+</tr>
+<tr>
+<td>safety lock marker</td>
+<td>0 bytes = uninitialized, 1 byte <code>'1'</code> = initialized</td>
+<td><code>&lt;safety path&gt;.lock</code></td>
+</tr>
+<tr>
+<td>safety sequence</td>
+<td>starts at 1, incremented per durable change, 0 rejected on decode</td>
+<td><code>DurableSafetyStore</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="chain-file-durable-save-and-the-writer-lock">Chain file: durable save and the writer lock</h2>
+<p>The chain file format and loader are described in part 5. The persistence mechanics in
+<code>src/persist.cpp</code> are:</p>
+<ul>
+<li><strong>Writer lock.</strong> Every save takes an exclusive sidecar lock on <code>&lt;path&gt;.lock</code>. The lock
+  file is opened/created and locked non-blocking: <code>flock(fd, LOCK_EX | LOCK_NB)</code> on POSIX
+  (<code>open(O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW, 0644)</code>), and <code>CreateFileW(OPEN_ALWAYS,
+  share read/write)</code> plus <code>LockFileEx(EXCLUSIVE | FAIL_IMMEDIATELY)</code> on Windows. The lock
+  file is permanent: it is never unlinked or renamed. The lock is advisory and only
+  coordinates writers using <code>save_chain_json()</code>; readers take no lock. A busy lock fails
+  immediately with an error that includes a warning about <code>NFS/SMB</code> and other network
+  filesystems. Exclusive creation retries a busy lock for up to 10 seconds in 1 ms sleeps
+  so the losing creator can report the authoritative refusal; once the lock is held it
+  checks whether the target exists and fails with <code>"the chain file already exists; refusing
+  to overwrite it (creation is exclusive)"</code> if it does. Ordinary saves do not retry.</li>
+<li><strong>Stale temporary sweep.</strong> Before writing, <code>sweep_stale_temp_files()</code> scans the target's
+  directory (or <code>.</code>) for regular files whose name starts with the target file name plus
+  <code>.tmp.</code> and whose modification time is older than one hour, and removes them. It is
+  best-effort and <code>noexcept</code>: it never fails the save, does not follow symlinks, never
+  touches the <code>.lock</code> file or other prefixes, and builds UTF-8 paths so non-ASCII names work
+  on Windows. Younger temp files are left alone because another process may still be
+  writing them.</li>
+<li><strong>Write and verify.</strong> The chain text is <code>to_json(chain)</code>. It is written to a unique
+  temporary file <code>&lt;path&gt;.tmp.&lt;pid&gt;.&lt;counter&gt;</code> created exclusively (<code>O_CREAT | O_EXCL</code> with
+  mode <code>0644</code> on POSIX; <code>CREATE_NEW</code> on Windows). The write loop handles short writes and
+  <code>EINTR</code>; the file is flushed with <code>fsync</code> on POSIX or <code>FlushFileBuffers</code> on Windows (in
+  1 MiB chunks) and closed. The temporary file is then read back and compared byte-for-byte
+  with the written text; a mismatch deletes it and fails with <code>"the temporary file does not
+  match what was written"</code>.</li>
+<li><strong>Crash seam.</strong> If <code>testing::persist_stop_before_rename</code> is true (test only), the save
+  stops after flush/read-back and before the rename, returning false with <code>"stopped before
+  rename (test)"</code> and deliberately leaving the complete temp file behind. <code>t07_atomic_save</code>
+  uses this to simulate a crash at the worst moment.</li>
+<li><strong>Atomic replace.</strong> On POSIX the temp file is renamed over the target with
+  <code>std::filesystem::rename</code>, then the parent directory is opened with <code>O_DIRECTORY</code> and
+  <code>fsync</code>ed; failure to open or sync the directory is ignored on this path. On Windows the
+  replace is <code>MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)</code>, retried up
+  to 10 times with <code>10 * (attempt + 1)</code> ms sleeps for <code>ERROR_ACCESS_DENIED</code>,
+  <code>ERROR_SHARING_VIOLATION</code> or <code>ERROR_LOCK_VIOLATION</code> (an indexer or antivirus may briefly
+  hold the file). On replace failure the temp file is removed and the last error is
+  reported.</li>
+<li><strong>Cleanup.</strong> An exception handler removes the temp file if its name was chosen; the
+  function returns false and sets <code>*error</code> rather than throwing for ordinary filesystem
+  failures (tested by <code>t16_save_never_throws</code>). A failed save leaves the previous target
+  file intact and leaves no <code>.tmp.</code> file behind; the <code>.lock</code> file stays.</li>
+<li><strong>Exclusive creation.</strong> <code>save_chain_json(chain, path, error, true)</code> is the creation path
+  used by <code>--init-genesis</code>: under the lock it refuses an existing path, including one
+  created by a concurrent creator. <code>t20_exclusive_create_race</code> runs two threads and checks
+  exactly one wins and the later ordinary overwrite succeeds.</li>
+</ul>
+<p>The reading path in <code>load_chain_json()</code> (part 5) refuses non-regular or unreadable paths
+(<code>"not a readable regular file: &lt;path&gt;"</code>), checks the size against <code>max_file_bytes</code> before
+reading (<code>"the file is larger than the allowed size"</code>), reads the whole file and verifies
+the read, then delegates to <code>load_chain_json_text()</code>. Reading holds no writer lock: a reader
+sees either the old complete file or the new complete file because the writer replaces by
+rename. On any failure the target <code>Chain</code> passed by the caller is left untouched.</p>
+<p><code>load_chain_json()</code> is the import path: with no pin it accepts any internally consistent
+chain, including one an attacker built. The startup path in <code>src/startup.cpp</code> is the
+fail-closed one.</p>
+<h2 id="startup-pin">Startup pin</h2>
+<p><code>load_chain_at_startup(const StartupConfig&amp;, Chain&amp; out, std::string* error)</code> wraps the
+loader for programs that start and join a chain:</p>
+<ol>
+<li>If <code>cfg.trusted_genesis</code> is empty, refuse immediately with
+   <code>"refusing to start: no trusted genesis commitment is configured"</code>.</li>
+<li>If <code>cfg.chain_file</code> is empty, refuse with
+   <code>"refusing to start: no chain file is configured"</code>.</li>
+<li>Set <code>LoadOptions::require_genesis_pin = true</code> and
+   <code>LoadOptions::expected_genesis_commitment = cfg.trusted_genesis</code>, then call
+   <code>load_chain_json()</code>. Any failure is returned as
+   <code>"cannot load &lt;chain_file&gt;: &lt;loader_error&gt;"</code>.</li>
+<li>Return <code>StartupResult{true, {}}</code> on success; on failure <code>out</code> is untouched.</li>
+</ol>
+<p><code>trusted_genesis</code> is documented as coming from outside the file (release note, signed tag,
+operator configuration), never from the file being checked. <code>load_chain_json()</code>'s own pin
+fields remain optional (<code>require_genesis_pin</code> defaults to false), so library tools and old
+callers are unchanged; the node requires <code>--expect-genesis</code> before loading (<code>tools/taznode/main.cpp</code>).</p>
+<h2 id="node-key-files">Node key files</h2>
+<p>A key file is two lines: the 64-character hex private seed followed by the 64-character hex
+public key, 130 bytes including newlines. The path is used by <code>--new-key</code>, <code>--key-file</code>
+(for producer ticks and one-shot transactions) and <code>--identity</code> (for peer identity and
+validator consensus). The crypto layer does not derive a public key from a seed in this
+path, so both lines are stored and the node verifies later that they belong together.</p>
+<ul>
+<li><strong>Creating with <code>--new-key</code>.</strong> <code>--new-key &lt;path&gt;</code> generates a key pair, writes the file
+  and stops; it cannot be combined with other actions. The node prints the address and
+  refuses to print the seed. It first checks the path with
+  <code>std::filesystem::symlink_status</code> and refuses any existing entry, including a dangling
+  symlink, with <code>"the key file already exists; refusing to overwrite it"</code>. On POSIX
+  <code>write_new_key_file()</code> creates the file with
+  <code>O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC</code> and mode <code>0600</code> from the first
+  byte, writes all bytes, calls <code>fsync</code>, and unlinks the file if writing or closing fails;
+  creation errors are <code>"cannot create the key file"</code> / <code>"cannot write the key file"</code>. On
+  Windows it checks <code>std::ifstream(path)</code> for existence and then writes with <code>std::ofstream</code>
+  (no <code>fsync</code>); the existence check and create are not one atomic operation, so a race
+  between two creators is not closed on Windows in this function (the earlier node-level
+  existence check is also non-atomic).</li>
+<li><strong>Reading with <code>read_key_file()</code>.</strong> The file size is checked first; a file larger than
+  <code>kMaxKeyFileBytes</code> (4096) is refused with <code>"the key file is too large to be a key file"</code>.
+  On POSIX, if <code>stat()</code> succeeds and any group or other permission bits are set
+  (<code>st_mode &amp; (S_IRWXG | S_IRWXO) != 0</code>), the node prints
+  <code>"taznode: warning: the key file &lt;path&gt; is readable by other users; run: chmod 600 &lt;path&gt;"</code>
+  and continues; the warning never prints the seed. The file is opened as text and the first
+  two lines are read. Each line is trimmed of leading/trailing spaces, tabs and trailing
+  <code>\r</code>. Both remaining strings must be exactly 64 hex characters (upper or lower case);
+  otherwise the error is <code>"the key file needs 64 hex characters on each of two lines"</code>.
+  Bytes are decoded into <code>PrivKey</code> and <code>PubKey</code>; the temporary seed vector is wiped with
+  <code>secure_wipe()</code> and the seed hex string is overwritten with NULs. Missing or unreadable
+  files fail with <code>"cannot open the key file"</code>.</li>
+<li><strong>Use.</strong> The node verifies consistency when signing: <code>sign_transaction()</code> signs and then
+  verifies with the stored public key, returning <code>"the key file is inconsistent: that
+  public key does not belong to that seed"</code> on mismatch. For consensus, <code>ConsensusRuntime</code>
+  also checks <code>public_from_private(key) == public_key</code>. <code>--sign-transfer</code>, <code>--sign-asset-transfer</code>
+  and <code>--sign-accept-veto</code> only sign and print; they do not write the chain file.</li>
+</ul>
+<h2 id="durable-consensus-safety-store">Durable consensus safety store</h2>
+<p><code>DurableSafetyStore</code> in <code>include/taz/consensus_safety.hpp</code> / <code>src/consensus_safety.cpp</code> is
+the single-validator local anti-double-sign record. It is separate from the chain file and
+has its own binary format, lock, checksum and write ordering. <code>ConsensusRuntime</code> constructs
+one per validator with <code>safety_path</code> (node default <code>&lt;chain file&gt;.consensus</code>, overridden by
+<code>--consensus-state &lt;path&gt;</code>), <code>CHAIN_ID</code>, the chain's genesis commitment, the local
+validator's address and canonical index in the validator set, and the validator set manifest.</p>
+<h3 id="record-format">Record format</h3>
+<p>All integers are little-endian and all byte arrays are raw bytes. <code>encode_record()</code> writes,
+in order:</p>
+<ol>
+<li>magic <code>"TZSAFE6\0"</code> (8 bytes);</li>
+<li>version <code>u32 = 2</code>;</li>
+<li>chain ID length <code>u16</code> (1..50) followed by the chain ID bytes;</li>
+<li><code>genesis_commitment</code> (32 bytes);</li>
+<li>local validator <code>address</code> (20 bytes);</li>
+<li>local validator <code>index</code> (<code>u32</code>);</li>
+<li><code>height</code> (<code>u64</code>) and <code>round</code> (<code>u32</code>);</li>
+<li>prevote presence flag (0/1); if present, the 234-byte encoded vote;</li>
+<li>precommit presence flag (0/1); if present, the 234-byte encoded vote;</li>
+<li>lock flag (0/1), <code>locked_block</code> (32 bytes), <code>locked_round</code> (<code>u32</code>);</li>
+<li>valid-round flag (0/1), <code>valid_block</code> (32 bytes), <code>valid_round</code> (<code>u32</code>);</li>
+<li>committed flag (0/1), <code>committed_block</code> (32 bytes), <code>commit_round</code> (<code>u32</code>);</li>
+<li><code>sequence</code> (<code>u64</code>);</li>
+<li>SHA-256 of all preceding bytes (32 bytes).</li>
+</ol>
+<p>The encoder refuses chain IDs outside 1..50 bytes, a committed record with a nonzero
+commit block or <code>commit_round &gt; round</code>, an uncommitted record carrying commit data, and
+any record larger than <code>kMaxRecordBytes</code>. On disk the record is one small file (normally
+well under 1 KiB) and the reader rejects oversized files before loading them.</p>
+<h3 id="loading-and-fail-closed-checks">Loading and fail-closed checks</h3>
+<p><code>DurableSafetyStore::load(why)</code> is all-or-nothing; any failure leaves <code>loaded_ = false</code> and
+the store refuses every subsequent operation until a successful load:</p>
+<ul>
+<li>The path or chain ID must be non-empty and the chain ID at most 50 bytes
+  (<code>"safety store path or chain ID is invalid"</code>).</li>
+<li>Acquire the sidecar <code>&lt;safety path&gt;.lock</code> exclusively; failure is
+  <code>"another process holds this validator safety record lock"</code>. On POSIX the lock file is
+  opened <code>O_CREAT | O_RDWR | O_CLOEXEC | O_NOFOLLOW</code> with mode <code>0600</code> and locked with
+  <code>flock(LOCK_EX | LOCK_NB)</code>; on Windows <code>CreateFileW</code> with <code>FILE_FLAG_OPEN_REPARSE_POINT</code>
+  and share read/write, rejects reparse points, and uses <code>LockFileEx(EXCLUSIVE |
+  FAIL_IMMEDIATELY)</code>. The lock is held for the lifetime of the store and released by the
+  destructor. A second store in the same or another process fails to load while the first
+  holds it.</li>
+<li>Check the lock marker: a zero-length lock file means uninitialized; a one-byte file
+  containing <code>'1'</code> means initialized; any other size/content fails with
+  <code>"safety lock marker is corrupt"</code>.</li>
+<li>Validate the validator set and check that the local index exists and its address matches
+  the passed local address (<code>"local validator identity does not match the canonical validator set"</code>).</li>
+<li>Inspect the record path with <code>symlink_status</code>; a symlink is refused with
+  <code>"safety record path must not be a symlink"</code>. Other inspection errors fail with
+  <code>"could not inspect safety record path"</code>.</li>
+<li>If the record file does not exist: refuse with
+  <code>"durable safety record is missing after prior signing"</code> when the lock marker says
+  initialized; otherwise initialize an empty in-memory record with this chain ID and genesis
+  commitment and succeed (no file is written yet, and the marker is not set by this step).</li>
+<li>If the record exists: read it (<code>"could not open safety record for reading"</code>,
+  <code>"safety record has an invalid file size"</code>, <code>"could not read complete safety record"</code>),
+  decode and verify it, then write and <code>fsync</code> the <code>'1'</code> marker if it was not set. A valid
+  existing record always marks the lock initialized before returning success.</li>
+</ul>
+<p><code>decode_record()</code> verifies, in order: minimum size, maximum size, magic, and SHA-256
+checksum over the payload (<code>"safety record checksum mismatch"</code>); version <code>2</code> and chain ID
+length; chain ID and genesis equal the expected values (<code>"safety record belongs to a
+different chain or genesis"</code>); local address and index match
+(<code>"safety record belongs to a different local validator"</code>); both vote flags are 0/1 and
+present votes decode as canonical 234-byte votes; every present vote's height, round, step,
+validator index, address and signature validate against the expected chain, genesis and
+validator set (<code>"persisted PREVOTE does not match its safety record"</code>,
+<code>"persisted PRECOMMIT does not match its safety record"</code>, <code>"persisted PRECOMMIT has no
+preceding PREVOTE"</code>); lock/valid block hashes are non-zero and their rounds do not exceed
+the current round (<code>"persisted lock round or block hash is invalid"</code>,
+<code>"persisted valid round or block hash is invalid"</code>); a lock requires a valid-round state at
+the same or newer round (<code>"persisted lock is missing a matching-or-newer valid-round
+state"</code>); a non-NIL precommit matches the durable lock (<code>"persisted non-NIL PRECOMMIT does
+not match the durable lock"</code>); sequence is nonzero, height is nonzero and at most
+<code>INT64_MAX</code>, and round is at most <code>INT32_MAX</code>; and commit flags/data agree. All failures
+return false with the message in <code>*why</code>.</p>
+<h3 id="store-operations-and-write-ordering">Store operations and write ordering</h3>
+<p>Once loaded, the store exposes:</p>
+<ul>
+<li><code>advance_to(height, round)</code>: moves the consensus position forward; height can stay the
+  same while the round increases, a new height must be exactly the previous height + 1 at
+  round 0 and only after the previous height was marked committed, and a committed height
+  cannot move to another round. Same height/round is a no-op returning true.</li>
+<li><code>persist_valid_round_proof(proof)</code>: records a prior-round non-NIL PREVOTE proof supported
+  by all three non-local validators (or more), allowing a locked validator to unlock at a
+  newer round.</li>
+<li><code>persist_vote(vote)</code>: records the local validator's PREVOTE or PRECOMMIT before it is
+  released; enforces one vote per height/round/step, same-height/round step order
+  (PREVOTE then PRECOMMIT), lock rules, and that a non-NIL precommit matches the lock.
+  Exact retransmission of the already-recorded vote returns true without rewriting.</li>
+<li><code>persist_prevote_proof(current_round_proof)</code>: records the current-round PREVOTE polka
+  that updates the lock; requires three or four valid PREVOTE votes (including the local
+  vote unless three external validators sign) and refuses conflicting polkas at the same
+  height/round or a lock moving backward.</li>
+<li><code>mark_height_committed(commit_proof)</code>: records the verified commit certificate for the
+  active height; requires three or four PRECOMMIT votes, matching height/round/block,
+  and (when the local signature is absent or untracked) three external votes.</li>
+</ul>
+<p>Each mutating operation validates the request, copies the record, increments <code>sequence</code>
+(refusing overflow with <code>"safety record sequence is exhausted"</code>), encodes it, and calls
+<code>durable_replace()</code>. If the replace fails, or the optional test seam <code>post_write_fault_</code>
+returns false, or updating the lock marker fails, the store sets <code>loaded_ = false</code> and
+returns false with <code>"durable safety write or post-write verification failed"</code> (the commit
+marker path reports <code>"durable commit marker write or post-write verification failed"</code>).
+It does not advance its in-memory record in that case, and it will not accept further
+operations until reload. This is what keeps a failed disk write from releasing a vote:
+<code>tests/test_consensus_runtime.cpp</code> records a vote failure and asserts the runtime stops
+with <code>"stopped after a safety persistence failure"</code> and stops producing outbox messages.</p>
+<p><code>durable_replace()</code> writes the new record to
+<code>&lt;path&gt;.tmp.&lt;steady_clock_count&gt;.&lt;atomic sequence&gt;</code>, created exclusively. POSIX uses
+<code>O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC | O_NOFOLLOW</code>, mode <code>0600</code>, a write loop that
+retries <code>EINTR</code>, <code>fsync</code>, <code>close</code>, <code>rename</code> over the target, then opens the parent directory
+with <code>O_DIRECTORY</code> and <code>fsync</code>s it. Windows uses <code>CreateFileW</code> with <code>CREATE_NEW</code> and
+<code>FILE_FLAG_WRITE_THROUGH</code>, writes in chunks, <code>FlushFileBuffers</code>, closes, and
+<code>MoveFileExW(MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)</code>. Errors are reported as
+<code>"could not create temporary safety record"</code>,
+<code>"could not durably flush temporary safety record"</code>, or
+<code>"could not atomically replace safety record"</code>; on POSIX, if the rename succeeded but the
+parent directory could not be opened or synced, the message says so explicitly
+(<code>"safety record replaced but parent directory could not be opened for fsync"</code> /
+<code>"... fsync failed"</code>). The temporary file is removed on failure before the rename.</p>
+<p>Unlike the chain writer, the safety store does not run a stale-temp sweep; temporary files
+left by a crash are simply ignored on load because the record path itself is fixed. No test
+for safety temp cleanup was found in the tests read for this part.</p>
+<h3 id="restoring-consensus-state">Restoring consensus state</h3>
+<p><code>ConsensusStateMachine::restore(record)</code> in <code>src/consensus_safety.cpp</code> validates a decoded
+record again before restoring in-memory phase, proposal, votes, lock and commit state
+(errors include <code>"durable consensus record belongs to a different chain or has invalid
+position"</code>, <code>"durable PREVOTE cannot restore the local consensus state"</code>,
+<code>"durable PRECOMMIT cannot restore the local consensus state"</code>,
+<code>"durable lock and valid-round state are inconsistent"</code>, and
+<code>"durable commit marker is invalid"</code>). <code>ConsensusRuntime::init()</code> loads the store, advances
+an empty record to <code>chain.height() + 1</code> at round 0 if needed, then restores the state
+machine and gossip cache from the stored record. Startup reconciles the record against the
+chain: if the chain already contains the recorded height it marks the height committed from
+the certificate in the next block (or the known tip certificate), advances to the next
+height, and rebuilds; if the chain is behind it waits for sync/consensus. <code>ConsensusRuntime::start()</code>
+returns false if the safety store cannot load or the initial advance fails, and the node
+exits with code 3.</p>
+<h2 id="where-the-node-persists">Where the node persists</h2>
+<p><code>tools/taznode/main.cpp</code> is the only caller that wires these artifacts into a running node:</p>
+<ul>
+<li><strong>Chain creation.</strong> <code>--init-genesis</code> builds a fresh chain and calls
+  <code>save_chain_json(fresh, chain_file, &amp;save_err, true)</code> (exclusive creation). On failure it
+  prints <code>"taznode: cannot write &lt;chain file&gt;: &lt;error&gt;"</code> and exits 3. It prints the new
+  genesis commitment; later starts must pass that value to <code>--expect-genesis</code>.</li>
+<li><strong>Startup load.</strong> Loading requires <code>--expect-genesis &lt;64 hex&gt;</code>; missing or malformed pin
+  is a usage error (exit 2). The node builds <code>StartupConfig{chain_file, pin}</code> and calls
+  <code>load_chain_at_startup()</code>; refusal exits 3 and leaves any existing chain in memory
+  unchanged. <code>--init-genesis</code> and loading are mutually exclusive as CLI actions.</li>
+<li><strong>Consensus wiring.</strong> For a protocol-4 chain served with <code>--serve</code> and a validator
+  <code>--identity</code>, the node sets <code>ccfg.safety_path</code> to <code>--consensus-state</code> if given, else
+  <code>chain_file + ".consensus"</code>, sets <code>ccfg.persist_chain</code> to
+  <code>save_chain_json(chain, chain_file, e)</code>, constructs <code>ConsensusRuntime</code>, and starts it;
+  a start failure exits 3. Consensus flags without a validator identity or without
+  <code>--serve</code> are refused as usage errors.</li>
+<li><strong>Consensus commit order.</strong> In <code>ConsensusRuntime</code>, a committed block's safety record is
+  written first (<code>mark_height_committed</code> before <code>chain.accept_block()</code>/<code>finalize_tip()</code>),
+  then <code>persist_chain()</code> saves the chain. A chain-save failure marks consensus stopped and
+  reports <code>"consensus: cannot write the chain: ..."</code>; the safety record still records the
+  commit, so a restart cannot sign the height again. <code>reconcile()</code> similarly persists the
+  commit marker from a certificate before finalizing/advancing.</li>
+<li><strong>Peer sync.</strong> After accepting any blocks from a peer the node calls
+  <code>save_chain_json(chain, chain_file, &amp;save_err)</code> even if the batch stopped in the middle.
+  On failure it prints <code>"taznode: cannot write &lt;chain file&gt;: &lt;error&gt; - stopping rather than
+  running ahead of the file"</code> and calls <code>std::exit(3)</code>.</li>
+<li><strong>Fork choice.</strong> When <code>choose_chain()</code> selects <code>TakeTheirs</code>, the candidate chain is
+  saved to the chain file before the in-memory chain is replaced; a save failure exits 3
+  with the same "stopping rather than running ahead" message. The old chain is not
+  truncated or replaced until the candidate save succeeds.</li>
+<li><strong>Producer ticks and one-shot transactions.</strong> A block produced by <code>--produce-every</code> is
+  saved before the next tick; failure prints the error and returns 3 (after
+  <code>net_cleanup()</code>). A one-shot <code>--transfer</code>, <code>--register-asset</code> or <code>--transfer-asset</code>
+  append is saved and only then printed; a save failure returns 3. <code>--sign-*</code> modes do not
+  write the chain file; <code>--sign-only</code> previews state on a disposable copy.</li>
+<li><strong>Key file uses.</strong> <code>--produce-every</code> and <code>--identity</code> call <code>read_key_file()</code> at startup;
+  one-shot transaction commands call it before signing. For protocol-4 chains, one-shot
+  block production (<code>--produce-every</code> or a one-shot transaction block) is refused with
+  exit 3, so protocol-4 blocks come only through consensus.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>Persistence coverage is spread across these test files:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_persist.cpp</code></td>
+<td>ten numbered chain-file sections (save, load, strict JSON, replay, integrity, incomplete, atomic save, restart, versions, random damage) plus <code>t11_repository_demo_files</code>, <code>t13_non_ascii_path</code>, <code>t14_require_genesis_pin</code>, <code>t15_version_consistency</code>, <code>t16_save_never_throws</code>, <code>t17_cleanup_on_failure_utf8</code>, <code>t18_stale_cleanup_unicode</code>, <code>t19_writer_lock_process_and_crash</code>, <code>t20_exclusive_create_race</code>. Notably <code>t07_atomic_save</code> stops before rename and loads the leftover temp; <code>t19</code> runs a child process that holds the writer lock, proves a reader still loads, a second writer fails in under two seconds with the NFS/SMB warning, a forced <code>SIGKILL</code>/<code>TerminateProcess</code> releases the OS lock and the lock file remains with the same inode on POSIX</td>
+</tr>
+<tr>
+<td><code>tests/test_startup.cpp</code></td>
+<td><code>s01</code> right pin loads; <code>s02</code> wrong pin refuses and leaves the target empty; <code>s03</code> missing pin fails closed before touching the file; <code>s04</code> a self-consistent forged chain is refused by the real pin; <code>s05</code> plain pre-v9 files and producer chains load with their pin</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_safety.cpp</code></td>
+<td><code>s01</code>..<code>s13</code>: one prevote/precommit per step, nil/conflicting votes refused, old height/round refused while round advances, restart restores both votes/lock/phase, lock change requires a prior-round proof, truncated/corrupt record fails closed, missing directory/disk failure, wrong chain/genesis refused, missing record with initialized lock fails closed, two store instances cannot share a record, post-write fault leaves the vote recorded but store unusable, verified commit survives restart and gates the next height; <code>sm01</code>..<code>sm04</code> cover the state machine restore/transition rules</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_runtime.cpp</code></td>
+<td>multi-node consensus in memory; <code>test_runtime_stops_when_vote_cannot_be_persisted</code> makes the safety destination unreplaceable and asserts the runtime stops after a safety persistence failure; <code>test_stopped_runtime_has_no_outbox_messages</code> asserts a chain-save failure stops output; <code>test_restart_sweep</code> kills and restarts validators at many cut points and checks the safety record never goes backward and no conflicting vote is released</td>
+</tr>
+<tr>
+<td><code>tests/test_node_key_file.cpp</code></td>
+<td>process-level: 130-byte two-line file, POSIX mode <code>0600</code>, seed never printed, no overwrite, symlink refusal, missing directory failure, oversized key refused, loose <code>0644</code> key still works with the "readable by other users" / <code>chmod 600</code> warning and no seed printed</td>
+</tr>
+<tr>
+<td><code>tests/test_node_consensus.cpp</code></td>
+<td>real four-validator <code>taznode</code> processes commit and save chains; POSIX restart test kills one validator with <code>SIGKILL</code>, restarts it on the same files, checks it resumes at or after its previous position, never releases a conflicting vote, learns its tip certificate from peers, commits again and agrees on the chain</td>
+</tr>
+<tr>
+<td><code>tests/test_node_binary.cpp</code></td>
+<td>real node startup/create processes: creation without pin, duplicate creation refused with exit 3 leaving the file unchanged, two-process creation race, right/wrong/malformed/missing pin exit codes, sign-only leaves the chain file byte-for-byte unchanged</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Not this part:</strong> chain-file JSON grammar, format labels, loader replay rules, and the
+  pin fields themselves are part 5; consensus vote/certificate formats and the consensus
+  runtime loop are the consensus and safety parts; network, API, explorer and site
+  behavior are their own parts. Transaction and state rules are parts 2 and 3.</li>
+<li><strong>Two separate files, two separate locks.</strong> The chain writer locks <code>&lt;chain file&gt;.lock</code>;
+  the safety store locks <code>&lt;safety path&gt;.lock</code>. They are intentionally independent and the
+  safety record is written before the chain on commit. A crash between the safety write and
+  the chain save can leave the record ahead of the chain; the runtime's reconcile/restart
+  path handles that by waiting for or catching up the chain, and the safety record prevents
+  a second vote at the same height/round.</li>
+<li><strong>Windows key creation race.</strong> <code>write_new_key_file()</code> checks existence and then opens
+  the path without <code>O_EXCL</code> equivalent on Windows, so the no-overwrite guarantee is checked
+  by the node before the call and by <code>std::ifstream</code> inside it, but is not atomic against a
+  concurrent creator; POSIX uses <code>O_EXCL</code> and refuses symlinks with <code>O_NOFOLLOW</code>. The
+  tests for mode <code>0600</code>, symlink refusal and the no-overwrite path for <code>--new-key</code> run on
+  POSIX only (<code>#ifndef _WIN32</code> in <code>test_node_key_file.cpp</code>); Windows behavior is recorded
+  from source and not separately tested here.</li>
+<li><strong>Windows key file durability.</strong> The Windows writer uses <code>std::ofstream</code> and <code>flush()</code>
+  only; it does not call <code>FlushFileBuffers</code>, so disk power-loss durability of a new key
+  file on Windows is not established by this code. The chain file and safety record do
+  use flush-to-disk calls on both platforms.</li>
+<li><strong>Safety record temp cleanup.</strong> <code>durable_replace()</code> deletes its temp on failure before
+  rename, but a process crash during the write can leave <code>&lt;safety path&gt;.tmp.*</code> files.
+  <code>load()</code> ignores them; there is no sweep like the chain writer's. No test for leftover
+  safety temp files was found in the tests read for this part.</li>
+<li><strong>Safety record directory sync.</strong> On POSIX, <code>durable_replace()</code> treats a failure to open
+  or <code>fsync</code> the parent directory after a successful rename as an error; the new record is
+  already in place at that point, the store marks itself unusable until reload, and reload
+  reads the new record. On Windows <code>MoveFileExW</code> with <code>MOVEFILE_WRITE_THROUGH</code> is the
+  directory durability mechanism and there is no separate parent-directory sync.</li>
+<li><strong>Chain writer directory sync on Windows.</strong> <code>save_chain_json()</code> relies on
+  <code>MOVEFILE_WRITE_THROUGH</code>; on POSIX it attempts to open and <code>fsync</code> the parent directory
+  and ignores failures there. Whether a particular filesystem/device honors these calls is
+  a platform/storage property and is not verified by this part.</li>
+<li><strong>Locking is advisory.</strong> The writer locks coordinate only code that takes the same lock.
+  The error text explicitly warns that NFS/SMB and similar network filesystems may not
+  provide reliable OS file locking. Readers do not lock.</li>
+<li><strong>Demo writer.</strong> <code>src/export_demo.cpp</code> is a development tool that generates throw-away
+  chains and writes them with a plain <code>std::ofstream</code>; it does not use <code>save_chain_json()</code>,
+  the writer lock, stale-temp sweep, or atomic replace. Its output is only for the explorer
+  demo files and is not a node persistence path.</li>
+<li><strong>The loader does not pin by itself.</strong> <code>load_chain_json()</code> with default options accepts
+  any internally consistent chain; only <code>load_chain_at_startup()</code> and the node's required
+  <code>--expect-genesis</code> enforce the out-of-band commitment (part 5).</li>
+<li><strong><code>save_chain_json()</code> serializes whatever chain it is given.</strong> Apart from refusing an
+  empty chain, it does not re-run block acceptance rules; the loader is where consistency
+  is checked (part 5). The node only calls it on chains it has accepted or created.</li>
+</ul>
+<p>The exact constants, field order, error strings and call ordering above are taken from
+<code>include/taz/persist.hpp</code>, <code>src/persist.cpp</code>, <code>include/taz/startup.hpp</code>, <code>src/startup.cpp</code>,
+<code>include/taz/consensus_safety.hpp</code>, <code>src/consensus_safety.cpp</code>, <code>src/consensus_runtime.cpp</code>,
+<code>include/taz/consensus_vote.hpp</code>, <code>tools/taznode/main.cpp</code> and <code>src/export_demo.cpp</code> at this
+commit. Anything not exercised by the named tests is marked not verified rather than
+assumed.</p></article></div></body></html>
