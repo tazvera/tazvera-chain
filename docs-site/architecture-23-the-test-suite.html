@@ -1,0 +1,153 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 23 of 100: the test suite · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-23-the-test-suite.html" aria-current="page">Tazvera Chain — architecture, part 23 of 100: the test suite</a></aside><article><h1 id="tazvera-chain-architecture-part-23-of-100-the-test-suite">Tazvera Chain — architecture, part 23 of 100: the test suite</h1>
+<p>This is the twenty-third of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Parts 2–22 named the tests that pin each rule; this part is the room called "the test
+suite": the <code>tests/</code> folder itself — what is in it, how it is built and run, and what CI does
+with it.</p>
+<h2 id="the-shape-of-the-suite">The shape of the suite</h2>
+<p><code>tests/</code> holds 56 C++ files (55 of them registered tests, plus one generator tool). There is
+no test framework dependency: the files are plain executables registered with CTest, built
+from the root <code>CMakeLists.txt</code>. Every rule in <code>src/</code> and <code>include/taz/</code> has at least one file
+whose name says what it pins.</p>
+<h2 id="the-files-grouped-the-way-part-1-groups-the-core">The files, grouped the way part 1 groups the core</h2>
+<table>
+<thead>
+<tr>
+<th>Group</th>
+<th>Files</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Chain rules</td>
+<td><code>test_core.cpp</code>, <code>test_chain_genesis_validators.cpp</code>, <code>test_chain_finality.cpp</code>, <code>test_chain_p4_simulation.cpp</code>, <code>test_fork.cpp</code>, <code>test_bigblock.cpp</code></td>
+</tr>
+<tr>
+<td>Transactions, state, recovery, assets</td>
+<td><code>test_recovery.cpp</code>, <code>test_recovery_assets.cpp</code>, <code>test_asset_registry.cpp</code>, <code>test_asset_transfer.cpp</code>, <code>test_safety.cpp</code>, <code>test_security82.cpp</code>, <code>test_hardening91.cpp</code></td>
+</tr>
+<tr>
+<td>Consensus</td>
+<td><code>test_consensus_runtime.cpp</code>, <code>test_consensus_vote.cpp</code>, <code>test_consensus_certificate.cpp</code>, <code>test_consensus_certificate_wire.cpp</code>, <code>test_consensus_safety.cpp</code>, <code>test_consensus_validator_set.cpp</code>, <code>test_consensus_validator_set_atomicity.cpp</code>, <code>test_consensus_gossip.cpp</code></td>
+</tr>
+<tr>
+<td>Network, handshake, limits, TLS</td>
+<td><code>test_net.cpp</code>, <code>test_transport.cpp</code>, <code>test_hello.cpp</code>, <code>test_auth.cpp</code>, <code>test_peer_limits.cpp</code>, <code>test_listen_on.cpp</code>, <code>test_connect_to.cpp</code>, <code>test_tls.cpp</code>, <code>test_tls_transport.cpp</code></td>
+</tr>
+<tr>
+<td>Persistence, export</td>
+<td><code>test_persist.cpp</code>, <code>test_startup.cpp</code>, <code>test_export.cpp</code></td>
+</tr>
+<tr>
+<td>Mempool, relay, producer</td>
+<td><code>test_mempool.cpp</code>, <code>test_tx_relay.cpp</code>, <code>test_producer.cpp</code>, <code>test_producer_slots.cpp</code></td>
+</tr>
+<tr>
+<td>The API</td>
+<td><code>test_api.cpp</code>, <code>test_api_chain_info.cpp</code>, <code>test_api_pending.cpp</code>, <code>test_api_post_tx.cpp</code>, <code>test_api_rpc.cpp</code></td>
+</tr>
+<tr>
+<td>The node (real processes)</td>
+<td><code>test_node_binary.cpp</code>, <code>test_node_numeric_args.cpp</code>, <code>test_node_key_file.cpp</code>, <code>test_node_init_producers.cpp</code>, <code>test_node_init_validators.cpp</code>, <code>test_node_producer_slots.cpp</code>, <code>test_node_produce_every.cpp</code>, <code>test_node_consensus.cpp</code>, <code>test_node_connect_to.cpp</code>, <code>test_node_listen_on.cpp</code>, <code>test_node_serve_api_tx.cpp</code>, <code>test_node_rwa.cpp</code>, <code>test_node_tls.cpp</code></td>
+</tr>
+<tr>
+<td>Generator (not a test)</td>
+<td><code>gen_veto_demo.cpp</code> — writes the veto demo chains the veto tests and run books use</td>
+</tr>
+</tbody>
+</table>
+<p>Two kinds of test live side by side. <strong>In-process tests</strong> call the library directly and are
+fast. <strong>Node tests</strong> start real <code>taznode</code> processes, connect them over sockets and assert on
+the wire behaviour — slower, and exactly why CI gives CTest a 120-second timeout per test
+(<code>ctest --test-dir build --output-on-failure --timeout 120</code>).</p>
+<h2 id="how-ci-runs-it">How CI runs it</h2>
+<p>Three workflows in <code>.github/workflows/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Workflow</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ci.yml</code></td>
+<td>builds, runs <code>ctest</code> with the 120 s timeout, then an ASan + UBSan build (<code>build-san</code>, <code>TAZVERA_SANITIZED</code>-style configuration with <code>g++-16</code>) and runs CTest again under the sanitizers</td>
+</tr>
+<tr>
+<td><code>fuzz.yml</code></td>
+<td>builds the libFuzzer targets with clang (<code>TAZ_BUILD_FUZZERS</code>, off by default in normal builds) and runs the deterministic fuzz corpus</td>
+</tr>
+<tr>
+<td><code>windows.yml</code></td>
+<td>the Windows build, so platform-specific persistence and networking behaviour (parts 12 and 11) is tested where it differs</td>
+</tr>
+</tbody>
+</table>
+<p>The fuzz targets are covered by their own part (24); what matters here is the build switch:
+<code>TAZ_BUILD_FUZZERS</code> defaults to OFF, and <code>TAZVERA_SANITIZED</code> reduces the deterministic fuzz
+workload when the suite runs under sanitizers, because sanitizer instrumentation makes each
+fuzz case substantially slower — the trade-off is written down in the <code>CMakeLists.txt</code>.</p>
+<h2 id="what-the-suite-proves-in-one-paragraph">What the suite proves, in one paragraph</h2>
+<p>The four validators of a protocol-4 chain can be started as real processes, run the consensus
+loop to a commit certificate, persist the safety record before anything is signed, recover
+from a restart without double-signing, refuse a wrong genesis pin, refuse a malformed
+transaction at <code>POST /tx</code>, relay transactions under the gossip rules, survive a lost fork via
+<code>resubmit()</code>, and serve the explorer's demo chains — every step asserted by a named file a
+developer can run with <code>ctest -R &lt;name&gt;</code>.</p>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>No external framework.</strong> Assertions are hand-rolled per file; there is no GTest/Catch
+  dependency to update, and no test registry beyond CTest.</li>
+<li><strong>The count moves with the code.</strong> Part 1 says "56 files" and "55 tests"; those numbers are
+  re-counted at this commit and are correct today — a new rule lands in the same pull request
+  as its test file, per part 1's rule.</li>
+<li><strong>The node tests are the slow half.</strong> They spawn processes and sleep on real timers
+  (consensus timeouts, producer slots); CI's per-test timeout exists because of them.</li>
+<li><strong>Sanitizer coverage mirrors the normal suite.</strong> The sanitizer run executes the same CTest
+  list on a <code>TAZVERA_SANITIZED</code> build; there is no separate sanitizer-only test set.</li>
+<li><strong><code>gen_veto_demo.cpp</code> is a tool, not a test.</strong> It sits in <code>tests/</code> because it is built with
+  the same flags; it writes demo chains and asserts nothing.</li>
+</ul>
+<p>The file list, workflow steps, CMake options and CI commands above are taken from <code>tests/</code>,
+the root <code>CMakeLists.txt</code> and <code>.github/workflows/</code> at this commit. Anything not exercised by
+the named files is marked not verified rather than assumed.</p></article></div></body></html>
