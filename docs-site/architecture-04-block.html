@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 4 of 100: the block · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular-devanagari.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-SemiBold-devanagari.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Mukta",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html" aria-current="page">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a></aside><article><h1 id="tazvera-chain-architecture-part-4-of-100-the-block">Tazvera Chain — architecture, part 4 of 100: the block</h1>
+<p>This is the fourth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not
+a plan. Part 1 is the map; part 2 is the transaction; part 3 is the state; this part is the
+room called "block".</p>
+<p>A block is the record that links a chain together. It says which height it belongs to, which
+block came before it, what time it carries, which transactions it contains, which state root
+it claims, and, on some chains, who produced it and which consensus data it carries. The
+type lives in <code>include/taz/block.hpp</code>; its hash is computed in <code>src/block.cpp</code>; construction,
+verification, timestamps and acceptance live in <code>include/taz/chain.hpp</code> and <code>src/chain.cpp</code>.
+The block is serialized by <code>src/export.cpp</code> and read back by <code>src/persist.cpp</code>.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/block.hpp</code></td>
+<td><code>struct Block</code>: all fields and <code>hash()</code></td>
+</tr>
+<tr>
+<td><code>src/block.cpp</code></td>
+<td><code>Block::hash()</code>: the domain-separated SHA-256 preimage</td>
+</tr>
+<tr>
+<td><code>include/taz/chain.hpp</code>, <code>src/chain.cpp</code></td>
+<td>genesis block creation, local block preparation and signing, timestamp checks, <code>validate_block()</code> / <code>accept_block()</code>, protocol-4 and producer checks, <code>MAX_BLOCK_TXS</code> enforcement</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_certificate.hpp</code>, <code>src/consensus_certificate.cpp</code></td>
+<td><code>validate_protocol4_block_metadata()</code> and commit-certificate validation</td>
+</tr>
+<tr>
+<td><code>include/taz/tx.hpp</code>, <code>src/tx.cpp</code></td>
+<td><code>Transaction::txid()</code>, the value a block hash commits to for each transaction; part 2 describes the transaction</td>
+</tr>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td><code>PROTOCOL_VERSION</code>, <code>CHAIN_ID</code>, <code>MAX_BLOCK_TXS</code>, the byte-array types</td>
+</tr>
+<tr>
+<td><code>src/export.cpp</code></td>
+<td><code>block_to_json()</code>: one block in the export/wire JSON shape</td>
+</tr>
+<tr>
+<td><code>src/persist.cpp</code></td>
+<td><code>parse_block()</code> and <code>parse_block_text()</code>: strict JSON parsing and block hash verification</td>
+</tr>
+<tr>
+<td><code>include/taz/net.hpp</code>, <code>src/net.cpp</code></td>
+<td>network payload caps (<code>kMaxPayloadBytes</code>) and framing</td>
+</tr>
+<tr>
+<td><code>include/taz/consensus_runtime.hpp</code>, <code>src/consensus_runtime.cpp</code></td>
+<td>protocol-4 proposal blocks; the proposal payload cap</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>local timestamps, producing one block or one every N seconds</td>
+</tr>
+<tr>
+<td><code>tests/test_*.cpp</code>, <code>tests/fuzz/fuzz_load_chain.cpp</code></td>
+<td>the tests listed under "Tests" at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Constants that shape a block:</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value</th>
+<th>Used for</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PROTOCOL_VERSION</code></td>
+<td><code>3</code></td>
+<td>default block/tx protocol; a chain without a validator set accepts only protocol 3 blocks; a chain with a validator set accepts only protocol 4 blocks</td>
+</tr>
+<tr>
+<td><code>CHAIN_ID</code></td>
+<td><code>"tazvera-local-prototype-v1"</code></td>
+<td>the chain ID stored in and hashed by every block</td>
+</tr>
+<tr>
+<td><code>MAX_BLOCK_TXS</code></td>
+<td><code>7000</code></td>
+<td>largest transaction count in one block, checked in <code>Chain::execute()</code> and in <code>parse_block()</code></td>
+</tr>
+<tr>
+<td><code>NO_TIMESTAMP_LIMIT</code></td>
+<td><code>INT64_MAX</code></td>
+<td>default <code>max_timestamp</code> argument to <code>append_block*()</code> / <code>validate_block()</code> / <code>accept_block()</code></td>
+</tr>
+<tr>
+<td><code>MIN_SLOT_SECONDS</code> / <code>MAX_SLOT_SECONDS</code></td>
+<td><code>4</code> / <code>86400</code></td>
+<td>allowed <code>slot_seconds</code> range when a chain declares producer slots</td>
+</tr>
+<tr>
+<td><code>kMaxPayloadBytes</code></td>
+<td><code>8 * 1024 * 1024</code> (8 MiB)</td>
+<td>largest reassembled logical network message, including a <code>kMsgBlocks</code> block payload</td>
+</tr>
+<tr>
+<td><code>kMaxConsensusProposalBytes</code></td>
+<td><code>1024 * 1024</code> (1 MiB)</td>
+<td>largest protocol-4 proposal payload in <code>ConsensusRuntime</code></td>
+</tr>
+<tr>
+<td>parse limit</td>
+<td><code>32 * 1024 * 1024</code> bytes</td>
+<td>largest JSON text <code>parse_block_text()</code> will parse</td>
+</tr>
+<tr>
+<td>parse node limit</td>
+<td><code>1,500,000</code> JSON values</td>
+<td><code>Parser</code> limit inside <code>parse_block_text()</code></td>
+</tr>
+</tbody>
+</table>
+<p><code>Block</code> uses the fixed-width types from <code>include/taz/types.hpp</code>: <code>Address</code> is 20 bytes,
+<code>Hash32</code> is 32 bytes, <code>PubKey</code> is 32 bytes, <code>Signature</code> is 64 bytes, <code>Amount</code> is
+<code>std::uint64_t</code>. All integers written into the block hash are big-endian.</p>
+<h2 id="every-field">Every field</h2>
+<p>The default <code>Block</code> has <code>protocol_version = PROTOCOL_VERSION</code> (3), <code>chain_id = CHAIN_ID</code>,
+<code>height = 0</code>, <code>timestamp = 0</code>, all hashes and keys zero, an empty transaction list, an empty
+<code>last_commit_certificate</code>, and <code>consensus_round = 0</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Default</th>
+<th>In <code>hash()</code>?</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>protocol_version</code></td>
+<td><code>std::uint32_t</code></td>
+<td><code>PROTOCOL_VERSION</code> (3)</td>
+<td>yes</td>
+<td>3 for a protocol-3 chain, 4 for a protocol-4 chain</td>
+</tr>
+<tr>
+<td><code>chain_id</code></td>
+<td><code>std::string</code></td>
+<td><code>CHAIN_ID</code></td>
+<td>yes, with a 4-byte length prefix</td>
+<td>chain name</td>
+</tr>
+<tr>
+<td><code>height</code></td>
+<td><code>std::uint64_t</code></td>
+<td><code>0</code></td>
+<td>yes</td>
+<td>block number; genesis is 0</td>
+</tr>
+<tr>
+<td><code>previous_hash</code></td>
+<td><code>Hash32</code></td>
+<td>zero</td>
+<td>yes</td>
+<td>hash of the parent block; in block 0 it is the genesis commitment, not a parent hash</td>
+</tr>
+<tr>
+<td><code>timestamp</code></td>
+<td><code>std::int64_t</code></td>
+<td><code>0</code></td>
+<td>yes, cast to <code>std::uint64_t</code></td>
+<td>block time in seconds, interpreted by <code>Chain</code> as strictly increasing</td>
+</tr>
+<tr>
+<td><code>transactions</code></td>
+<td><code>std::vector&lt;Transaction&gt;</code></td>
+<td>empty</td>
+<td>yes, as the ordered list of 32-byte <code>txid()</code> values</td>
+<td>transactions executed in this block</td>
+</tr>
+<tr>
+<td><code>state_root</code></td>
+<td><code>Hash32</code></td>
+<td>zero</td>
+<td>yes</td>
+<td>claimed state root after executing the block</td>
+</tr>
+<tr>
+<td><code>producer</code></td>
+<td><code>Address</code></td>
+<td>zero</td>
+<td>no</td>
+<td>v9 producer address; zero when the chain has no producers or the block is unsigned</td>
+</tr>
+<tr>
+<td><code>producer_pubkey</code></td>
+<td><code>PubKey</code></td>
+<td>zero</td>
+<td>no</td>
+<td>producer's Ed25519 public key</td>
+</tr>
+<tr>
+<td><code>producer_signature</code></td>
+<td><code>Signature</code></td>
+<td>zero</td>
+<td>no</td>
+<td>Ed25519 signature over the block-signing message below</td>
+</tr>
+<tr>
+<td><code>consensus_round</code></td>
+<td><code>std::uint32_t</code></td>
+<td><code>0</code></td>
+<td>only when <code>protocol_version == 4</code></td>
+<td>protocol-4 consensus round; must be at most <code>INT32_MAX</code> on a protocol-4 chain</td>
+</tr>
+<tr>
+<td><code>validator_set_hash</code></td>
+<td><code>Hash32</code></td>
+<td>zero</td>
+<td>only when <code>protocol_version == 4</code></td>
+<td>protocol-4 validator-set commitment</td>
+</tr>
+<tr>
+<td><code>last_commit_certificate</code></td>
+<td><code>std::vector&lt;std::uint8_t&gt;</code></td>
+<td>empty</td>
+<td>only when <code>protocol_version == 4</code>, as a domain-separated SHA-256 digest</td>
+<td>encoded commit certificate for the parent block</td>
+</tr>
+</tbody>
+</table>
+<p>The producer fields are deliberately outside <code>Block::hash()</code>: adding producer signatures in
+v9 was required not to change any earlier block hash. The protocol-4 fields are also inert
+outside protocol 4: <code>src/block.cpp</code> appends them to the hash preimage only when
+<code>protocol_version == 4</code>, and <code>tests/test_consensus_certificate.cpp</code> asserts that changing all
+three on a protocol-3 block leaves its hash unchanged. On the JSON path, <code>parse_block()</code>
+refuses protocol-4 metadata keys on a protocol-3 block.</p>
+<p><code>include/taz/block.hpp</code> itself only includes <code>include/taz/tx.hpp</code>. <code>src/block.cpp</code> includes
+the crypto header for <code>sha256()</code>. The rules about which block is allowed live in
+<code>src/chain.cpp</code>, <code>src/consensus_certificate.cpp</code>, <code>src/persist.cpp</code> and <code>src/export.cpp</code>, not
+in the struct.</p>
+<h2 id="the-genesis-block">The genesis block</h2>
+<p><code>Chain::init_genesis()</code> builds block 0 directly; it is not prepared by <code>prepare_block()</code> and
+does not pass through <code>accept_block()</code>. The fields are:</p>
+<ul>
+<li><code>protocol_version = PROTOCOL_VERSION</code> (3) initially; <code>set_validator_set()</code> later changes
+  it to 4 on a protocol-4 chain.</li>
+<li><code>chain_id = CHAIN_ID</code> (default).</li>
+<li><code>height = 0</code>.</li>
+<li><code>timestamp = 0</code>.</li>
+<li><code>transactions</code> empty.</li>
+<li><code>state_root = genesis_state.state_root()</code> for a <code>State</code> holding the two genesis balances.</li>
+<li><code>previous_hash = genesis_commitment_of(...)</code> instead of a parent hash. The commitment
+  covers the two genesis accounts (sorted by address, zero balances included), the chain
+  ID, the protocol version, and, depending on the chain, the producer list, slot length and
+  validator-set hash. Its exact domains are <code>TAZVERA-GENESIS-V2</code> (no producers, slots or
+  validator set), <code>V3</code> (producers), <code>V4</code> (producers with slots) and <code>V5</code> (validator set).</li>
+<li><code>producer</code>, <code>producer_pubkey</code>, <code>producer_signature</code> are all zero.</li>
+<li><code>consensus_round = 0</code>, <code>validator_set_hash</code> zero, <code>last_commit_certificate</code> empty.</li>
+</ul>
+<p>Calling <code>set_producers()</code> before the first non-genesis block recomputes block 0's
+<code>previous_hash</code> as the new genesis commitment. <code>set_validator_set()</code> (allowed only while the
+chain contains just block 0, and once) sets block 0's <code>protocol_version = 4</code> and
+<code>validator_set_hash = validator_set_hash(manifest)</code>, and recomputes <code>previous_hash</code> as the
+V5 commitment. <code>init_genesis()</code> with a <code>slot_seconds</code> argument sets the slot length and
+likewise recomputes block 0's <code>previous_hash</code>. These changes change block 0's <code>hash()</code>.</p>
+<p>The loader has its own extra checks for block 0 (exact fields, genesis state root, commitment,
+empty transactions, timestamp 0); they are part of the chain-file rules in part 5.</p>
+<h2 id="building-and-committing-a-block-locally">Building and committing a block locally</h2>
+<p>There are three local append entry points. They all start with
+<code>Chain::prepare_block()</code>, which:</p>
+<ol>
+<li>refuses if the chain has no genesis (<code>"genesis is not initialized"</code>) or if the tip height
+   is <code>UINT64_MAX</code> (<code>"chain height exhausted"</code>);</li>
+<li>checks the timestamp with <code>check_timestamp(timestamp, max_timestamp)</code>;</li>
+<li>copies <code>state_</code> into a local <code>State candidate</code>;</li>
+<li>calls <code>execute(transactions, tip.height + 1, candidate)</code>, which enforces <code>MAX_BLOCK_TXS</code>,
+   calls <code>candidate.begin_block(next_height)</code>, then applies each transaction in order;</li>
+<li>builds a default <code>Block</code> and sets <code>height = next_height</code>,
+   <code>previous_hash = tip.hash()</code>, <code>timestamp</code>, <code>transactions</code>, and
+   <code>state_root = candidate.state_root()</code>;</li>
+<li>returns the block and the candidate state without changing the chain.</li>
+</ol>
+<p>A freshly prepared block therefore has the default <code>protocol_version</code> (3), default
+<code>chain_id</code>, and zero producer and consensus fields.</p>
+<p>The three append functions differ in what they add before committing:</p>
+<ul>
+<li><code>Chain::append_block(transactions, timestamp, max_timestamp)</code> — refuses if the chain has a
+  validator set (<code>"a protocol-4 block needs a commit certificate for its parent: use
+  append_block_certified"</code>). Calls <code>prepare_block()</code>, then <code>commit_block()</code>. The resulting
+  block has zero producer fields.</li>
+<li><code>Chain::append_block_signed(transactions, timestamp, producer_key, producer_pubkey,
+  max_timestamp)</code> — refuses if the chain has a validator set; refuses if the chain has no
+  producer set (<code>"this chain has no producer set"</code>); requires
+  <code>address_from_pubkey(producer_pubkey) == expected_producer(timestamp)</code>; calls
+  <code>prepare_block()</code>, sets <code>producer</code> and <code>producer_pubkey</code>, signs the block-signing message
+  with <code>producer_key</code> into <code>producer_signature</code>, and only then calls <code>commit_block()</code>. A
+  failed signature returns an error before the chain is changed.</li>
+<li><code>Chain::append_block_certified(transactions, timestamp, consensus_round,
+  last_commit_certificate, producer_key, producer_pubkey, max_timestamp)</code> — refuses if the
+  chain has no validator set (<code>"this is a protocol-3 chain: use append_block"</code>). Calls
+  <code>prepare_block()</code>, then sets <code>protocol_version = 4</code>, <code>consensus_round</code>,
+  <code>validator_set_hash = validator_set_hash(*validators_)</code>, and
+  <code>last_commit_certificate</code>. If the chain has producers, both key pointers are required, the
+  public key's address must equal <code>expected_producer(timestamp)</code>, the producer fields are
+  set, and the block is signed with <code>block_signable(chain_id, height, hash())</code>; if the chain
+  has no producers, the producer fields stay zero. Finally it calls
+  <code>accept_block(block, max_timestamp)</code>, so the locally made protocol-4 block is re-executed
+  and re-checked through the same gate as a block from a peer.</li>
+</ul>
+<p><code>commit_block()</code> moves the next state into <code>state_</code>, appends the block to <code>blocks_</code>, and
+clears any stored tip certificate (it belonged to the old tip). <code>prepare_block()</code> and
+<code>verify()</code> both work on a copy of the state, so a rejected block leaves the live state and
+the block list untouched.</p>
+<h2 id="blockhash"><code>Block::hash()</code></h2>
+<p><code>Block::hash()</code> returns a <code>Hash32</code> (32 bytes) computed as SHA-256 over this exact preimage,
+with no separators other than those shown:</p>
+<pre><code>raw  &quot;TAZVERA-BLOCK-V1&quot;                 16 ASCII bytes, no length prefix, no NUL
+u32  protocol_version                   big-endian
+u32  chain_id length in bytes           big-endian (static_cast&lt;std::uint32_t&gt;(size))
+raw  chain_id bytes                     raw bytes, no terminator
+u64  height                             big-endian
+raw  previous_hash                      32 bytes
+u64  static_cast&lt;uint64_t&gt;(timestamp)   big-endian; negative int64 becomes its modulo-2^64 pattern
+u64  transactions.size()                big-endian
+for each transaction in vector order:
+     raw  tx.txid()                     32 bytes each, no transaction length or separator
+raw  state_root                         32 bytes
+if protocol_version == 4:
+     u32  consensus_round               big-endian
+     raw  validator_set_hash            32 bytes
+     raw  last_commit_hash              32 bytes (see below)
+</code></pre>
+<p><code>last_commit_hash</code> is 32 zero bytes when <code>last_commit_certificate</code> is empty. When it is not
+empty:</p>
+<pre><code>last_commit_hash = SHA-256(&quot;TAZVERA/CONSENSUS/LAST-COMMIT-CERT/v1&quot; || last_commit_certificate)
+</code></pre>
+<p>The domain <code>"TAZVERA/CONSENSUS/LAST-COMMIT-CERT/v1"</code> is raw ASCII with no length prefix. The
+certificate's encoded bytes are appended raw. The outer block hash then includes the
+resulting 32-byte digest, not the certificate bytes directly.</p>
+<p>Consequences of this layout, all visible in the code:</p>
+<ul>
+<li>The transaction list is committed only through the ordered 32-byte <code>txid()</code> values.
+  <code>txid()</code> in <code>src/tx.cpp</code> is <code>SHA-256(signable_bytes() || signature)</code> (part 2). Changing any
+  signed transaction field or its signature changes its txid, and therefore the block hash.
+  Changing the order of two transactions changes the preimage even if the set is the same.</li>
+<li><code>producer</code>, <code>producer_pubkey</code> and <code>producer_signature</code> are never bytes of the preimage.</li>
+<li><code>consensus_round</code>, <code>validator_set_hash</code> and <code>last_commit_certificate</code> are absent from the
+  preimage unless <code>protocol_version</code> is exactly 4. A protocol-3 block with non-zero values
+  in those fields still hashes as if they were absent; the JSON parser rejects such a block,
+  while the in-memory <code>Block</code> struct and <code>Block::hash()</code> do not.</li>
+<li>Whether <code>chain_id</code> or a certificate is long is not checked in <code>Block::hash()</code>; it simply
+  hashes the bytes. <code>put_string()</code> casts the string size to <code>uint32_t</code> for the length field.</li>
+<li>The timestamp is hashed through <code>static_cast&lt;std::uint64_t&gt;</code>; for a negative <code>int64_t</code>
+  this is the two's-complement 64-bit pattern. The chain's timestamp rule (below) rejects
+  non-positive timestamps after genesis, but <code>Block::hash()</code> itself defines the cast.</li>
+<li>There is no block byte-size field and no proof-of-work or nonce. The hash is a plain
+  deterministic commitment to the fields above.</li>
+</ul>
+<p><code>tests/test_core.cpp</code> checks that changing the timestamp, transactions, state root,
+previous hash, height, chain ID, protocol version or a transaction signature changes the
+hash, and that hashing is deterministic. <code>tests/test_consensus_certificate.cpp</code> checks that
+changing any protocol-4 consensus field changes a protocol-4 hash and leaves a protocol-3
+hash unchanged.</p>
+<h3 id="producer-signing-bytes-are-separate-from-the-block-hash">Producer signing bytes are separate from the block hash</h3>
+<p>The producer signature is not inside the block hash (that would be circular). It signs:</p>
+<pre><code>raw  &quot;TAZVERA-BLOCK-SIG-V2&quot;              domain, raw ASCII, no length prefix
+raw  chain_id bytes                      raw bytes, no length prefix
+u8   0x00                                single separator byte
+u64  height                              big-endian
+raw  block.hash()                        32 bytes
+</code></pre>
+<p>This construction is in <code>block_signable()</code> in <code>src/chain.cpp</code>. <code>tests/test_producer_slots.cpp</code>
+repeats it independently to build test blocks. Because the chain ID, height and block hash
+are all covered, moving one block's signature to another height or another chain does not
+verify.</p>
+<h2 id="protocol-4-block-fields-and-metadata">Protocol 4 block fields and metadata</h2>
+<p>A chain becomes protocol 4 only through <code>set_validator_set()</code> before the first non-genesis
+block. On such a chain <code>Chain::verify()</code> requires <code>block.protocol_version == 4</code>; on a chain
+without a validator set it requires <code>block.protocol_version == PROTOCOL_VERSION</code> (3). A
+protocol-4 block is checked by <code>validate_protocol4_block_metadata(block, CHAIN_ID,
+genesis_commitment(), validator_set, &amp;why)</code> in <code>src/consensus_certificate.cpp</code>:</p>
+<ul>
+<li><code>block.protocol_version</code> must be 4 and <code>block.chain_id</code> must equal the expected chain ID
+  (both are also checked by <code>Chain::verify()</code> before this call).</li>
+<li><code>block.consensus_round</code> must be at most <code>INT32_MAX</code>.</li>
+<li>The validator set manifest itself must pass <code>validate_validator_set()</code>.</li>
+<li><code>block.validator_set_hash</code> must equal <code>validator_set_hash(manifest)</code>.</li>
+<li>At height 0: <code>block.previous_hash</code> must equal the expected genesis commitment,
+  <code>consensus_round</code> must be 0, and <code>last_commit_certificate</code> must be empty.</li>
+<li>At height 1: <code>last_commit_certificate</code> must be empty. (This function does not impose an
+  additional round value at height 1 beyond the <code>INT32_MAX</code> check.)</li>
+<li>At height 2 and above: <code>last_commit_certificate</code> must be non-empty; it must decode with
+  <code>decode_commit_certificate()</code>; <code>validate_commit_certificate()</code> must accept it against the
+  chain ID, genesis commitment and validator set; the certificate's <code>height</code> must equal
+  <code>block.height - 1</code>; and its <code>block_hash</code> must equal <code>block.previous_hash</code>. In other words,
+  the child block carries the commit certificate for its parent, not for itself.</li>
+</ul>
+<p>The certificate encoding, quorum rules and vote signatures are consensus topics covered in
+their own part; this part only records where a block carries the certificate and what the
+block metadata check requires. <code>tests/test_consensus_certificate.cpp</code> checks protocol-4
+metadata validation, certificate-parent matching and JSON round trips;
+<code>tests/test_chain_finality.cpp</code> and <code>tests/test_chain_p4_simulation.cpp</code> check the gate
+through <code>accept_block()</code>.</p>
+<h2 id="verification-and-acceptance">Verification and acceptance</h2>
+<p><code>Chain::validate_block(block, max_timestamp)</code> runs <code>verify()</code> on a temporary candidate state
+and does not change the chain. <code>Chain::accept_block(block, max_timestamp)</code> runs the same
+<code>verify()</code> and, only if it succeeds, moves the candidate state into <code>state_</code>, appends the
+block to <code>blocks_</code>, and clears the stored tip certificate.</p>
+<p>The checks in <code>Chain::verify()</code>, in code order, are:</p>
+<ol>
+<li>The chain must have a genesis block, and the tip height must not be <code>UINT64_MAX</code>
+   (<code>"chain height exhausted"</code>).</li>
+<li>Protocol version: if the chain has a validator set, <code>block.protocol_version</code> must be 4
+   (<code>"a protocol-4 chain accepts protocol-4 blocks only"</code>); otherwise it must equal
+   <code>PROTOCOL_VERSION</code> (3) (<code>"unsupported block protocol version"</code>).</li>
+<li><code>block.chain_id</code> must equal <code>CHAIN_ID</code> (<code>"block has wrong chain ID"</code>).</li>
+<li><code>block.height</code> must equal <code>tip.height + 1</code> (<code>"unexpected block height"</code>).</li>
+<li><code>block.previous_hash</code> must equal <code>tip.hash()</code> (<code>"previous hash does not match chain tip"</code>).</li>
+<li>On a protocol-4 chain, <code>validate_protocol4_block_metadata()</code> must pass; its failure is
+   returned as <code>"protocol-4 block: " + why</code>.</li>
+<li>Producer rules, below.</li>
+<li><code>check_timestamp(block.timestamp, max_timestamp)</code> must pass.</li>
+<li><code>candidate = state_</code>, then <code>execute(block.transactions, block.height, candidate)</code> must
+   pass. <code>execute()</code> enforces <code>transactions.size() &lt;= MAX_BLOCK_TXS</code> with <code>"too many
+   transactions in block"</code>, calls <code>candidate.begin_block(block.height)</code>, then applies each
+   transaction in order; the first failure returns <code>"tx &lt;index&gt;: &lt;apply error&gt;"</code>.</li>
+<li><code>block.state_root</code> must equal <code>candidate.state_root()</code> (<code>"state root mismatch"</code>).</li>
+</ol>
+<p>Producer rules in step 7:</p>
+<ul>
+<li>If <code>producers_</code> is empty, the chain does not use producer signatures and the block must
+  have <code>producer == Address{}</code>, <code>producer_pubkey == PubKey{}</code> and
+  <code>producer_signature == Signature{}</code>; otherwise the block is refused with <code>"this chain has
+  no producer set, so a block must not claim a producer"</code>.</li>
+<li>If <code>producers_</code> is non-empty, the block's expected producer is
+  <code>producers_[producer_index(block.height, tip.timestamp, block.timestamp, slot_seconds_,
+  producers_.size())]</code>. The block's <code>producer</code> must equal that address (<code>"block is not signed
+  by the producer expected for this height and time"</code>),
+  <code>address_from_pubkey(block.producer_pubkey)</code> must equal <code>block.producer</code> (<code>"the block
+  public key does not match its producer address"</code>), and <code>verify(block.producer_pubkey,
+  block_signable(block.chain_id, block.height, block.hash()),
+  block.producer_signature)</code> must hold (<code>"block signature does not verify"</code>).</li>
+</ul>
+<p>The producer index is computed by <code>producer_index()</code> in <code>src/chain.cpp</code>:</p>
+<pre><code>skips = 0
+if slot_seconds != 0 and height &gt; 1 and ts &gt; parent_ts:
+    skips = (uint64_t(ts) - uint64_t(parent_ts)) / slot_seconds
+index = ((height - 1) % n + skips % n) % n
+</code></pre>
+<p>With <code>slot_seconds == 0</code> this is the plain round robin: height 1 is producer 0, height 2 is
+producer 1, and so on. With slots enabled, each full slot elapsed between the parent block's
+timestamp and this block's timestamp skips one producer; height 1 never skips because genesis
+has no real parent time (it is stamped 0). <code>set_producers()</code> accepts 1 to 64 non-zero,
+distinct addresses and only before the first non-genesis block. <code>adopt_producer_set()</code> is a
+separate <code>Chain</code> method that adopts a set after checking the blocks' round-robin names; the
+chain-file loader instead reads <code>genesis_producers</code> from the genesis manifest and replays
+the blocks through <code>accept_block()</code>.</p>
+<p>A failed check returns a <code>ChainResult { ok = false, error = ... }</code> and changes nothing.
+<code>tests/test_core.cpp</code> attacks a valid next block by mutating the state root, previous hash,
+height, timestamp, chain ID, protocol version, a transaction field, a signature, and the
+transaction list, and checks the chain height and state root do not move. The node sync path
+also checks that a refused block leaves the local chain unchanged.</p>
+<h2 id="timestamps">Timestamps</h2>
+<p><code>timestamp</code> is signed 64-bit seconds (<code>std::int64_t</code>). The chain itself has no wall clock:
+<code>Chain</code> only compares the candidate timestamp with the tip and with a caller-supplied upper
+bound. <code>check_timestamp(timestamp, max_timestamp)</code> in <code>src/chain.cpp</code> returns:</p>
+<ul>
+<li><code>"block timestamp must be strictly greater than the previous block"</code> when
+  <code>timestamp &lt;= tip.timestamp</code>;</li>
+<li><code>"block timestamp is too far in the future"</code> when <code>timestamp &gt; max_timestamp</code>.</li>
+</ul>
+<p>The default <code>max_timestamp</code> for every append/validate/accept API is <code>NO_TIMESTAMP_LIMIT</code>
+(<code>INT64_MAX</code>), so a library caller that supplies no bound only gets the strictly-increasing
+rule. <code>tests/test_core.cpp</code> checks that against genesis (timestamp 0): timestamp 0 and -5 are
+refused, 10 is accepted, then 10 and 9 are refused; with <code>max_timestamp = 50</code>, 100 is refused
+and 50 is accepted exactly. <code>tests/test_hardening91.cpp</code> records that the library itself
+accepts a block stamped <code>INT64_MAX</code> when no clock bound is supplied; the node protects
+itself by passing a bound.</p>
+<p>The node (<code>tools/taznode/main.cpp</code>) supplies the bound:</p>
+<ul>
+<li><code>max_future_seconds()</code> in <code>src/chain.cpp</code> returns <code>120</code> when <code>slot_seconds_ == 0</code>, and
+  <code>min(120, slot_seconds_ / 4)</code> when slots are enabled.</li>
+<li><code>now</code> is the wall clock in seconds.</li>
+<li>If <code>tip.timestamp &gt;= now + max_future_seconds()</code>, the node refuses to produce on top of
+  that tip (<code>"the chain's tip timestamp (...) is beyond this clock; refusing to extend a
+  chain that cannot be extended"</code> or, in the produce-every loop, logs that it is waiting).</li>
+<li>Otherwise it stamps <code>now</code> when <code>now &gt; tip.timestamp</code>, and <code>tip.timestamp + 1</code> when the tip
+  is at or ahead of the clock, so two blocks made in one clock second still strictly
+  increase. It passes <code>max_timestamp = now + max_future_seconds()</code> to the chain.</li>
+<li><code>tests/test_node_produce_every.cpp</code> checks that a tip 60 seconds ahead is stepped past
+  (<code>block 2.timestamp == tip + 1</code>) and a tip 500 seconds ahead is not extended.</li>
+</ul>
+<p>Because genesis is stamped 0 and every later block must be strictly greater than its parent,
+a block accepted on a normal chain has a positive timestamp. The hash still defines what a
+negative timestamp would do through the <code>uint64_t</code> cast described above.</p>
+<p>Timestamps matter to producer slots as well as to validation: with slots enabled, the
+timestamp selects which producer's turn is open (the <code>skips</code> formula above), and the same
+timestamp is part of the signed block hash. <code>tests/test_producer_slots.cpp</code> checks the slot
+boundaries, wraparound, early-skip refusal and the future allowance.</p>
+<h2 id="size-limits-and-the-blocks-json-shape">Size limits and the block's JSON shape</h2>
+<p>There is no byte-length field in <code>Block</code> and no byte-size check inside <code>Block::hash()</code> or
+<code>Chain::execute()</code> beyond the transaction count. The limits are layered:</p>
+<ol>
+<li><strong>Transaction count — 7000.</strong> <code>Chain::execute()</code> rejects
+   <code>transactions.size() &gt; MAX_BLOCK_TXS</code> with <code>"too many transactions in block"</code> before
+   <code>begin_block()</code> runs. This applies to <code>append_block()</code>, <code>append_block_signed()</code>,
+   <code>append_block_certified()</code> (through both prepare and accept), <code>validate_block()</code> and
+   <code>accept_block()</code>. <code>parse_block()</code> independently rejects a JSON block with more than
+   <code>MAX_BLOCK_TXS</code> transactions (<code>"&lt;where&gt; has too many transactions"</code>). <code>tests/test_core.cpp</code>
+   checks 7001 identical transactions are refused before the chain grows. The constant is
+   7000 in <code>include/taz/types.hpp</code>; comments in <code>src/persist.cpp</code> still say 10000, but the
+   enforced value is the constant 7000.</li>
+<li><strong>Block JSON text — 32 MiB and 1.5 million JSON nodes.</strong> <code>parse_block_text()</code> rejects
+   empty text and text larger than <code>32 * 1024 * 1024</code> bytes (<code>"the block message is larger
+   than a block can be"</code>), and parses with <code>Parser(text, 1'500'000)</code>. It calls the same
+   <code>parse_block()</code> the chain-file loader uses, trying the layout with a veto field first and
+   then without it.</li>
+<li><strong>Network logical message — 8 MiB.</strong> <code>kMaxPayloadBytes</code> in <code>include/taz/net.hpp</code> is
+   <code>8 * 1024 * 1024</code>. <code>send_message()</code> refuses a payload larger than this (including a
+   block payload on <code>kMsgBlocks</code>), and <code>recv_message()</code> refuses an announced or assembled
+   message larger than this. Wire frames are at most <code>kMaxWireMessageBytes</code> (64 KiB); the
+   chunk-count check uses <code>kMaxStreamBytes</code> (32 MiB) as its bound, and the assembled logical
+   payload is separately capped at <code>kMaxPayloadBytes</code> (8 MiB). <code>tests/test_net.cpp</code> sends a
+   message of exactly <code>kMaxPayloadBytes</code> and refuses <code>kMaxPayloadBytes + 1</code>;
+   <code>tests/test_hardening91.cpp</code> does the same for the block sync message.</li>
+<li><strong>Protocol-4 consensus proposal — 1 MiB.</strong> <code>kMaxConsensusProposalBytes</code> is
+   <code>1024 * 1024</code>. <code>ConsensusRuntime</code> checks it when emitting proposals (<code>text.size() &gt;
+   kMaxConsensusProposalBytes</code> skips sending) and in <code>on_proposal()</code> (<code>"proposal is larger
+   than the limit"</code>). The network layer separately caps the message at <code>kMaxPayloadBytes</code>.</li>
+<li><strong>Node production check.</strong> The one-shot production path in <code>tools/taznode/main.cpp</code>
+   checks <code>block_to_json(chain.blocks().back()).size() &gt; kMaxPayloadBytes</code> after appending
+   and reports a block larger than one sync message; its error path attempts to reload the
+   chain from <code>to_json(chain)</code>. The <code>--produce-every</code> loop does not perform this
+   post-append JSON-size check. Whether the one-shot failure path actually removes the
+   just-appended block is not verified by this part; the code being read serializes the
+   already-appended chain.</li>
+</ol>
+<p>The tests measure the current transaction shape rather than deriving a byte bound in the
+block code. <code>tests/test_hardening91.cpp</code> fills <code>MAX_BLOCK_TXS</code> copies of a maximum-shaped
+<code>SetGuardians</code> transaction (five guardians, veto, new owner, all 64-bit fields at maximum)
+into a <code>Block</code>, converts it with <code>block_to_json()</code>, asserts the JSON is <code>&lt;= kMaxPayloadBytes</code>,
+and parses and hashes it back. <code>tests/test_bigblock.cpp</code> builds a block of 5000 real signed
+transfers, puts it through <code>block_to_json()</code> / <code>parse_block_text()</code> and a peer's
+<code>accept_block()</code>, and checks the JSON fits in 8 MiB. These assertions apply to the shapes the
+tests build; they are not a proof in <code>Block::hash()</code> or <code>Chain::execute()</code> about arbitrary
+hand-built <code>Transaction</code> values beyond what <code>validate_tx_shape()</code> accepts.</p>
+<h3 id="serialized-block-json">Serialized block JSON</h3>
+<p><code>block_to_json()</code> in <code>src/export.cpp</code> writes a block with indentation and every number as a
+decimal string. Its required keys are <code>height</code>, <code>protocol_version</code>, <code>chain_id</code>,
+<code>previous_hash</code>, <code>timestamp</code>, <code>state_root</code>, <code>hash</code>, and <code>transactions</code>. It writes producer
+fields only when <code>producer != Address{}</code> in the writer: <code>producer</code>, <code>producer_pubkey</code>,
+<code>producer_signature</code>. It writes <code>consensus_round</code>, <code>validator_set_hash</code> and
+<code>last_commit_certificate</code> only when <code>protocol_version == 4</code>. <code>timestamp</code> is written as a
+signed decimal string (<code>snum</code>); all hashes and byte arrays are lowercase hex. The <code>hash</code>
+field is the result of <code>Block::hash()</code>; it is not an input to the hash but the parser
+requires it and recomputes it to detect tampering.</p>
+<p><code>parse_block()</code> in <code>src/persist.cpp</code> is strict:</p>
+<ul>
+<li>It accepts only the listed block keys plus the optional producer and consensus metadata
+  keys; unknown or missing keys are refused. Numbers must be canonical decimal strings.</li>
+<li><code>protocol_version</code> must be <code>PROTOCOL_VERSION</code> (3) or <code>4</code>; other values are refused.</li>
+<li>On protocol 4, all three of <code>consensus_round</code>, <code>validator_set_hash</code> and
+  <code>last_commit_certificate</code> are required; <code>consensus_round</code> must fit in <code>uint32_t</code>; at
+  height 0 or 1 the certificate must be empty; at height 2 and above the certificate must
+  decode and name the parent height (<code>height - 1</code>) and parent hash (<code>previous_hash</code>).</li>
+<li>On protocol 3, the presence of any of those three keys is refused.</li>
+<li>Producer keys are either all absent or <code>producer</code> is present together with both
+  <code>producer_pubkey</code> and <code>producer_signature</code>; a key or signature without a producer is
+  refused.</li>
+<li>Transactions are parsed with the transaction rules from part 2 and may number at most
+  <code>MAX_BLOCK_TXS</code>.</li>
+<li>The <code>hash</code> field must equal the recomputed <code>Block::hash()</code> (<code>"&lt;where&gt;: block hash does
+  not match the block contents (data was changed)"</code>).</li>
+</ul>
+<p><code>tests/test_export.cpp</code> checks that every block of a chain round-trips through
+<code>block_to_json()</code> / <code>parse_block_text()</code> with the same hash, state root and previous hash,
+and that empty, truncated and malformed JSON is refused. <code>tests/test_persist.cpp</code> additionally
+checks that tampering with a hash, state root, previous hash, height, chain ID, protocol
+version, timestamp or transaction data is refused by the loader. The full chain-file format
+and load rules are part 5.</p>
+<h2 id="where-blocks-meet-the-rest-of-the-system">Where blocks meet the rest of the system</h2>
+<ul>
+<li><strong>State:</strong> <code>Chain::execute()</code> runs <code>begin_block()</code> then <code>apply()</code> per transaction on a
+  copied <code>State</code>; the resulting <code>state_root()</code> must equal the block's <code>state_root</code>. Part 3
+  describes the execution rules and state root layout.</li>
+<li><strong>Transactions:</strong> a block serializes transactions in order and hashes their 32-byte
+  <code>txid()</code> values; <code>validate_tx_shape()</code> and signature checks run during <code>State::apply()</code>
+  (part 2).</li>
+<li><strong>Fork choice:</strong> <code>src/fork.cpp</code> compares chain length first, then the tip block hash; it
+  does not use the state root as a chain identity because two histories can reach the same
+  state. <code>tests/test_fork.cpp</code> checks that the same transfer at two timestamps produces the
+  same state root but different block hashes.</li>
+<li><strong>Protocol 4 finality:</strong> a block from height 2 carries its parent's commit certificate;
+  <code>Chain::validate_protocol4_block_metadata()</code> enforces that, and <code>Chain::accept_block()</code>
+  stores the block only after the same check as every other block. <code>truncate_to()</code> replays
+  blocks through <code>accept_block()</code>.</li>
+<li><strong>Persistence and export:</strong> <code>to_json()</code> writes <code>blocks</code> using <code>block_to_json()</code>;
+  <code>load_chain_json()</code> parses each block with <code>parse_block()</code> and replays heights through
+  <code>accept_block()</code>. The chain file specification is part 5.</li>
+<li><strong>Network and consensus:</strong> block sync sends <code>block_to_json()</code> on <code>kMsgBlocks</code>;
+  protocol-4 proposals send the same JSON on <code>kMsgConsensusProposal</code> and are capped at
+  1 MiB by the consensus runtime.</li>
+</ul>
+<h2 id="tests">Tests</h2>
+<p>Block behavior is covered by these files under <code>tests/</code>:</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_core.cpp</code></td>
+<td>genesis duplicate refusal; timestamp strictness and <code>max_timestamp</code>; <code>MAX_BLOCK_TXS + 1</code> refusal; block hash sensitivity and determinism; <code>validate_block()</code> / <code>accept_block()</code> attack cases and atomicity</td>
+</tr>
+<tr>
+<td><code>tests/test_bigblock.cpp</code></td>
+<td>5000 real signed transfers in one block survive <code>block_to_json()</code>, <code>parse_block_text()</code> and a peer's <code>accept_block()</code> within 8 MiB</td>
+</tr>
+<tr>
+<td><code>tests/test_hardening91.cpp</code></td>
+<td>worst-case 7000-transaction block JSON &lt;= 8 MiB, parse and hash round trip; oversize network frame refusal; 150-transfer and 5300-transfer sync; future-dated block refusal by node (<code>N1</code>)</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_certificate.cpp</code></td>
+<td>protocol-4 fields change a protocol-4 block hash; protocol-3 hash ignores them; metadata validation for genesis/height 1/parent certificate; JSON round trip and missing metadata refusal</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_finality.cpp</code></td>
+<td>protocol-4 block gate: protocol version, validator-set hash, chain ID, parent certificate height/hash, quorum and signature checks, atomic refusal, local <code>append_block_certified()</code></td>
+</tr>
+<tr>
+<td><code>tests/test_chain_p4_simulation.cpp</code></td>
+<td>repeated protocol-4 block production/acceptance and mutation refusal across a simulated chain</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_genesis_validators.cpp</code></td>
+<td>protocol-4 genesis block fields (<code>protocol_version</code>, <code>validator_set_hash</code>, <code>previous_hash</code>), protocol-3 files unchanged, save/load of protocol-4 blocks</td>
+</tr>
+<tr>
+<td><code>tests/test_producer.cpp</code></td>
+<td>producer round robin, wrong key refusal, no-producer chains refuse producer fields, signature tampering, signature bound to height, wrong producer public key, v8 chain hashes unchanged, producer save/load</td>
+</tr>
+<tr>
+<td><code>tests/test_producer_slots.cpp</code></td>
+<td>slot skip formula and boundaries, height 1 no skip, future drift allowance, competing tips, slot persistence and truncate</td>
+</tr>
+<tr>
+<td><code>tests/test_export.cpp</code></td>
+<td>block JSON round trip, malformed/truncated block refusal, hash included in export</td>
+</tr>
+<tr>
+<td><code>tests/test_persist.cpp</code></td>
+<td>strict JSON, block hash/timestamp/state-root/previous-hash tampering refused, replay and block removal/swap/duplicate refusal, genesis checks</td>
+</tr>
+<tr>
+<td><code>tests/test_net.cpp</code></td>
+<td><code>kMaxPayloadBytes</code> exact acceptance and +1 refusal, framing limits</td>
+</tr>
+<tr>
+<td><code>tests/test_node_produce_every.cpp</code></td>
+<td>live node timestamps strictly increasing, stepping past a slightly future tip, refusing to extend a far-future tip, signed production</td>
+</tr>
+<tr>
+<td><code>tests/test_fork.cpp</code></td>
+<td>timestamp changes block hash while state root stays equal; identical replay keeps hashes</td>
+</tr>
+<tr>
+<td><code>tests/fuzz/fuzz_load_chain.cpp</code></td>
+<td>loaded chains replay and preserve state root/consistency (block parsing through chain load)</td>
+</tr>
+</tbody>
+</table>
+<p>The exact field names, domain strings, byte layout, validation order and constants above
+are taken from <code>include/taz/block.hpp</code>, <code>src/block.cpp</code>, <code>src/chain.cpp</code>,
+<code>src/consensus_certificate.cpp</code>, <code>src/persist.cpp</code>, <code>src/export.cpp</code>, <code>include/taz/net.hpp</code>
+and <code>include/taz/types.hpp</code> at this commit. Anything not exercised by the named tests is not
+verified by this part.</p>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Transaction fields, signing bytes and <code>txid()</code> internals: part 2.</li>
+<li>State, <code>begin_block()</code>, <code>apply()</code> and <code>state_root()</code> byte layout: part 3.</li>
+<li>The full chain-file format, save/load rules and genesis pinning: part 5.</li>
+<li>Fork choice, finality, consensus votes/certificates, gossip and networking: their own parts.</li>
+<li>The node CLI, HTTP API and explorer mirror: their own parts.</li>
+</ul>
+<p>Two observations from the code read for this part, recorded without guessing intent:</p>
+<ul>
+<li>A protocol-3 block constructed in memory with non-zero protocol-4 metadata hashes as if
+  that metadata were absent (tested in <code>tests/test_consensus_certificate.cpp</code>), while the
+  JSON parser refuses such metadata; <code>Chain::verify()</code> itself does not separately test those
+  three fields on a protocol-3 in-memory block.</li>
+<li>The stale comment in <code>src/persist.cpp</code> says <code>MAX_BLOCK_TXS = 10000</code>, while the enforced
+  constant in <code>include/taz/types.hpp</code> is 7000; the tests use the constant.</li>
+</ul></article></div></body></html>

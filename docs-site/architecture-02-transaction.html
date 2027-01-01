@@ -1,0 +1,744 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 2 of 100: the transaction · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-Regular-devanagari.woff2) format("woff2");font-weight:500;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Mukta";src:url(fonts/Mukta-SemiBold-devanagari.woff2) format("woff2");font-weight:700;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Mukta",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Mukta",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html" aria-current="page">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a></aside><article><h1 id="tazvera-chain-architecture-part-2-of-100-the-transaction">Tazvera Chain — architecture, part 2 of 100: the transaction</h1>
+<p>This is the second of 100 short documents that describe the whole system: what each part does,
+what it may depend on, and where it lives. It describes what the code does today, not a plan.
+Part 1 is the map; this part is the room called "transaction".</p>
+<p>A transaction is a signed record in <code>include/taz/tx.hpp</code>, encoded for signing by
+<code>src/tx.cpp</code>, checked for shape by <code>validate_tx_shape()</code> in <code>src/tx.cpp</code>, and applied to the
+state by <code>State::apply()</code> in <code>src/state.cpp</code>. Anything that reaches a block or the mempool goes
+through both checks.</p>
+<h2 id="files-and-constants">Files and constants</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it holds</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/tx.hpp</code></td>
+<td><code>TxKind</code> (0..8), <code>AssetKind</code> (1..4), <code>Transaction</code>, <code>signable_bytes()</code>, <code>txid()</code>, <code>validate_tx_shape()</code>, <code>asset_id()</code></td>
+</tr>
+<tr>
+<td><code>src/tx.cpp</code></td>
+<td>the signing-byte layouts, <code>txid()</code>, every shape rule and its rejection string, <code>asset_id()</code></td>
+</tr>
+<tr>
+<td><code>src/state.cpp</code></td>
+<td><code>State::apply()</code>: common checks, per-kind state rules and their rejection strings</td>
+</tr>
+<tr>
+<td><code>include/taz/types.hpp</code></td>
+<td>the constants below and the byte-array types</td>
+</tr>
+<tr>
+<td><code>tests/test_*.cpp</code></td>
+<td>the tests listed under "Tests" at the end</td>
+</tr>
+</tbody>
+</table>
+<p>Types and constants used by transactions (<code>include/taz/types.hpp</code>, <code>include/taz/crypto.hpp</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Name</th>
+<th>Value / meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Amount</code></td>
+<td><code>std::uint64_t</code></td>
+</tr>
+<tr>
+<td><code>Address</code></td>
+<td>20 bytes; <code>address_from_pubkey</code> is the first 20 bytes of <code>SHA-256(pubkey)</code></td>
+</tr>
+<tr>
+<td><code>Hash32</code></td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td><code>PubKey</code></td>
+<td>32 bytes</td>
+</tr>
+<tr>
+<td><code>Signature</code></td>
+<td>64 bytes</td>
+</tr>
+<tr>
+<td><code>PROTOCOL_VERSION</code></td>
+<td><code>3</code></td>
+</tr>
+<tr>
+<td><code>CHAIN_ID</code></td>
+<td><code>"tazvera-local-prototype-v1"</code></td>
+</tr>
+<tr>
+<td><code>FEE_TRANSFER_V1</code></td>
+<td><code>1000</code> (the only accepted fee for every kind)</td>
+</tr>
+<tr>
+<td><code>MAX_BLOCK_TXS</code></td>
+<td><code>7000</code> (block-level limit, not a transaction field)</td>
+</tr>
+<tr>
+<td><code>LIMIT_WINDOW_BLOCKS</code></td>
+<td><code>1000</code></td>
+</tr>
+<tr>
+<td><code>MAX_HOLD_BLOCKS</code></td>
+<td><code>100000</code></td>
+</tr>
+<tr>
+<td><code>SAFETY_DELAY_BLOCKS</code></td>
+<td><code>500</code></td>
+</tr>
+<tr>
+<td><code>MAX_GUARDIANS</code></td>
+<td><code>5</code></td>
+</tr>
+<tr>
+<td><code>RECOVERY_DELAY_BLOCKS</code></td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>VETO_POSTPONE_BLOCKS</code></td>
+<td><code>300</code></td>
+</tr>
+<tr>
+<td><code>VOTE_EXPIRY_BLOCKS</code></td>
+<td><code>1000</code></td>
+</tr>
+</tbody>
+</table>
+<p>All integers in <code>signable_bytes()</code> are big-endian. <code>put_u32</code> writes 4 bytes,
+<code>put_u64</code> writes 8 bytes, and <code>put_string</code> writes a 4-byte length followed by the raw bytes.</p>
+<h2 id="every-field">Every field</h2>
+<p>The default <code>Transaction</code> has <code>protocol_version = PROTOCOL_VERSION</code>, <code>chain_id = CHAIN_ID</code>,
+<code>fee = FEE_TRANSFER_V1</code>, <code>kind = Transfer</code>, and every other field empty or zero.</p>
+<p>There is no privileged form-filler: a transaction is assembled by the signer and submitted by
+anyone who has it. The signer's public key is in <code>pubkey</code>, and a valid transaction must satisfy
+<code>address_from_pubkey(pubkey) == from</code>; the signature must verify with that <code>pubkey</code> over
+<code>signable_bytes()</code>. The table below says which side may carry a value per kind. "Zero" for an
+<code>Address</code> means the 20-byte all-zero address, for a <code>Hash32</code> the 32-byte all-zero hash.</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Type</th>
+<th>Who sets it / required value</th>
+<th>When it must be zero</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>protocol_version</code></td>
+<td><code>uint32</code></td>
+<td>signer; must equal <code>PROTOCOL_VERSION</code> (3)</td>
+<td>never (a wrong value is <code>unsupported protocol version</code>)</td>
+</tr>
+<tr>
+<td><code>chain_id</code></td>
+<td><code>string</code></td>
+<td>signer; must equal <code>CHAIN_ID</code></td>
+<td>never (a wrong value is <code>wrong chain ID</code>)</td>
+</tr>
+<tr>
+<td><code>kind</code></td>
+<td><code>uint8</code> / <code>TxKind</code></td>
+<td>signer; one of 0..8</td>
+<td>kind 0 is <code>Transfer</code>; unknown values give <code>unknown transaction kind</code></td>
+</tr>
+<tr>
+<td><code>from</code></td>
+<td><code>Address</code> (20)</td>
+<td>signer's address; must equal <code>address_from_pubkey(pubkey)</code></td>
+<td>not required zero for any kind</td>
+</tr>
+<tr>
+<td><code>to</code></td>
+<td><code>Address</code> (20)</td>
+<td><code>Transfer</code>: receiver, must differ from <code>from</code>; <code>RecoveryVote</code>: account to recover, non-zero and differs from <code>from</code>; <code>RecoveryCancel</code>: zero for the account's own recovery, otherwise the protected account (must differ from <code>from</code>); <code>AcceptVeto</code>: the account that offered the veto key, non-zero and differs from <code>from</code>; <code>TransferAsset</code>: new owner, non-zero and differs from <code>owner</code></td>
+<td><code>SetSafety</code>, <code>CancelHeld</code>, <code>SetGuardians</code>, <code>RegisterAsset</code></td>
+</tr>
+<tr>
+<td><code>amount</code></td>
+<td><code>Amount</code> (uint64)</td>
+<td><code>Transfer</code>: must be greater than zero and <code>amount + fee</code> must not overflow</td>
+<td>every kind except <code>Transfer</code> (<code>SetSafety</code>, <code>CancelHeld</code>, <code>SetGuardians</code>, <code>RecoveryVote</code>, <code>RecoveryCancel</code>, <code>AcceptVeto</code>, <code>RegisterAsset</code>, <code>TransferAsset</code>)</td>
+</tr>
+<tr>
+<td><code>fee</code></td>
+<td><code>Amount</code> (uint64)</td>
+<td>signer; must equal <code>FEE_TRANSFER_V1</code> (1000) for every kind; paid by <code>from</code> and burned</td>
+<td>never zero in a valid transaction (the only accepted value is 1000)</td>
+</tr>
+<tr>
+<td><code>nonce</code></td>
+<td><code>uint64</code></td>
+<td>signer; must equal the sender account's current nonce; incremented by one on success; for <code>RegisterAsset</code> it is also the nonce in <code>asset_id</code></td>
+<td>zero is valid for an account's first transaction</td>
+</tr>
+<tr>
+<td><code>expiry_height</code></td>
+<td><code>uint64</code></td>
+<td>signer; included in all kinds</td>
+<td>zero means no expiry; if non-zero and the inclusion height is greater than it, <code>transaction expired</code></td>
+</tr>
+<tr>
+<td><code>pubkey</code></td>
+<td><code>PubKey</code> (32)</td>
+<td>signer's Ed25519 public key; its address must equal <code>from</code>; the signature is checked with it</td>
+<td>not required zero (zero will not match a normal <code>from</code> and will not verify)</td>
+</tr>
+<tr>
+<td><code>signature</code></td>
+<td><code>Signature</code> (64)</td>
+<td>signer; Ed25519 signature over <code>signable_bytes()</code> with the private key of <code>pubkey</code>; not part of the signed bytes, but part of <code>txid()</code></td>
+<td>not required zero, but an all-zero signature does not verify</td>
+</tr>
+<tr>
+<td><code>daily_limit</code></td>
+<td><code>Amount</code> (uint64)</td>
+<td><code>SetSafety</code> only; 0 means unlimited</td>
+<td>every kind except <code>SetSafety</code> (<code>no_safety_fields</code>)</td>
+</tr>
+<tr>
+<td><code>hold_threshold</code></td>
+<td><code>Amount</code> (uint64)</td>
+<td><code>SetSafety</code> only; 0 means never hold</td>
+<td>every kind except <code>SetSafety</code></td>
+</tr>
+<tr>
+<td><code>hold_blocks</code></td>
+<td><code>uint64</code></td>
+<td><code>SetSafety</code> only; must be 0 when <code>hold_threshold == 0</code>; when <code>hold_threshold != 0</code>, must be 1..<code>MAX_HOLD_BLOCKS</code></td>
+<td>every kind except <code>SetSafety</code>; also zero in <code>SetSafety</code> when <code>hold_threshold == 0</code></td>
+</tr>
+<tr>
+<td><code>ref</code></td>
+<td><code>Hash32</code> (32)</td>
+<td><code>CancelHeld</code>: txid of a held transfer; <code>TransferAsset</code>: <code>asset_id</code>, must be non-zero</td>
+<td>every kind except <code>CancelHeld</code> and <code>TransferAsset</code>; <code>TransferAsset</code> rejects zero explicitly; <code>CancelHeld</code> shape allows zero but the state lookup then rejects it</td>
+</tr>
+<tr>
+<td><code>new_owner</code></td>
+<td><code>Address</code> (20)</td>
+<td><code>RecoveryVote</code> only: new address, non-zero and different from <code>to</code></td>
+<td>zero for every kind except <code>RecoveryVote</code></td>
+</tr>
+<tr>
+<td><code>guardians</code></td>
+<td><code>vector&lt;Address&gt;</code></td>
+<td><code>SetGuardians</code> only: at most 5 addresses, all non-zero, none equal to <code>from</code>, strictly ascending and unique</td>
+<td>empty for every kind except <code>SetGuardians</code></td>
+</tr>
+<tr>
+<td><code>guardian_threshold</code></td>
+<td><code>uint64</code></td>
+<td><code>SetGuardians</code> only: 0 if <code>guardians</code> is empty, otherwise 1..<code>guardians.size()</code></td>
+<td>zero for every kind except <code>SetGuardians</code> (via <code>no_guardians</code>); also zero when <code>guardians</code> is empty</td>
+</tr>
+<tr>
+<td><code>veto</code></td>
+<td><code>Address</code> (20)</td>
+<td><code>SetGuardians</code> only: optional veto key; zero means none; non-zero requires at least one guardian, must differ from <code>from</code>, and must not be one of the guardians</td>
+<td>zero for every kind except <code>SetGuardians</code>; allowed zero in <code>SetGuardians</code></td>
+</tr>
+<tr>
+<td><code>owner</code></td>
+<td><code>Address</code> (20)</td>
+<td><code>RegisterAsset</code> and <code>TransferAsset</code> only: must be the signer, i.e. equal to <code>from</code>; <code>RegisterAsset</code> also requires non-zero</td>
+<td>zero for every kind except <code>RegisterAsset</code> and <code>TransferAsset</code></td>
+</tr>
+<tr>
+<td><code>asset_kind</code></td>
+<td><code>uint8</code></td>
+<td><code>RegisterAsset</code> only: <code>AssetKind</code> value 1..4 (<code>Land=1</code>, <code>Vehicle=2</code>, <code>Invoice=3</code>, <code>Other=4</code>)</td>
+<td>zero for every kind except <code>RegisterAsset</code> (including <code>TransferAsset</code>)</td>
+</tr>
+<tr>
+<td><code>doc_hash</code></td>
+<td><code>Hash32</code> (32)</td>
+<td><code>RegisterAsset</code> only: SHA-256 of the off-chain document; must be non-zero</td>
+<td>zero for every kind except <code>RegisterAsset</code> (including <code>TransferAsset</code>)</td>
+</tr>
+</tbody>
+</table>
+<p>The <code>no_safety_fields</code>, <code>no_ref</code>, <code>no_new_owner</code> and <code>no_guardians</code> checks in
+<code>validate_tx_shape()</code> are how the "must be zero" column is enforced:</p>
+<ul>
+<li><code>no_safety_fields</code>: <code>daily_limit == 0 &amp;&amp; hold_threshold == 0 &amp;&amp; hold_blocks == 0</code></li>
+<li><code>no_ref</code>: <code>ref == Hash32{}</code></li>
+<li><code>no_new_owner</code>: <code>new_owner == Address{}</code></li>
+<li><code>no_guardians</code>: <code>guardians.empty() &amp;&amp; guardian_threshold == 0 &amp;&amp; veto == Address{}</code></li>
+</ul>
+<p>Two global asset-field checks run before the per-kind switch:</p>
+<ul>
+<li>If <code>kind</code> is neither <code>RegisterAsset</code> nor <code>TransferAsset</code> and any of <code>owner</code>, <code>asset_kind</code>,
+  <code>doc_hash</code> is non-zero: <code>the owner, asset_kind and doc_hash fields belong to asset registration only</code></li>
+<li>If <code>kind == TransferAsset</code> and either <code>asset_kind</code> or <code>doc_hash</code> is non-zero:
+  <code>asset_kind and doc_hash belong to asset registration only</code></li>
+</ul>
+<h2 id="signing-bytes">Signing bytes</h2>
+<p><code>Transaction::signable_bytes()</code> in <code>src/tx.cpp</code> builds the bytes that Ed25519 signs. There are
+two layouts.</p>
+<h3 id="transfer-kind-0-domain-v1">Transfer (kind 0): domain V1</h3>
+<pre><code>"TAZVERA-TX-SIGNATURE-V1"      raw bytes, no length prefix
+u32  protocol_version
+string chain_id                u32 length + raw bytes
+raw  from                      20 bytes
+raw  to                        20 bytes
+u64  amount
+u64  fee
+u64  nonce
+u64  expiry_height
+raw  pubkey                    32 bytes
+</code></pre>
+<p>This layout has no <code>kind</code> byte and no safety, guardian or asset fields. It is deliberately
+unchanged from v1 so that chains containing only plain transfers keep verifying everywhere.</p>
+<h3 id="all-other-kinds-18-domain-v2">All other kinds (1..8): domain V2</h3>
+<pre><code>"TAZVERA-TX-SIGNATURE-V2"      raw bytes, no length prefix
+u32  protocol_version
+string chain_id                u32 length + raw bytes
+u8   kind
+raw  from                      20 bytes
+u64  fee
+u64  nonce
+u64  expiry_height
+raw  pubkey                    32 bytes
+</code></pre>
+<p>Then, depending on <code>kind</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Kind</th>
+<th>Bytes appended after the common V2 prefix</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SetSafety</code> (1)</td>
+<td><code>u64 daily_limit</code>, <code>u64 hold_threshold</code>, <code>u64 hold_blocks</code></td>
+</tr>
+<tr>
+<td><code>CancelHeld</code> (2)</td>
+<td><code>raw ref</code> (32 bytes)</td>
+</tr>
+<tr>
+<td><code>SetGuardians</code> (3)</td>
+<td><code>u64 guardians.size()</code>, each guardian as <code>raw</code> 20 bytes, <code>u64 guardian_threshold</code>, <code>raw veto</code> (20 bytes)</td>
+</tr>
+<tr>
+<td><code>RecoveryVote</code> (4)</td>
+<td><code>raw to</code> (20), <code>raw new_owner</code> (20)</td>
+</tr>
+<tr>
+<td><code>RecoveryCancel</code> (5)</td>
+<td><code>raw to</code> (20) — which account is being protected; zero for an owner cancel</td>
+</tr>
+<tr>
+<td><code>AcceptVeto</code> (8)</td>
+<td><code>raw to</code> (20)</td>
+</tr>
+<tr>
+<td><code>RegisterAsset</code> (6)</td>
+<td><code>raw owner</code> (20), <code>u8 asset_kind</code>, <code>raw doc_hash</code> (32)</td>
+</tr>
+<tr>
+<td><code>TransferAsset</code> (7)</td>
+<td><code>raw ref</code> (32), <code>raw to</code> (20), <code>raw owner</code> (20)</td>
+</tr>
+</tbody>
+</table>
+<p>Why the bytes look like this:</p>
+<ul>
+<li><code>Transfer</code> keeps the V1 encoding and domain string so existing plain-transfer signatures
+  remain valid.</li>
+<li>Every other kind uses the V2 domain and includes <code>kind</code>, so a signature for one kind cannot
+  be replayed as another kind. This is stated in the comment in <code>src/tx.cpp</code>: "a signature can
+  never be replayed across kinds".</li>
+<li>Every used field is signed. Fields that a kind does not use must be zero, so two different
+  byte strings cannot describe the same transaction.</li>
+<li><code>signature</code> is not in <code>signable_bytes()</code> (it is the result of signing), but it is appended for
+  <code>txid()</code>.</li>
+</ul>
+<h3 id="txid"><code>txid()</code></h3>
+<pre><code>txid = SHA-256(signable_bytes() || signature)
+</code></pre>
+<p>The 64-byte signature is concatenated after the signed bytes; changing either the signed fields
+or the signature changes the txid. <code>txid()</code> is used for held transfers, block transaction ids,
+the mempool and the API.</p>
+<h3 id="asset_id"><code>asset_id()</code></h3>
+<p>For <code>RegisterAsset</code>, the asset identifier is:</p>
+<pre><code>asset_id = SHA-256("TAZVERA-ASSET-V1" || chain_id || owner || u64be(nonce))
+</code></pre>
+<ul>
+<li><code>"TAZVERA-ASSET-V1"</code> is 16 bytes (<code>static_assert</code> in <code>src/tx.cpp</code>), hashed as raw bytes with no
+  length prefix.</li>
+<li><code>chain_id</code> is hashed as its raw bytes, with no length prefix.</li>
+<li><code>owner</code> is the 20 raw address bytes.</li>
+<li><code>nonce</code> is the transaction nonce, 8 bytes big-endian.</li>
+<li>all 32 bytes of the SHA-256 digest are the <code>Hash32</code> asset_id.</li>
+</ul>
+<p><code>tests/test_asset_registry.cpp</code> pins two digests computed with Python's <code>hashlib</code>, checks that
+<code>chain_id</code>, <code>owner</code> and the 64-bit nonce all change the id, and checks the 16-byte domain length.</p>
+<h2 id="common-checks-in-stateapply">Common checks in <code>State::apply()</code></h2>
+<p><code>validate_tx_shape()</code> runs first. If it returns an error, <code>State::apply()</code> fails with that exact
+string and changes nothing. After shape the common checks run in this order; each failure also
+changes nothing:</p>
+<ol>
+<li><code>expiry_height != 0 &amp;&amp; height &gt; expiry_height</code> -&gt; <code>transaction expired</code></li>
+<li>Ed25519 verification of <code>signature</code> over <code>signable_bytes()</code> with <code>pubkey</code> fails -&gt;
+   <code>invalid Ed25519 signature</code></li>
+<li><code>from</code> is in the retired set -&gt; <code>this address was retired by a recovery</code></li>
+<li><code>kind</code> is <code>Transfer</code> or <code>TransferAsset</code> and <code>to</code> is retired -&gt;
+   <code>receiver address was retired by a recovery</code></li>
+<li><code>kind == RecoveryVote</code> and <code>new_owner</code> is retired -&gt;
+   <code>new address was retired by a recovery</code></li>
+<li><code>tx.nonce != sender.nonce</code> -&gt; <code>bad nonce</code></li>
+<li><code>sender.nonce == UINT64_MAX</code> -&gt; <code>nonce overflow</code></li>
+<li><code>tx.fee &gt; UINT64_MAX - burned_</code> -&gt; <code>burn total overflow</code></li>
+<li><code>sender.balance &lt; tx.fee</code> -&gt; <code>insufficient balance</code></li>
+</ol>
+<p>Then the switch on <code>kind</code> runs. All checks for a kind come before its first write, so a rejected
+transaction leaves the state unchanged. A successful transaction always increments the sender's
+nonce by one and burns its fee (<code>burned_ += tx.fee</code>). A block that contains a rejected
+transaction is rejected as a whole, and <code>Chain::execute()</code> prefixes the error with
+<code>tx &lt;index&gt;:</code>.</p>
+<h2 id="the-kinds-0-to-8">The kinds, 0 to 8</h2>
+<h3 id="kind-0-transfer">kind 0 — Transfer</h3>
+<p>Fields used: <code>to</code>, <code>amount</code>; all safety, guardian, <code>ref</code>, <code>new_owner</code>, <code>owner</code>, <code>asset_kind</code> and
+<code>doc_hash</code> fields must be zero. <code>from != to</code>.</p>
+<p>Shape checks, in order (<code>src/tx.cpp</code>):</p>
+<ul>
+<li><code>amount == 0</code> -&gt; <code>amount must be greater than zero</code></li>
+<li><code>from == to</code> -&gt; <code>self-transfer is not supported in this prototype</code></li>
+<li><code>amount &gt; UINT64_MAX - fee</code> -&gt; <code>amount plus fee overflow</code></li>
+<li>any safety field, <code>ref</code>, <code>new_owner</code> or guardian field non-zero -&gt;
+  <code>unused fields must be zero in a transfer</code></li>
+</ul>
+<p>State checks (<code>src/state.cpp</code>):</p>
+<ul>
+<li><code>sender.balance &lt; amount + fee</code> -&gt; <code>insufficient balance</code></li>
+<li>if the sender has a daily limit: spent in the current window (window index
+  <code>height / LIMIT_WINDOW_BLOCKS</code>) is <code>sender.window_spent</code> when the stored index matches;
+  if <code>spent &gt; daily_limit</code> or <code>amount &gt; daily_limit - spent</code> -&gt; <code>daily limit exceeded</code></li>
+<li>if <code>hold_threshold != 0 &amp;&amp; amount &gt;= hold_threshold</code>: the transfer is held, its id is
+  <code>tx.txid()</code>, and if that id is already in <code>held_</code> -&gt; <code>duplicate held transfer</code></li>
+<li>otherwise (not held): if <code>amount &gt; UINT64_MAX - receiver.balance</code> -&gt;
+  <code>receiver balance overflow</code></li>
+</ul>
+<p>Effect: subtract <code>amount + fee</code> from the sender; if a limit is active update the window index
+and add <code>amount</code> to <code>window_spent</code>; if held, insert <code>HeldTransfer{from, to, amount,
+height + hold_blocks}</code> keyed by txid; otherwise credit <code>to</code>. The result records <code>held</code>.</p>
+<p>Note: <code>validate_tx_shape()</code> does not require <code>to</code> to be non-zero for <code>Transfer</code>; the explicit
+shape rule is only <code>from != to</code>. No other check in <code>State::apply()</code> rejects a zero <code>to</code>.</p>
+<h3 id="kind-1-setsafety">kind 1 — SetSafety</h3>
+<p>Fields used: <code>daily_limit</code>, <code>hold_threshold</code>, <code>hold_blocks</code>. <code>amount</code>, <code>to</code>, <code>ref</code>, <code>new_owner</code>
+and guardian fields must be zero.</p>
+<p>Shape checks:</p>
+<ul>
+<li>not <code>only_safety</code> (<code>amount == 0</code>, <code>to</code> zero, <code>ref</code> zero, <code>new_owner</code> zero, no guardian fields)
+  -&gt; <code>unused fields must be zero in a safety setting</code></li>
+<li><code>hold_threshold == 0 &amp;&amp; hold_blocks != 0</code> -&gt;
+  <code>hold_blocks must be zero when nothing is held</code></li>
+<li><code>hold_threshold != 0 &amp;&amp; (hold_blocks == 0 || hold_blocks &gt; MAX_HOLD_BLOCKS)</code> -&gt;
+  <code>hold_blocks out of range</code></li>
+</ul>
+<p>State rules (no additional rejection strings):</p>
+<ul>
+<li><code>SafetyConfig wanted{daily_limit, hold_threshold, hold_blocks}</code>.</li>
+<li>If <code>is_loosening(current, wanted)</code> is true, the new rules are stored in <code>pending</code> and take
+  effect at <code>height + SAFETY_DELAY_BLOCKS</code> (500). Loosening means: the old daily limit was
+  non-zero and the new limit is zero or larger; or the old hold threshold was non-zero and the
+  new threshold is zero or larger; or both old and new thresholds are non-zero and the new hold
+  time is shorter. A first-time setup (old rules all zero) is not a loosening.</li>
+<li>Otherwise (tightening, unchanged, or first-time) the new rules take effect immediately and
+  cancel any pending loosening; if the new <code>daily_limit == 0</code>, window index and spent are reset
+  to zero.</li>
+</ul>
+<h3 id="kind-2-cancelheld">kind 2 — CancelHeld</h3>
+<p>Fields used: <code>ref</code>. <code>amount</code>, <code>to</code>, and safety, <code>new_owner</code>, guardian fields must be zero.</p>
+<p>Shape check:</p>
+<ul>
+<li>any of those unused fields non-zero -&gt; <code>unused fields must be zero in a cancel</code></li>
+<li>the shape does not require <code>ref</code> to be non-zero; the state lookup rejects an unknown one.</li>
+</ul>
+<p>State checks:</p>
+<ul>
+<li><code>ref</code> is not in <code>held_</code>, or the held transfer's <code>from</code> is not <code>tx.from</code> -&gt;
+  <code>no such held transfer for this account</code></li>
+<li><code>sender.balance - fee &gt; UINT64_MAX - held.amount</code> -&gt; <code>balance overflow on refund</code></li>
+</ul>
+<p>Effect: deduct the fee, return the held amount to the sender's balance, increment the nonce,
+and erase the held record. The fee is still burned.</p>
+<h3 id="kind-3-setguardians">kind 3 — SetGuardians</h3>
+<p>Fields used: <code>guardians</code>, <code>guardian_threshold</code>, <code>veto</code>. <code>amount</code>, <code>to</code>, <code>ref</code>, safety fields and
+<code>new_owner</code> must be zero.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in a guardian setting</code></li>
+<li><code>guardians.size() &gt; MAX_GUARDIANS</code> (5) -&gt; <code>too many guardians</code></li>
+<li>if <code>guardians</code> is empty:</li>
+<li><code>guardian_threshold != 0</code> -&gt; <code>threshold must be zero without guardians</code></li>
+<li><code>veto != Address{}</code> -&gt; <code>a veto key needs guardians</code></li>
+<li>empty list with threshold 0 and zero veto is valid</li>
+<li>for a non-empty list:</li>
+<li><code>guardian_threshold == 0 || guardian_threshold &gt; guardians.size()</code> -&gt;
+    <code>threshold must be between 1 and the number of guardians</code></li>
+<li>for each guardian index <code>i</code>:<ul>
+<li><code>guardians[i] == Address{}</code> -&gt; <code>guardian address is empty</code></li>
+<li><code>guardians[i] == from</code> -&gt; <code>an account cannot be its own guardian</code></li>
+<li><code>i &gt; 0 &amp;&amp; !(guardians[i - 1] &lt; guardians[i])</code> -&gt;
+  <code>guardians must be sorted and unique</code></li>
+</ul>
+</li>
+<li><code>veto == from</code> -&gt; <code>the veto key cannot be the account itself</code></li>
+<li>any guardian equals <code>veto</code> -&gt; <code>the veto key cannot also be a guardian</code></li>
+</ul>
+<p>State checks and effects:</p>
+<ul>
+<li>if the sender's account has an active recovery -&gt; <code>cancel the pending recovery first</code></li>
+<li>first-time setup (current guardian config is default) takes effect immediately; otherwise a
+  change is stored as <code>pending_guardians</code> with ready height <code>height + SAFETY_DELAY_BLOCKS</code>
+  (500). Re-sending the current config (with a pending veto offer counted as the current veto
+  for the comparison) cancels a waiting change.</li>
+<li>Installing a configuration (<code>install_guardians</code>): a non-zero veto that differs from the
+  account's current active veto is stored as <code>veto_offer</code> and the active veto stays zero until
+  the offered key sends <code>AcceptVeto</code>; then the new guardian list is installed.</li>
+</ul>
+<h3 id="kind-4-recoveryvote">kind 4 — RecoveryVote</h3>
+<p>Fields used: <code>to</code> (account to recover), <code>new_owner</code> (new address). <code>amount</code>, safety fields,
+<code>ref</code>, and guardian fields must be zero.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in a recovery vote</code></li>
+<li><code>to</code> is zero -&gt; <code>a recovery vote must name the account to recover</code></li>
+<li><code>to == from</code> -&gt; <code>an account cannot vote on its own recovery</code></li>
+<li><code>new_owner</code> is zero -&gt; <code>a recovery vote must name the new address</code></li>
+<li><code>new_owner == to</code> -&gt; <code>the new address must differ from the old one</code></li>
+</ul>
+<p>State checks, in order:</p>
+<ul>
+<li>target account (<code>to</code>) does not exist, or its guardian config is default -&gt;
+  <code>this account has no guardians</code></li>
+<li>sender (<code>from</code>) is not in the target's guardian list (binary search on the sorted list) -&gt;
+  <code>sender is not a guardian of this account</code></li>
+<li>target already has an active recovery -&gt; <code>a recovery is already waiting</code></li>
+</ul>
+<p>Effect: deduct fee, increment sender nonce, record the sender's vote
+<code>Vote{new_owner, height}</code> in the target's <code>votes</code> map (a guardian voting again replaces his
+previous vote). Count votes whose target equals <code>new_owner</code>; if the count reaches
+<code>guardian_threshold</code>, schedule <code>PendingRecovery{true, new_owner, height +
+RECOVERY_DELAY_BLOCKS}</code> and clear the votes. The common check earlier rejects a retired
+<code>new_owner</code> with <code>new address was retired by a recovery</code>. In <code>State::begin_block()</code>, a vote is
+dropped when <code>height - vote.height &gt; VOTE_EXPIRY_BLOCKS</code> (1000), so a vote cast in block V
+counts through block V + 1000 and is gone at V + 1001.</p>
+<h3 id="kind-5-recoverycancel">kind 5 — RecoveryCancel</h3>
+<p>Fields used: <code>to</code> only. <code>amount</code>, <code>ref</code>, <code>new_owner</code>, safety fields and guardian fields must be
+zero. <code>to == Address{}</code> means the account cancels its own recovery; a non-zero <code>to</code> means the
+veto key of that named account cancels it.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in a recovery cancel</code></li>
+<li><code>to == from</code> -&gt; <code>leave the account empty to cancel your own recovery</code></li>
+</ul>
+<p>State rules:</p>
+<ul>
+<li>If <code>to == Address{}</code> (owner self-cancel):</li>
+<li>account has an active veto key (<code>guardians.veto != Address{}</code>) -&gt;
+    <code>this account has a veto key: only the veto key may cancel</code></li>
+<li>neither an active recovery nor any votes -&gt; <code>no recovery to cancel</code></li>
+<li>effect: deduct fee, increment nonce, clear <code>recovery</code> and <code>votes</code>.</li>
+<li>If <code>to != Address{}</code> (veto key cancels the named account):</li>
+<li>target account does not exist -&gt; <code>no such account</code></li>
+<li>target's active veto key is not <code>tx.from</code> -&gt; <code>sender is not the veto key of this account</code></li>
+<li>target has neither an active recovery nor any votes -&gt; <code>no recovery to cancel</code></li>
+<li>if target has an active recovery:<ul>
+<li><code>recovery.veto_postponed</code> is already true -&gt;
+  <code>veto already postponed this recovery</code></li>
+<li><code>max(recovery.ready_height, height) &gt; UINT64_MAX - VETO_POSTPONE_BLOCKS</code> -&gt;
+  <code>veto postpone overflow</code></li>
+<li>effect: set <code>ready_height = base + VETO_POSTPONE_BLOCKS</code> (300) and
+  <code>veto_postponed = true</code>; the recovery stays active.</li>
+</ul>
+</li>
+<li>if no recovery is active but votes exist: clear the target's votes.</li>
+<li>the veto key pays the fee from its own balance and its nonce increments.</li>
+</ul>
+<h3 id="kind-6-registerasset">kind 6 — RegisterAsset</h3>
+<p>Fields used: <code>owner</code>, <code>asset_kind</code>, <code>doc_hash</code>. <code>amount</code>, <code>to</code>, <code>ref</code>, safety fields,
+<code>new_owner</code> and guardian fields must be zero.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in an asset registration</code></li>
+<li><code>owner == Address{}</code> -&gt; <code>an asset needs an owner</code></li>
+<li><code>owner != from</code> -&gt; <code>an asset can only be registered by its owner, in the owner's own name</code></li>
+<li><code>asset_kind &lt; 1 || asset_kind &gt; 4</code> -&gt;
+  <code>asset_kind must be 1 (land), 2 (vehicle), 3 (invoice) or 4 (other)</code></li>
+<li><code>doc_hash == Hash32{}</code> -&gt; <code>doc_hash must not be zero</code></li>
+</ul>
+<p>State checks and effect:</p>
+<ul>
+<li>compute <code>id = asset_id(tx.chain_id, tx.owner, tx.nonce)</code>; if <code>assets_</code> already contains <code>id</code>
+  -&gt; <code>asset already registered</code> (a defence-in-depth check; the nonce rule already prevents reuse)</li>
+<li>deduct fee, increment nonce, store <code>AssetRecord{owner, asset_kind, doc_hash, height}</code> under
+  <code>id</code>. The fee is burned.</li>
+</ul>
+<p><code>AssetKind</code> values in <code>include/taz/tx.hpp</code>: <code>Land = 1</code>, <code>Vehicle = 2</code>, <code>Invoice = 3</code>,
+<code>Other = 4</code>.</p>
+<h3 id="kind-7-transferasset">kind 7 — TransferAsset</h3>
+<p>Fields used: <code>ref</code> (asset_id), <code>to</code> (new owner), <code>owner</code> (current owner; must equal <code>from</code>).
+<code>amount</code>, safety fields, <code>new_owner</code> and guardian fields must be zero; <code>asset_kind</code> and
+<code>doc_hash</code> must be zero.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in an asset transfer</code></li>
+<li><code>ref == Hash32{}</code> -&gt; <code>an asset transfer must name the asset</code></li>
+<li><code>owner != from</code> -&gt; <code>only the owner may transfer this asset</code></li>
+<li><code>to == Address{}</code> -&gt; <code>an asset transfer must name the new owner</code></li>
+<li><code>to == owner</code> -&gt; <code>the new owner must differ from the current owner</code></li>
+</ul>
+<p>The two global asset-field checks also reject a non-zero <code>asset_kind</code> or <code>doc_hash</code> with
+<code>asset_kind and doc_hash belong to asset registration only</code>.</p>
+<p>State checks, in order:</p>
+<ul>
+<li><code>ref</code> is not in <code>assets_</code> -&gt; <code>asset was not found</code></li>
+<li>the registered asset's owner is not <code>tx.owner</code> -&gt; <code>only the owner may transfer this asset</code></li>
+<li>the sender has an active recovery -&gt; <code>asset transfer is blocked while a recovery is pending</code></li>
+<li>the common check earlier rejects a retired <code>to</code> with
+  <code>receiver address was retired by a recovery</code></li>
+</ul>
+<p>Effect: deduct fee, increment nonce, set the asset record's <code>owner = tx.to</code>. Only the owner
+changes; <code>asset_id</code>, <code>asset_kind</code>, <code>doc_hash</code> and <code>created_at</code> stay as they were. The fee is
+burned. A second transfer by the old owner no longer finds him as owner, so no double sale.</p>
+<h3 id="kind-8-acceptveto">kind 8 — AcceptVeto</h3>
+<p>Fields used: <code>to</code> (the account that named this key as veto). <code>amount</code>, <code>ref</code>, <code>new_owner</code>,
+safety fields and guardian fields must be zero.</p>
+<p>Shape checks, in order:</p>
+<ul>
+<li>any unused field non-zero -&gt; <code>unused fields must be zero in a veto acceptance</code></li>
+<li><code>to == Address{} || to == from</code> -&gt; <code>a veto acceptance must name the other account</code></li>
+</ul>
+<p>State checks, in order:</p>
+<ul>
+<li>target account does not exist, or its <code>veto_offer</code> is not <code>tx.from</code> -&gt;
+  <code>this account has not offered you its veto key</code></li>
+<li>target has an active recovery -&gt; <code>a veto key cannot be accepted while a recovery is waiting</code></li>
+</ul>
+<p>Effect: deduct fee from the accepting key, increment its nonce, set the target account's
+<code>guardians.veto = tx.from</code>, and clear <code>veto_offer</code>. Before this transaction the offered key has
+no power.</p>
+<h2 id="tests">Tests</h2>
+<p>The transaction rules are covered by these test files (all under <code>tests/</code>):</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>What it covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_core.cpp</code></td>
+<td>plain transfer signing, tampering, wrong fee, self-transfer, zero amount, sender key mismatch, wrong key, bad nonce, amount+fee overflow, wrong protocol version; expiry (equal height allowed, later height rejected); receiver/genesis overflow; block hash and txid changes when signature changes</td>
+</tr>
+<tr>
+<td><code>test_safety.cpp</code></td>
+<td>shape rules for <code>SetSafety</code> and <code>CancelHeld</code>, unknown kind, daily limit windows, held transfer release, cancel rules, loosening delay, atomic block rejection, random mixed run</td>
+</tr>
+<tr>
+<td><code>test_recovery.cpp</code></td>
+<td>shape rules for <code>SetGuardians</code>, <code>RecoveryVote</code>, <code>RecoveryCancel</code> and veto fields; guardian thresholds; delayed guardian changes; signatures covering fields; recovery order; veto rules; <code>AcceptVeto</code> and its edges</td>
+</tr>
+<tr>
+<td><code>test_security82.cpp</code></td>
+<td>veto postpones only once, veto acceptance, vote expiry, pending veto dropped when recovery is agreed, restored state, deterministic transaction fuzzing</td>
+</tr>
+<tr>
+<td><code>test_asset_registry.cpp</code></td>
+<td>pinned <code>asset_id</code> values, registration state and fee, duplicate id refusal, wrong signature, owner mismatch, fee rule, registry in state root, <code>asset_kind</code> 1..4, unused fields zero, zero <code>doc_hash</code>, save/load round trip</td>
+</tr>
+<tr>
+<td><code>test_asset_transfer.cpp</code></td>
+<td>owner transfer, stranger refusal, wrong signature, unknown asset, no double sale in one block, blocked during pending recovery, retired addresses, only owner changes, shape rules, save/load, exact error strings</td>
+</tr>
+<tr>
+<td><code>test_recovery_assets.cpp</code></td>
+<td>recovery moves all of the old address's assets together with the balance; nothing else changes</td>
+</tr>
+<tr>
+<td><code>test_mempool.cpp</code></td>
+<td>mempool accepts/rejects transactions using the same <code>State::apply()</code> rules; duplicate, nonce, balance, expiry, daily limit, guardian and recovery errors</td>
+</tr>
+<tr>
+<td><code>tests/fuzz/fuzz_tx.cpp</code></td>
+<td>arbitrary field combinations never crash <code>validate_tx_shape()</code>, <code>signable_bytes()</code> or <code>txid()</code>; signable bytes are never empty</td>
+</tr>
+</tbody>
+</table>
+<p>Exact rejection strings are asserted by tests in a few places:</p>
+<ul>
+<li><code>test_asset_registry.cpp</code> asserts <code>doc_hash must not be zero</code></li>
+<li><code>test_asset_transfer.cpp</code> asserts <code>only the owner may transfer this asset</code>,
+  <code>invalid Ed25519 signature</code>, <code>asset was not found</code>,
+  <code>asset transfer is blocked while a recovery is pending</code>,
+  <code>this address was retired by a recovery</code>,
+  <code>receiver address was retired by a recovery</code>, and
+  <code>an asset transfer must name the asset</code></li>
+</ul>
+<p>Other tests check that a transaction is accepted or refused rather than asserting the exact
+sentence; the complete strings above are copied from <code>src/tx.cpp</code> and <code>src/state.cpp</code>.</p>
+<h2 id="what-this-part-does-not-cover">What this part does not cover</h2>
+<ul>
+<li>Block layout, hashing, transaction order inside a block and the block size limit: part 4.</li>
+<li>State accounts, nonces, balances, holds, guardians, recovery scheduling and the state root:
+  part 3.</li>
+<li>JSON formatting and parsing of transactions (<code>transaction_to_json</code>, <code>POST /tx</code>): the API and
+  persistence parts.</li>
+<li>Mempool policies and relay: the node and network parts.</li>
+</ul>
+<p>No rule above is a guess: each field and message is taken from <code>include/taz/tx.hpp</code>,
+<code>src/tx.cpp</code> and <code>src/state.cpp</code> at this commit. Anything not exercised by the files named here
+is not verified by this part.</p></article></div></body></html>
