@@ -60,9 +60,10 @@ eco = card("wallet", "Hold your keys and send on Shardeum, Ethereum, BNB Chain a
 eco += card("explorer", "Open a chain file and check blocks, validators and assets.", "चेन फ़ाइल खोलकर ब्लॉक, वैलिडेटर और एसेट जाँचें।")
 eco += card("docs", "Run a node, call the API, read the design notes.", "नोड चलाएँ, API इस्तेमाल करें, डिज़ाइन नोट्स पढ़ें।", None if site_live("docs") else "/docs")
 
-ICON_CONS = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="24" cy="10" r="4"/><circle cx="10" cy="36" r="4"/><circle cx="38" cy="36" r="4"/><path d="M24 14v8M22 26l-8 6M26 26l8 6"/><circle cx="24" cy="24" r="3"/></svg>'
-ICON_ASSET = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M24 6l16 9v18l-16 9-16-9V15z"/><path d="M8 15l16 9 16-9M24 24v18"/></svg>'
-ICON_VER = '<svg class="icon" viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="21" cy="21" r="12"/><path d="M30 30l12 12"/><path d="M16 21l3 3 6-6"/></svg>'
+def icon(name):   # Material Symbols from site/icons (see icons/README.md); inlined, so the page asks nobody for anything
+    svg = (here / "icons" / (name + ".svg")).read_text().strip()
+    return svg.replace('width="48" height="48"', 'class="icon" fill="currentColor" aria-hidden="true"', 1)
+ICON_CONS, ICON_ASSET, ICON_VER = icon("hub"), icon("deployed_code"), icon("manage_search")
 
 FACES = lib.font_faces()
 CSS = FACES + """
@@ -97,7 +98,7 @@ a:focus-visible,button:focus-visible,summary:focus-visible{outline:2px solid var
 .hero{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;min-height:min(calc(100vh - 110px),620px);padding:56px 0 40px}
 .badge{display:inline-flex;align-items:center;gap:10px;font:400 12px var(--mono);letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:7px 14px;color:var(--muted)}
 .dot-orange,.dot-glow{width:7px;height:7px;border-radius:50%;display:inline-block}.dot-orange{background:var(--orange);box-shadow:0 0 10px rgba(240,109,13,.7)}.dot-glow{background:var(--glow);box-shadow:0 0 10px rgba(76,242,126,.8)}
-h1{font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacing:-.02em;margin:26px 0 22px}
+h1{font-family:var(--display);font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacing:-.02em;margin:26px 0 22px}
 .sub{font-size:19px;color:var(--muted);max-width:540px}
 .cta{display:flex;gap:14px;margin-top:36px;flex-wrap:wrap}
 .btn-primary,.btn-secondary{display:inline-flex;align-items:center;gap:10px;border-radius:12px;padding:15px 24px;font-weight:700;font-size:16px;transition:border-color .2s}
@@ -111,7 +112,7 @@ h1{font-weight:700;font-size:clamp(42px,6vw,80px);line-height:1.02;letter-spacin
 section.s{padding:40px 0 110px}
 .section-head{display:flex;align-items:center;gap:18px;margin-bottom:40px;flex-wrap:wrap}
 .tag-orange{font:400 11px var(--mono);letter-spacing:.14em;color:var(--orange);text-transform:uppercase;border:1px solid var(--orange-line);border-radius:999px;padding:4px 12px}
-h2{font-weight:700;font-size:clamp(22px,2.6vw,30px);letter-spacing:.01em;text-transform:uppercase}
+h2{font-family:var(--display);font-weight:700;font-size:clamp(22px,2.6vw,30px);letter-spacing:.01em;text-transform:uppercase}
 .intro{color:var(--muted);max-width:600px;margin:-18px 0 40px}
 .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
 .card{background:var(--surface);border:1px solid var(--grey-line);border-radius:16px;padding:32px 30px 26px;display:flex;flex-direction:column;min-height:280px}
@@ -140,7 +141,7 @@ a.card:hover{border-color:var(--orange)}
 footer{border-top:1px solid rgba(255,255,255,.06);padding:44px 0 36px}
 .fgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:28px}.fgrid .lab{margin-left:0}.fgrid a{display:block;padding:4px 0;color:var(--muted);font-size:15px}.fgrid a:hover{color:var(--white)}
 .fine a{text-decoration:underline;text-underline-offset:3px}.fine a:hover{color:var(--white)}
-.legal{max-width:820px;margin:0 auto;padding:56px 0 24px}.legal h1{font:700 clamp(30px,5vw,44px)/1.15 var(--sans);letter-spacing:-.5px;margin:0 0 8px}
+.legal{max-width:820px;margin:0 auto;padding:56px 0 24px}.legal h1{font:700 clamp(30px,5vw,44px)/1.15 var(--display);letter-spacing:-.5px;margin:0 0 8px}
 .legal .up{font:400 13px var(--mono);color:var(--muted);margin:0 0 28px}
 .legal .sum{background:var(--surface);border:1px solid var(--grey-line);border-radius:14px;padding:20px 22px;margin:0 0 28px}.legal .sum h2{font:700 18px var(--sans);color:var(--orange);margin:0 0 10px}
 .legal .sum ul{margin:0;padding-left:20px}.legal .sum li{margin:6px 0}

@@ -93,6 +93,17 @@ static std::uint64_t highest_height_in(const std::string& log) {
     return best;
 }
 
+// Wait until the node's chain has reached height h, whether it committed that height itself or took it from a peer
+// by block sync. A node that started a moment late never prints "committed height=2" for the early heights, so
+// waiting for that line times out on a slow runner even though the chain is far ahead.
+static bool wait_for_height(const std::string& file, std::uint64_t h, int seconds) {
+    for (int i = 0; i < seconds * 10; ++i) {
+        if (highest_height_in(slurp(file)) >= h) return true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(100));
+    }
+    return false;
+}
+
 struct Cluster {
     std::string dir, exe, pin;
     std::vector<std::string> key, chain, log;
@@ -143,10 +154,23 @@ static std::pair<std::uint64_t, std::uint32_t> position_in(const std::string& lo
         const std::size_t at = line.find(key); if (at == std::string::npos) return false;
         out = std::strtoull(line.c_str() + at + key.size(), nullptr, 10); return true; };
     while (std::getline(in, line)) {
+        // A height taken from a peer by block sync ("height is now N") is this node's chain position too: a node
+        // that is behind never enters a round for those heights, so its log has no consensus line for them.
+        if (line.find("height is now ") != std::string::npos) {
+            std::uint64_t hh = 0;
+            if (number_after("height is now ", hh)) best = std::max(best, {hh, std::uint32_t{0}});
+            continue;
+        }
         if (line.find("consensus:") == std::string::npos) continue;
         std::uint64_t h = 0, r = 0;
         if (line.find("committed height=") != std::string::npos && number_after("height=", h)) { best = std::max(best, {h + 1, std::uint32_t{0}}); continue; }
         if (line.find(" received ") != std::string::npos) continue;     // what peers did says nothing about this node's position
+        if (line.find("consensus: height ") != std::string::npos && line.find(" round ") != std::string::npos) {
+            std::uint64_t hh = 0, rr = 0;
+            if (number_after("consensus: height ", hh) && number_after(" round ", rr))
+                best = std::max(best, {hh, static_cast<std::uint32_t>(rr)});
+            continue;
+        }
         if (line.find(" started at height ") != std::string::npos) {
             std::uint64_t rr = 0, hh = 0;
             if (number_after("round ", rr) && number_after("started at height ", hh)) best = std::max(best, {hh, static_cast<std::uint32_t>(rr)});
@@ -227,9 +251,9 @@ static void test_restart() {
     if (cl.key.size() != 4) return;
     std::vector<std::string> pidfile;
     for (int i = 0; i < 4; ++i) { pidfile.push_back(cl.dir + "/pid" + std::to_string(i)); spawn(cl, i, 100, cl.log[i], pidfile[i]); }   // lives longer than any wait below; the test kills them itself
-    // wait until validator 3 has committed two heights, then kill it without any warning
-    const bool two = wait_for(cl.log[3], "consensus: committed height=2", 60);
-    if (!two) show_tail("node 3 did not commit height 2 in time", cl.log[3]);
+    // wait until validator 3's chain has reached two heights (committed or synced), then kill it without any warning
+    const bool two = wait_for_height(cl.log[3], 2, 60);
+    if (!two) show_tail("node 3 did not reach height 2 in time", cl.log[3]);
     CHECK(two);
     run("kill -9 $(cat " + q(pidfile[3]) + ")");
     std::this_thread::sleep_for(std::chrono::milliseconds(1500));   // the others go on without it

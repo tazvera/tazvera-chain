@@ -227,6 +227,7 @@ struct ConsensusRuntime::Impl {
         // The vote is released only after the durable record has it.
         if (!store->persist_vote(vote, &why)) {
             log("consensus: the safety record refused our vote: " + why);
+            stopped = true;
             return false;
         }
         if (!machine->observe_vote(vote, &why)) {
@@ -440,6 +441,7 @@ struct ConsensusRuntime::Impl {
                 const std::vector<VoteMessage> proof = votes_for(st.round, VoteStep::Prevote, false, st.locked_block);
                 if (!store->persist_prevote_proof(proof, &why)) {
                     log("consensus: the safety record refused the prevote proof: " + why);
+                    stopped = true;
                     return false;
                 }
                 return true;
@@ -565,6 +567,7 @@ void ConsensusRuntime::tick(const ConsensusClock& clock) {
 bool ConsensusRuntime::on_message(std::uint8_t type, const std::string& payload, const PubKey& peer, const ConsensusClock& clock,
                                   std::string* why) {
     if (!started_) return fail(why, "consensus is not running");
+    if (impl_->stopped) return fail(why, "consensus is stopped after a safety persistence failure");
     impl_->clock = clock;
     if (!impl_->is_validator(peer)) return fail(why, "the peer is not one of the chain's validators");
     bool ok = false;
@@ -580,7 +583,7 @@ bool ConsensusRuntime::on_message(std::uint8_t type, const std::string& payload,
 
 std::vector<ConsensusWireMessage> ConsensusRuntime::outbox() const {
     std::vector<ConsensusWireMessage> out;
-    if (!started_) return out;
+    if (!started_ || impl_->stopped) return out;
     const Impl& d = *impl_;
     // The block the current proposer offered first, then the rest.
     std::vector<Hash32> order;

@@ -44,6 +44,7 @@ struct Node {
     Key key;
     std::string chain_path, safety_path;
     bool up = false;
+    bool fail_chain_persist = false;
     std::uint64_t saved_height = 0;   // chain height at the last write to the chain file
 };
 
@@ -97,6 +98,10 @@ bool start_node(Net& net, std::size_t i, std::string* why = nullptr) {
             !self->rt->safety_record().height_committed)
             ++world->order_violations;
         self->saved_height = self->chain.height();
+        if (self->fail_chain_persist) {
+            if (e) *e = "simulated chain persistence failure";
+            return false;
+        }
         return save_chain_json(self->chain, self->chain_path, e);
     };
     n.rt = std::make_unique<ConsensusRuntime>(n.chain, cfg);
@@ -311,6 +316,40 @@ void test_proposal_only_from_the_proposer() {
 }
 
 // --- 5 ---------------------------------------------------------------------------------------------------------------
+void test_runtime_stops_when_vote_cannot_be_persisted() {
+    auto net = make_net("vote_persist_failure");
+    CHECK(start_node(*net, 0)); // validator 0 proposes height 1, round 0
+    CHECK(start_node(*net, 3)); // validator 3 waits for the proposal
+
+    // Advance the proposer clock so the runtime emits its initial proposal before inspecting the outbox.
+    net->ms += 100;
+    net->nodes[0]->rt->tick(net->clock());
+
+    std::string proposal_payload;
+    for (const ConsensusWireMessage& message : net->nodes[0]->rt->outbox())
+        if (message.type == kMsgConsensusProposal) proposal_payload = message.payload;
+    CHECK(!proposal_payload.empty());
+
+    // Keep the safety-store lock, but make its destination impossible to replace. This forces the
+    // next durable vote write to fail without relying on OS-specific permission behavior.
+    Node& receiver = *net->nodes[3];
+    std::error_code ec;
+    fs::remove(receiver.safety_path, ec);
+    CHECK(!ec);
+    fs::create_directory(receiver.safety_path, ec);
+    CHECK(!ec);
+
+    std::string why;
+    CHECK(receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(!receiver.rt->safety_record().has_prevote);
+    why.clear();
+    CHECK(!receiver.rt->on_message(kMsgConsensusProposal, proposal_payload,
+                                  net->keys[0].pub, net->clock(), &why));
+    CHECK(why.find("stopped after a safety persistence failure") != std::string::npos);
+    cleanup(*net);
+}
+
 void test_refusals() {
     auto net = make_net("refuse");
     for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
@@ -349,6 +388,24 @@ void test_refusals() {
     cleanup(*net);
 }
 
+
+void test_stopped_runtime_has_no_outbox_messages() {
+    auto net = make_net("stopped_outbox");
+    for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
+    net->nodes[0]->fail_chain_persist = true;
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() == 0 && steps++ < 500) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    CHECK(net->nodes[0]->rt->active());
+    CHECK(net->nodes[0]->rt->outbox().empty());
+
+    // The other validators must continue to make progress despite this node stopping.
+    CHECK(net->nodes[1]->chain.height() >= 1 || net->nodes[2]->chain.height() >= 1 ||
+          net->nodes[3]->chain.height() >= 1);
+    cleanup(*net);
+}
+
 }  // namespace
 
 int main() {
@@ -356,8 +413,10 @@ int main() {
     test_three_of_four_with_round_change();
     test_proposal_only_from_the_proposer();
     test_refusals();
+    test_runtime_stops_when_vote_cannot_be_persisted();
     test_restart_sweep();
+    test_stopped_runtime_has_no_outbox_messages();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (5 cases)\n";
+    std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
 }

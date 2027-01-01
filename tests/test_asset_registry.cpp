@@ -201,6 +201,21 @@ static void t10_save_and_load_round_trip() {
     std::error_code ec; std::filesystem::remove(file, ec);
 }
 
+
+// t11: a zero document hash is refused (empty proof is almost always a mistake)
+static void t11_zero_doc_hash_is_refused() {
+    World w;
+    Transaction t = reg(w.owner, 0);
+    t.doc_hash = Hash32{};
+    resign(t, w.owner);
+    CHECK(!w.put({t}));
+    CHECK(w.chain.state().asset_count() == 0);
+    State probe = w.chain.state();
+    const ApplyResult r = probe.apply(t, 1);
+    CHECK(!r.ok);
+    CHECK(r.error == "doc_hash must not be zero");
+}
+
 int main() {
     t1_asset_id_rule_is_pinned();
     t2_registration_works_and_shows_in_the_registry();
@@ -212,7 +227,8 @@ int main() {
     t8_asset_kind_is_checked();
     t9_unused_fields_must_be_zero();
     t10_save_and_load_round_trip();
+    t11_zero_doc_hash_is_refused();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return EXIT_FAILURE; }
-    std::cout << "asset registry tests: all passed (10 cases)\n";
+    std::cout << "asset registry tests: all passed (11 cases)\n";
     return EXIT_SUCCESS;
 }

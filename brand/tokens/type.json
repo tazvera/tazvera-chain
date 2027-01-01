@@ -2,39 +2,65 @@
  "_note": "Families and the files that carry them. Change a family here and every product follows after python3 brand/build.py.",
  "families": {
   "sans": {
-   "css": "\"Space Grotesk\",\"Mukta\",system-ui,-apple-system,\"Segoe UI\",sans-serif",
+   "css": "\"General Sans\",\"Mukta\",system-ui,-apple-system,\"Segoe UI\",sans-serif",
    "faces": [
     {
-     "family": "Space Grotesk",
-     "file": "SpaceGrotesk-Medium.woff",
+     "family": "General Sans",
+     "file": "GeneralSans-Regular.woff2",
+     "weight": 400
+    },
+    {
+     "family": "General Sans",
+     "file": "GeneralSans-Medium.woff2",
      "weight": 500
     },
     {
-     "family": "Space Grotesk",
-     "file": "SpaceGrotesk-Bold.woff",
+     "family": "General Sans",
+     "file": "GeneralSans-SemiBold.woff2",
+     "weight": 600
+    },
+    {
+     "family": "General Sans",
+     "file": "GeneralSans-Bold.woff2",
      "weight": 700
     },
     {
      "family": "Mukta",
-     "file": "Mukta-Regular.woff",
+     "file": "Mukta-Regular-devanagari.woff2",
      "weight": 500,
-     "range": "U+0900-097F,U+200C,U+200D"
+     "range": "U+0900-097F,U+200C,U+200D,U+20B9"
     },
     {
      "family": "Mukta",
-     "file": "Mukta-Bold.woff",
+     "file": "Mukta-SemiBold-devanagari.woff2",
      "weight": 700,
-     "range": "U+0900-097F,U+200C,U+200D"
+     "range": "U+0900-097F,U+200C,U+200D,U+20B9"
+    }
+   ]
+  },
+  "display": {
+   "css": "\"Clash Display\",\"General Sans\",\"Mukta\",system-ui,sans-serif",
+   "note": "big headings",
+   "faces": [
+    {
+     "family": "Clash Display",
+     "file": "ClashDisplay-SemiBold.woff2",
+     "weight": 600
+    },
+    {
+     "family": "Clash Display",
+     "file": "ClashDisplay-Bold.woff2",
+     "weight": 700
     }
    ]
   },
   "brand": {
-   "css": "\"Unbounded\",\"Space Grotesk\",system-ui,sans-serif",
+   "css": "\"Britney\",\"General Sans\",system-ui,sans-serif",
    "note": "wordmark only",
    "faces": [
     {
-     "family": "Unbounded",
-     "file": "Unbounded-Bold-wordmark.woff",
+     "family": "Britney",
+     "file": "Britney-Bold.woff2",
      "weight": 700
     }
    ]
@@ -44,16 +70,17 @@
    "faces": [
     {
      "family": "IBM Plex Mono",
-     "file": "IBMPlexMono-Regular.woff",
+     "file": "IBMPlexMono-Regular.woff2",
      "weight": 400
     }
    ]
   }
  },
  "licences": [
-  "OFL-unbounded.txt",
-  "OFL-spacegrotesk.txt",
-  "OFL-ibmplexmono.txt",
-  "OFL-mukta.txt"
+  "GeneralSans-ITF-FFL.txt",
+  "ClashDisplay-ITF-FFL.txt",
+  "Britney-ITF-FFL.txt",
+  "Mukta-OFL.txt",
+  "IBMPlexMono-OFL.txt"
  ]
 }

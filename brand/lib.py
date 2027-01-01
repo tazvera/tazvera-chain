@@ -10,13 +10,13 @@ e = html.escape
 # ---- colours / type
 def vars_css(theme): return "".join("--%s:%s;" % (k, v) for k, v in COLORS["themes"][theme].items())
 def stack(name): return TYPE["families"][name]["css"]
-def font_vars(): return "--mono:%s;--sans:%s;--brand:%s;" % (stack("mono"), stack("sans"), stack("brand"))
+def font_vars(): return "--mono:%s;--sans:%s;--brand:%s;--display:%s;" % (stack("mono"), stack("sans"), stack("brand"), stack("display"))
 def font_faces(prefix="fonts/"):
     out = ""
     for fam in TYPE["families"].values():
         for f in fam["faces"]:
-            out += '@font-face{font-family:"%s";src:url(%s%s) format("woff");font-weight:%d;font-display:swap%s}\n' % (
-                f["family"], prefix, f["file"], f["weight"], (";unicode-range:" + f["range"]) if "range" in f else "")
+            out += '@font-face{font-family:"%s";src:url(%s%s) format("%s");font-weight:%d;font-display:swap%s}\n' % (
+                f["family"], prefix, f["file"], f["file"].rsplit(".", 1)[1], f["weight"], (";unicode-range:" + f["range"]) if "range" in f else "")
     return out
 def font_files(): return sorted({f["file"] for fam in TYPE["families"].values() for f in fam["faces"]} | set(TYPE["licences"]))
 

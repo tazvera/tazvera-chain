@@ -93,7 +93,7 @@ They are not part of F10; address them together with the planned RWA-era Explore
 ## Decisions taken without being asked (please confirm or change)
 
 1. **`chain_id` in the asset id is hashed as its raw bytes, with no length prefix.** The brief writes `|| chain_id ||`; the signed transaction bytes use a length prefix. `chain_id` is a fixed constant of the chain, so the two are equally unambiguous today. Changing this later changes every asset id.
-2. **A zero `doc_hash` is accepted.** The brief did not say. It is almost certainly a mistake by the registrant, but rejecting it is a rule nobody asked for.
+2. **A zero `doc_hash` is refused** (`"doc_hash must not be zero"`). An empty proof is almost always a registrant mistake; rejecting it is a shape rule.
 3. **The duplicate-id check in `State` is defence in depth and has no test of its own.** `asset_id` contains the owner's nonce, and a nonce is used once, so a repeated registration is refused earlier, as a bad nonce. The test for "the same registration twice" therefore proves the nonce path; the registry check cannot be reached through `apply`.
 4. **File format:** a registration is only readable in the layout that carries the veto key (format v4 and later, which is what the file label becomes for any kind of transaction 3 and above). It is refused in v1/v2 layouts.
 5. **`asset_kind` is a closed set 1..4.** A fifth kind needs a rule change (and, once public, a protocol bump).

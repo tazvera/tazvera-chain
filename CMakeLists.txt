@@ -76,6 +76,12 @@ add_test(NAME taznode_help COMMAND taznode --help)
 
 # v9.0: drive the real binary as a process — create a chain, load it with the right pin, refuse a wrong,
 # malformed or missing pin. The library test proves the function; this proves the program.
+add_executable(taz_node_numeric_args_tests tests/test_node_numeric_args.cpp)
+target_link_libraries(taz_node_numeric_args_tests PRIVATE tazcore)
+target_compile_definitions(taz_node_numeric_args_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
+add_dependencies(taz_node_numeric_args_tests taznode)
+add_test(NAME taz_node_numeric_args_tests COMMAND taz_node_numeric_args_tests)
+
 add_executable(taz_node_binary_tests tests/test_node_binary.cpp)
 target_link_libraries(taz_node_binary_tests PRIVATE tazcore)
 target_compile_definitions(taz_node_binary_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
@@ -205,7 +211,7 @@ target_link_libraries(taz_gen_veto_demo PRIVATE tazcore)
 add_executable(taz_asset_registry_tests tests/test_asset_registry.cpp)
 target_link_libraries(taz_asset_registry_tests PRIVATE tazcore)
 add_test(NAME taz_asset_registry_tests COMMAND taz_asset_registry_tests)
-set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(10 cases\\)")
+set_tests_properties(taz_asset_registry_tests PROPERTIES PASS_REGULAR_EXPRESSION "asset registry tests: all passed \\(11 cases\\)")
 
 # Read-only loopback HTTP API (test-first).
 add_executable(taz_api_tests tests/test_api.cpp)
@@ -313,7 +319,7 @@ set_tests_properties(taz_node_key_file_tests PROPERTIES PASS_REGULAR_EXPRESSION 
 add_executable(taz_producer_slot_tests tests/test_producer_slots.cpp)
 target_link_libraries(taz_producer_slot_tests PRIVATE tazcore)
 add_test(NAME taz_producer_slot_tests COMMAND taz_producer_slot_tests)
-set_tests_properties(taz_producer_slot_tests PROPERTIES PASS_REGULAR_EXPRESSION "producer slot tests: all passed \\(12 cases\\)")
+set_tests_properties(taz_producer_slot_tests PROPERTIES PASS_REGULAR_EXPRESSION "producer slot tests: all passed \\(13 cases\\)")
 add_executable(taz_node_producer_slots_tests tests/test_node_producer_slots.cpp)
 target_link_libraries(taz_node_producer_slots_tests PRIVATE tazcore)
 target_compile_definitions(taz_node_producer_slots_tests PRIVATE TAZ_NODE_BINARY="$<TARGET_FILE:taznode>")
@@ -354,7 +360,7 @@ set_tests_properties(taz_chain_p4_simulation_tests PROPERTIES PASS_REGULAR_EXPRE
 add_executable(taz_consensus_runtime_tests tests/test_consensus_runtime.cpp)
 target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
-set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(5 cases\\)")
+set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(6 cases\\)")
 
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
