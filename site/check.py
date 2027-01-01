@@ -59,9 +59,9 @@ for u in urls:
     if not u.startswith("fonts/") or not (here / u).exists(): bad.append("font not in site/fonts: " + u)
 if re.search(r"https?://[^\"' )]*(fonts\.g|gstatic|typekit)", page): bad.append("font from an outside server")
 for fam in re.findall(r'font-family:"([^"]+)"', page):
-    if fam not in ("General Sans", "Clash Display", "Britney", "IBM Plex Mono", "Mukta"): bad.append("font family not agreed: " + fam)
+    if fam not in ("General Sans", "Clash Display", "Britney", "IBM Plex Mono", "Noto Sans Devanagari"): bad.append("font family not agreed: " + fam)
 if re.search(r"poppins|orbitron", page, re.I): bad.append("Poppins/Orbitron used")
-for lic in ("GeneralSans-ITF-FFL", "ClashDisplay-ITF-FFL", "Britney-ITF-FFL", "Mukta-OFL", "IBMPlexMono-OFL"):
+for lic in ("GeneralSans-ITF-FFL", "ClashDisplay-ITF-FFL", "Britney-ITF-FFL", "NotoSansDevanagari-OFL", "IBMPlexMono-OFL"):
     if not (here / "fonts" / (lic + ".txt")).exists(): bad.append("licence file missing: " + lic)
 if not (here / "icons" / "LICENSE-Apache-2.0.txt").exists(): bad.append("icon licence missing")
 for svg in re.findall(r'<svg[^>]*class="icon".*?</svg>', page, re.S):

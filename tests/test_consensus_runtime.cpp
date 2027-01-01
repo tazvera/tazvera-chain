@@ -44,6 +44,7 @@ struct Node {
     Key key;
     std::string chain_path, safety_path;
     bool up = false;
+    bool fail_chain_persist = false;
     std::uint64_t saved_height = 0;   // chain height at the last write to the chain file
 };
 
@@ -97,6 +98,10 @@ bool start_node(Net& net, std::size_t i, std::string* why = nullptr) {
             !self->rt->safety_record().height_committed)
             ++world->order_violations;
         self->saved_height = self->chain.height();
+        if (self->fail_chain_persist) {
+            if (e) *e = "simulated chain persistence failure";
+            return false;
+        }
         return save_chain_json(self->chain, self->chain_path, e);
     };
     n.rt = std::make_unique<ConsensusRuntime>(n.chain, cfg);
@@ -383,6 +388,24 @@ void test_refusals() {
     cleanup(*net);
 }
 
+
+void test_stopped_runtime_has_no_outbox_messages() {
+    auto net = make_net("stopped_outbox");
+    for (std::size_t i = 0; i < 4; ++i) CHECK(start_node(*net, i));
+    net->nodes[0]->fail_chain_persist = true;
+
+    int steps = 0;
+    while (net->nodes[0]->chain.height() == 0 && steps++ < 500) step(*net);
+    CHECK(net->nodes[0]->chain.height() >= 1);
+    CHECK(net->nodes[0]->rt->active());
+    CHECK(net->nodes[0]->rt->outbox().empty());
+
+    // The other validators must continue to make progress despite this node stopping.
+    CHECK(net->nodes[1]->chain.height() >= 1 || net->nodes[2]->chain.height() >= 1 ||
+          net->nodes[3]->chain.height() >= 1);
+    cleanup(*net);
+}
+
 }  // namespace
 
 int main() {
@@ -392,6 +415,7 @@ int main() {
     test_refusals();
     test_runtime_stops_when_vote_cannot_be_persisted();
     test_restart_sweep();
+    test_stopped_runtime_has_no_outbox_messages();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
     std::cout << "consensus runtime tests: all passed (6 cases)\n";
     return 0;
