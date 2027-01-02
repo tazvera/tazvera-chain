@@ -217,6 +217,18 @@ const report = (ok, label, detail) => {
   assert(enCount === hiCount && enCount > 0, "every English text has a Hindi twin (" + enCount + " pairs)");
   const built = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
   assert((built.match(/class="i18n-en"/g) || []).length === enCount, "the built page keeps every EN/HI pair");
+  // Hindi hierarchy and font coverage (QUALITY-GATES #70): the Devanagari face must sit in every
+  // font stack that can render text, the font file must ship, and nothing may clip Hindi
+  // (no ellipsis, no overflow:hidden on text, nowrap only on short chips).
+  const cssRules = css.replace(/@font-face\{[^}]*\}/g, "");
+  for (const m of cssRules.matchAll(/(?:font-family|--font-body|--font-mono)\s*:\s*[^;}{]+/g))
+    if (/"General Sans"|"Clash Display"|"IBM Plex Mono"/.test(m[0]))
+      assert(m[0].includes("Noto Sans Devanagari"), "font stack covers Devanagari: " + m[0].trim().slice(0, 60));
+  assert(css.includes("NotoSansDevanagari-Regular-devanagari.woff2"), "Devanagari @font-face is declared");
+  assert(fs.existsSync(path.join(__dirname, "fonts", "NotoSansDevanagari-Regular-devanagari.woff2")), "Devanagari font file ships");
+  assert(!/text-overflow/.test(css), "no ellipsis truncation of text");
+  for (const m of css.matchAll(/([^{}]+)\{[^{}]*overflow\s*:\s*hidden[^{}]*\}/g))
+    assert(false, "overflow:hidden would clip text, got: " + m[1].trim().slice(0, 40));
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
