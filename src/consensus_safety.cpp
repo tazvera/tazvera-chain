@@ -722,7 +722,7 @@ bool DurableSafetyStore::mark_height_committed(std::span<const VoteMessage> comm
     std::array<bool,kProtocol4ValidatorCount> seen{};
     std::size_t external_signers=0;
     bool local_vote_seen=false;
-    bool local_vote_matches=false;
+    bool local_vote_conflicts=false;
     for(const auto& vote:commit_proof) {
         if(vote.step!=VoteStep::Precommit || vote.is_nil || vote.height!=record_.height ||
            vote.round!=proof_round || vote.block_hash!=target ||
@@ -739,14 +739,24 @@ bool DurableSafetyStore::mark_height_committed(std::span<const VoteMessage> comm
                 std::vector<std::uint8_t> stored_bytes,proof_bytes;
                 if(!encode_vote(record_.precommit,stored_bytes,why) ||
                    !encode_vote(vote,proof_bytes,why)) return false;
-                local_vote_matches=stored_bytes==proof_bytes;
+                local_vote_conflicts=stored_bytes!=proof_bytes;
             }
         }
         if(!validate_vote(vote,chain_id_,genesis_commitment_,pubs,why)) return false;
     }
-    if((!local_vote_seen || !local_vote_matches) &&
-       external_signers<kCommitCertificateQuorum)
-        return fail(why,"commit certificate requires three external votes if the local signature is absent or untracked");
+    // Every vote in the proof is verified against its validator's key, so a vote carrying this
+    // validator's index can only be one it really released for this height, round and block. The
+    // record may already have moved past the proof's round - a phase timeout advanced it while the
+    // certificate was in flight, and advance_to() then forgets the old round's votes - so the local
+    // signature can no longer be compared byte for byte. Treating that as "untracked" and demanding
+    // three external votes rejected a valid certificate, froze the node (stopped), and stalled the
+    // cluster: the node kept syncing but never voted again, and the others lost their quorum. A
+    // proof that carries the local vote and does not contradict the record is accepted; a proof
+    // without the local vote still needs the full external quorum.
+    if(local_vote_conflicts)
+        return fail(why,"commit certificate contradicts the locally recorded precommit");
+    if(!local_vote_seen && external_signers<kCommitCertificateQuorum)
+        return fail(why,"commit certificate requires three external votes when it does not carry the local vote");
 
     ConsensusSafetyRecord next=record_;
     next.height_committed=true;

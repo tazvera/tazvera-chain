@@ -435,6 +435,28 @@ void s13_verified_commit_survives_restart_and_gates_next_height() {
     }
     cleanup_temp_dir(d);
 }
+// A commit certificate whose round the record has already moved past must still be accepted when it
+// carries this validator's own vote. The node timed out of round 2 while that round's certificate was
+// in flight; advance_to(8,3) moved the record on and forgot round 2's votes, so the local vote in the
+// certificate can no longer be compared against a stored precommit. Treating that as "untracked" and
+// demanding three external votes refused a valid 3-of-4 quorum (local vote + two others), set the
+// runtime's stopped flag, and froze the node - the store-freeze stall the slice-8 fault tests hit.
+void s14_older_round_commit_certificate_with_local_vote_is_accepted() {
+    auto d=temp_dir();
+    { auto p=d/"safety.bin"; auto set=make_set(); auto store=make_store(p,set);
+      CHECK(store.load());
+      CHECK(store.advance_to(8,2));
+      CHECK(store.advance_to(8,3));                 // the record is now past the certificate's round
+      std::vector<VoteMessage> certificate;
+      for(std::size_t i=0;i<3;++i)                  // validator 0 is the local validator: local vote + two externals
+          certificate.push_back(make_vote(set,i,VoteStep::Precommit,false,8,2));
+      CHECK(store.mark_height_committed(certificate));
+      CHECK(store.record().height_committed);
+      CHECK(store.record().commit_round==2);
+      CHECK(store.record().committed_block==block(0x51));
+    }
+    cleanup_temp_dir(d);
+}
 } // namespace
 
 int main() {
@@ -451,10 +473,11 @@ int main() {
     s11_two_process_instances_cannot_open_the_same_signer_record();
     s12_postwrite_fault_never_releases_or_forgets_the_vote();
     s13_verified_commit_survives_restart_and_gates_next_height();
+    s14_older_round_commit_certificate_with_local_vote_is_accepted();
     sm01_propose_prevote_precommit_commit_transitions();
     sm02_wrong_proposer_and_invalid_proposal_cannot_be_voted();
     sm03_timeouts_advance_only_the_current_phase();
     sm04_current_polka_locks_and_prior_proof_controls_local_prevote();
-    if(failures==0){std::cout<<"consensus safety tests: all passed (17 cases)\n";return 0;}
+    if(failures==0){std::cout<<"consensus safety tests: all passed (18 cases)\n";return 0;}
     std::cerr<<"consensus safety tests: "<<failures<<" failure(s)\n";return 1;
 }
