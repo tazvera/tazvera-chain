@@ -42,6 +42,7 @@ add_library(tazcore
     src/consensus_safety.cpp
     src/consensus_gossip.cpp
     src/consensus_runtime.cpp
+    src/node_core_queue.cpp
     src/tx.cpp
     src/state.cpp
     src/block.cpp
@@ -366,6 +367,12 @@ add_executable(taz_consensus_runtime_tests tests/test_consensus_runtime.cpp)
 target_link_libraries(taz_consensus_runtime_tests PRIVATE tazcore)
 add_test(NAME taz_consensus_runtime_tests COMMAND taz_consensus_runtime_tests)
 set_tests_properties(taz_consensus_runtime_tests PROPERTIES PASS_REGULAR_EXPRESSION "consensus runtime tests: all passed \\(12 cases\\)")
+
+# Node threading step 1: the bounded core request queue that peer threads and the core thread will meet on.
+add_executable(taz_node_core_queue_tests tests/test_node_core_queue.cpp)
+target_link_libraries(taz_node_core_queue_tests PRIVATE tazcore Threads::Threads)
+add_test(NAME taz_node_core_queue_tests COMMAND taz_node_core_queue_tests)
+set_tests_properties(taz_node_core_queue_tests PROPERTIES PASS_REGULAR_EXPRESSION "node core queue tests: all passed")
 
 add_executable(taz_consensus_validator_set_tests tests/test_consensus_validator_set.cpp)
 target_link_libraries(taz_consensus_validator_set_tests PRIVATE tazcore)
