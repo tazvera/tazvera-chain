@@ -12,6 +12,7 @@
 #include "taz/chain.hpp"
 #include "taz/consensus_runtime.hpp"
 #include "taz/crypto.hpp"
+#include "taz/export.hpp"
 #include "taz/net.hpp"
 #include "taz/persist.hpp"
 
@@ -642,9 +643,51 @@ void test_stopped_runtime_has_no_outbox_messages() {
     cleanup(*net);
 }
 
+// fix/consensus-reproposal regression: a stale offer from the current proposer must not consume
+// the Propose phase. Validator 3 walks alone through the round-0 timeouts to round 1, then the
+// round-1 proposer first hands it a stale round-0 block. With the fix that offer is refused and
+// PROPOSE stays open, so the round's real proposal is still taken; without the fix the stale block
+// is accepted, PROPOSE moves onto it, and the real proposal is then refused as out of phase. The
+// phase check right after the stale offer is what fails without the fix.
+void test_stale_proposal_does_not_consume_propose() {
+    auto net = make_net("stale_propose");
+    CHECK(start_node(*net, 3));                 // validator 3: receiver, not the round-0 proposer
+    Node& R = *net->nodes[3];
+    // Validator 3 is alone: height-1 round 0 has no proposal (its proposer, validator 0, is
+    // absent), so the Propose/Prevote/Precommit timeouts walk it on to round 1.
+    int guard = 0;
+    while (R.rt->safety_record().round < 1 && guard++ < 12) { net->ms += kTimeoutMs + 100; R.rt->tick(net->clock()); }
+    const std::uint32_t round = R.rt->safety_record().round;
+    CHECK(round == 1);
+    // A stale round-0 block and the current round block, both height 1, on a throwaway chain.
+    auto height1 = [&](std::uint32_t r) {
+        Chain trial = net->base;
+        // Timestamp it the way the runtime does, so block_acceptable()'s max_ts() (clock + the
+        // chain's future window) accepts it: too far ahead and the offer is not "acceptable".
+        const std::int64_t tip_time = trial.blocks().empty() ? 0 : trial.blocks().back().timestamp;
+        const std::int64_t unix_now = kBaseUnix + net->ms / 1000;
+        const std::int64_t stamp = unix_now > tip_time ? unix_now : tip_time + 1;
+        const ChainResult made = trial.append_block_certified({}, stamp, r, {}, nullptr, nullptr, stamp + 1000000);
+        if (!made.ok) std::exit(2);
+        return trial.blocks().back();
+    };
+    const Block stale = height1(0);
+    const Block current = height1(round);
+    const std::uint32_t proposer = round % 4;   // proposer_index(1, round) = (1-1+round)%4
+    std::string why;
+    // The stale offer arrives first: with the fix it is refused and PROPOSE stays open.
+    CHECK(R.rt->on_message(kMsgConsensusProposal, block_to_json(stale), net->keys[proposer].pub, net->clock(), &why));
+    CHECK(R.rt->phase() == ConsensusPhase::Propose);
+    // The round's real proposal then arrives and is taken.
+    CHECK(R.rt->on_message(kMsgConsensusProposal, block_to_json(current), net->keys[proposer].pub, net->clock(), &why));
+    CHECK(R.rt->phase() == ConsensusPhase::Prevote);
+    cleanup(*net);
+}
+
 }  // namespace
 
 int main() {
+    test_stale_proposal_does_not_consume_propose();
     test_four_validators_commit();
     test_three_of_four_with_round_change();
     test_proposal_only_from_the_proposer();
@@ -658,6 +701,6 @@ int main() {
     test_restart_sweep();
     test_stopped_runtime_has_no_outbox_messages();
     if (failures) { std::cerr << failures << " check(s) failed\n"; return 1; }
-    std::cout << "consensus runtime tests: all passed (12 cases)\n";
+    std::cout << "consensus runtime tests: all passed (13 cases)\n";
     return 0;
 }
