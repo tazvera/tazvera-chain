@@ -880,9 +880,9 @@ function showStatement(raw) {
 }
 
 let shown = 0; const PAGE = 100;
-function blockCard(b) {
+function blockCard(b, isFinal = false) {
   const d = el("details"); const s = el("summary");
-  s.append(el("span", "", T("Block #", "ब्लॉक #") + b.height + " · " + b.txs.length + T(" transaction(s)", " लेन-देन"))); s.append(el("span", "mono muted", short(b.hash)));
+  s.append(el("span", "", T("Block #", "ब्लॉक #") + b.height + " · " + b.txs.length + T(" transaction(s)", " लेन-देन"))); s.append(el("span", "mono muted", short(b.hash))); s.append(el("span", "tag" + (isFinal ? " ok" : ""), isFinal ? T("Final", "अंतिम") : T("Included", "शामिल")));
   d.append(s);
   const dl = el("dl");
   const add = (k, v, mono) => { dl.append(el("dt", "", k)); dl.append(el("dd", mono ? "mono" : "", v)); };
@@ -927,11 +927,13 @@ function renderBlocks(c, more) {
   shown = Math.min(order.length, shown + PAGE); $("btn-more").hidden = shown >= order.length;
 }
 
-function apiBlockCard(raw) {
+function apiBlockCard(raw, finalHeight = null) {
   const d = el("details"), s = el("summary");
   const txs = Array.isArray(raw.transactions) ? raw.transactions : [];
   s.append(el("span", "", T("Block #", "ब्लॉक #") + String(raw.height) + " · " + txs.length + T(" transaction(s)", " लेन-देन")));
   s.append(el("span", "mono muted", short(String(raw.hash || ""))));
+  const fin = finalHeight !== null && Number(raw.height) <= finalHeight;
+  s.append(el("span", "tag" + (fin ? " ok" : ""), fin ? T("Final", "अंतिम") : T("Included", "शामिल")));
   d.append(s);
   const dl = el("dl");
   const add = (k, v, mono = false) => { dl.append(el("dt", "", k)); dl.append(el("dd", mono ? "mono" : "", String(v ?? ""))); };
@@ -972,6 +974,15 @@ async function fetchLiveChain(baseUrl, fetcher = fetch) {
   return { status, blocks };
 }
 
+// The node does not report finality yet; when it grows a finalized_height field, blocks at or below it
+// may be shown as Final. Anything inconsistent (above the node's own height) is treated as absent.
+function readFinalizedHeight(status) {
+  if (!status || status.finalized_height === undefined) return null;
+  const n = Number(status.finalized_height); if (!Number.isFinite(n) || n < 0) return null;
+  const h = Number(status.height); if (Number.isFinite(h) && n > h) return null;
+  return n;
+}
+
 function renderLiveView(status, blocks, baseUrl) {
   currentSource = isLocalNode(baseUrl) ? "local" : "live";
   const label = $("node-status");
@@ -985,7 +996,8 @@ function renderLiveView(status, blocks, baseUrl) {
   $("accounts-panel").hidden = true; $("stmt-panel").hidden = true;
   $("blocks-panel").hidden = false;
   const box = $("blocks"); box.replaceChildren(); box.append(sourceBadge());
-  for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block));
+  const finalizedHeight = readFinalizedHeight(status);
+  for (const block of blocks.slice().reverse().slice(0, PAGE)) box.append(apiBlockCard(block, finalizedHeight));
   $("btn-more").hidden = true;
   const txCount = blocks.reduce((n, b) => n + (b.transactions || []).length, 0);
   label.textContent = (currentSource === "local" ? T("LOCAL", "स्थानीय") : T("LIVE", "लाइव")) + T(" API · height ", " नोड API · ऊँचाई ") + status.height + " · " + txCount + T(" transactions loaded. Live data comes from the API; the read-only API does not give genesis balances/params, so the export-file verifier's verdict does not apply to this view.", " transactions loaded. Live data API से आया है; read-only API genesis balances/params नहीं देता, इसलिए इस view पर export-file verifier का verdict लागू नहीं है।");

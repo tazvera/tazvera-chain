@@ -39,7 +39,7 @@ global.window = { addEventListener() {}, matchMedia: () => ({ matches: false, ad
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const src = fs.readFileSync(path.join(__dirname, "script.src.js"), "utf8");
-const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, fetchLiveChain, assetRows };")(
+const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, apiBlockCard, fetchLiveChain, assetRows };")(
   global.document, global.window, global.localStorage, global.navigator);
 
 // v8.10: any directories given on the command line are checked too — CI passes the chains that
@@ -160,6 +160,21 @@ const report = (ok, label, detail) => {
         "asset_recovery.json: kinds 1 and 3, 64-hex id and doc_hash");
     }
   }
+
+  // Inclusion vs finality (QUALITY-GATES #72): an export file proves inclusion only, so its block cards
+  // say "Included" and never "Final"; a live block becomes "Final" only under a reported finalized height.
+  const plainCardText = JSON.stringify(api.blockCard(parsedAsset.blocks[1]).children);
+  assert(plainCardText.includes("Included") && !plainCardText.includes("Final"),
+    "export block card says Included, never Final");
+  const rawBlock = { height: "5", hash: "a".repeat(64), previous_hash: "", state_root: "", timestamp: "0", transactions: [] };
+  const includedText = JSON.stringify(api.apiBlockCard(rawBlock, 3).children);
+  const finalText = JSON.stringify(api.apiBlockCard(rawBlock, 5).children);
+  const noFinText = JSON.stringify(api.apiBlockCard(rawBlock, null).children);
+  assert(includedText.includes("Included") && !includedText.includes("Final"),
+    "live block above the finalized height says Included");
+  assert(finalText.includes("Final"), "live block at the finalized height says Final");
+  assert(noFinText.includes("Included") && !noFinText.includes("Final"),
+    "a node that reports no finality keeps every block Included");
 
   // A tampered copy must be refused — otherwise the page would bless anything.
   const base = JSON.parse(fs.readFileSync(path.join(__dirname, "demo_chain.json"), "utf8"));
