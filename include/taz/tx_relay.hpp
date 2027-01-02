@@ -30,6 +30,11 @@ public:
     bool send_cursor(std::string_view peer_id, Hash32& id) const;
     void mark_sent(std::string peer_id, const Hash32& id);
 private:
+    // One state object belongs to the whole node, and the node has more than one thread now: the core applies
+    // what peers send (remember), an outbound peer sends what the core applied (mark_sent, send_cursor,
+    // came_from). The lock guards the maps below and nothing else; no method calls another under it, and no
+    // caller holds anything else across it.
+    mutable std::mutex mutex_;
     std::set<Hash32> seen_;
     std::map<Hash32, std::set<std::string>> origins_;
     std::deque<Hash32> order_;

@@ -32,7 +32,10 @@ CoreRequestKind core_request_kind(const CoreRequest& request) noexcept {
         else if constexpr (std::is_same_v<T, CoreApplyBlocksRequest>) return CoreRequestKind::ApplyBlocks;
         else if constexpr (std::is_same_v<T, CoreConsensusInRequest>) return CoreRequestKind::ConsensusIn;
         else if constexpr (std::is_same_v<T, CoreConsensusOutboxRequest>) return CoreRequestKind::ConsensusOutbox;
-        else return CoreRequestKind::Finished;
+        else if constexpr (std::is_same_v<T, CoreFinishedRequest>) return CoreRequestKind::Finished;
+        else if constexpr (std::is_same_v<T, CoreOurTipRequest>) return CoreRequestKind::OurTip;
+        else if constexpr (std::is_same_v<T, CoreResolveForkRequest>) return CoreRequestKind::ResolveFork;
+        else return CoreRequestKind::ApplyTxRelay;
     }, request);
 }
 

@@ -21,12 +21,17 @@ std::uint32_t get_u32(std::string_view s, std::size_t p) {
            static_cast<std::uint32_t>(static_cast<unsigned char>(s[p + 3]));
 }
 }
-bool TxRelayState::was_seen(const Hash32& id) const { return seen_.count(id) != 0; }
+bool TxRelayState::was_seen(const Hash32& id) const {
+    std::lock_guard<std::mutex> guard(mutex_);
+    return seen_.count(id) != 0;
+}
 bool TxRelayState::came_from(const Hash32& id, std::string_view peer_id) const {
+    std::lock_guard<std::mutex> guard(mutex_);
     const auto it = origins_.find(id);
     return it != origins_.end() && it->second.count(std::string(peer_id)) != 0;
 }
 void TxRelayState::remember(const Hash32& id, std::string peer_id) {
+    std::lock_guard<std::mutex> guard(mutex_);
     if (seen_.insert(id).second) {
         order_.push_back(id);
         while (order_.size() > kTxRelayRememberedIds) {
@@ -49,12 +54,14 @@ void TxRelayState::remember(const Hash32& id, std::string peer_id) {
     }
 }
 bool TxRelayState::send_cursor(std::string_view peer_id, Hash32& id) const {
+    std::lock_guard<std::mutex> guard(mutex_);
     const auto it = send_cursors_.find(peer_id);
     if (it == send_cursors_.end()) return false;
     id = it->second;
     return true;
 }
 void TxRelayState::mark_sent(std::string peer_id, const Hash32& id) {
+    std::lock_guard<std::mutex> guard(mutex_);
     if (!send_cursors_.count(peer_id) && send_cursors_.size() >= kTxRelayMaxTrackedPeers)
         send_cursors_.erase(send_cursors_.begin());
     send_cursors_[std::move(peer_id)] = id;
