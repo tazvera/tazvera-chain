@@ -244,6 +244,14 @@ const report = (ok, label, detail) => {
       assert(v[fg] && v[bg] && ratio(v[fg], v[bg]) >= 4.5,
         name + " contrast " + fg + " on " + bg + " = " + (v[fg] && v[bg] ? ratio(v[fg], v[bg]).toFixed(2) : "missing"));
   }
+  // Language switch consistency: English default on both explorer pages, one shared localStorage key.
+  assert(/let LANG = "en"/.test(src), "the main page defaults to English");
+  assert(src.includes('localStorage.getItem("tz_lang")') && src.includes('localStorage.setItem("tz_lang"'),
+    "the main page remembers the language under tz_lang");
+  const testnetSrc = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  assert(testnetSrc.includes("localStorage.getItem('tz_lang')") && testnetSrc.includes("localStorage.setItem('tz_lang'"),
+    "the testnet page remembers the language under tz_lang");
+  assert(testnetSrc.includes('<html lang="en">'), "the testnet page defaults to English");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);

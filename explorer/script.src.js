@@ -837,7 +837,8 @@ $("stmt-form").addEventListener("submit", (ev) => { ev.preventDefault(); showSta
 $("btn-more").addEventListener("click", () => current && renderBlocks(current.chain, true));
 openChain($("demo-data").textContent, "demo");
 
-/* ---------- language switch: English is the default on every visit; the header buttons swap it ---------- */
+/* ---------- language switch: English is the default; the reader's choice is remembered in
+   localStorage under tz_lang (the same key testnet.html uses, so both pages stay in sync) ---------- */
 function applyLang() {
   const hi = LANG === "hi";
   document.documentElement.lang = hi ? "hi" : "en";
@@ -855,5 +856,7 @@ function applyLang() {
     if ($("stmt-out").lastChild) showStatement($("stmt-input").value);
   }
 }
-$("lang-en").addEventListener("click", () => { LANG = "en"; applyLang(); });
-$("lang-hi").addEventListener("click", () => { LANG = "hi"; applyLang(); });
+$("lang-en").addEventListener("click", () => { LANG = "en"; try { localStorage.setItem("tz_lang", "en"); } catch (e) {} applyLang(); });
+$("lang-hi").addEventListener("click", () => { LANG = "hi"; try { localStorage.setItem("tz_lang", "hi"); } catch (e) {} applyLang(); });
+try { if (localStorage.getItem("tz_lang") === "hi") LANG = "hi"; } catch (e) {}
+applyLang();
