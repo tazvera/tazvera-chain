@@ -309,6 +309,23 @@ const report = (ok, label, detail) => {
   assert(size <= BUDGET, "index.html is " + Math.round(size / 1024) + " KB, over the " + BUDGET / 1024 + " KB budget");
   const tSize = fs.statSync(path.join(__dirname, "testnet.html")).size;
   assert(tSize <= 200 * 1024, "testnet.html is " + Math.round(tSize / 1024) + " KB, over the 200 KB budget");
+  // Dead buttons (explorer pages): every button must do something — wired by id in the script,
+  // or acting as its form's submit button with the form wired. Empty handlers fail too.
+  for (const m of pageSrc.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert(src.includes('$("' + id + '")'), "button #" + id + " has no handler");
+    else if (/type="submit"/.test(m[0])) {
+      const form = [...pageSrc.slice(0, m.index).matchAll(/<form[^>]*id="([^"]+)"/g)].pop();
+      assert(form && src.includes('$("' + form[1] + '")'), "submit button has no wired form");
+    } else assert(false, "button without id or submit type");
+  }
+  for (const m of testnetHtml.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert((testnetHtml.match(new RegExp(id, "g")) || []).length >= 2, "testnet button #" + id + " has no handler");
+  }
+  for (const [name, text] of [["script.src.js", src], ["testnet.html", testnetHtml]])
+    assert(!/\(\s*\)\s*=>\s*\{\s*\}\s*\)/.test(text) && !/function\s*\(\s*\)\s*\{\s*\}\s*\)/.test(text),
+      name + " contains an empty handler");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
