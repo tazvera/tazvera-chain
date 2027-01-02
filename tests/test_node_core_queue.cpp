@@ -63,6 +63,10 @@ CoreRequestHandler echoing_handler() {
                 TxRelayStats relay_stats;
                 relay_stats.accepted = r.transactions.size();
                 r.reply.set_value(relay_stats);
+            } else if constexpr (std::is_same_v<T, CorePendingTxRequest>) {
+                std::vector<Transaction> pending;
+                pending.push_back(Transaction{});
+                r.reply.set_value(std::move(pending));
             } else {
                 r.reply.set_value();   // CoreFinishedRequest
             }
@@ -117,7 +121,7 @@ void test_full_queue_refuses() {
 }
 
 void test_every_request_round_trips_its_reply() {
-    CoreRequestQueue queue(11);
+    CoreRequestQueue queue(12);
 
     CoreHelloRequest hello;            auto hello_reply = hello.reply.get_future();
     CoreAdmitRequest admit;            admit.peer_id = "admit-me"; auto admit_reply = admit.reply.get_future();
@@ -130,6 +134,7 @@ void test_every_request_round_trips_its_reply() {
     CoreOurTipRequest tip;             auto tip_reply = tip.reply.get_future();
     CoreResolveForkRequest fork;       fork.payload = "their tip"; auto fork_reply = fork.reply.get_future();
     CoreApplyTxRelayRequest relay;     relay.transactions.push_back(Transaction{}); auto relay_reply = relay.reply.get_future();
+    CorePendingTxRequest pending;      auto pending_reply = pending.reply.get_future();
 
     CHECK(queue.post(std::move(hello)));
     CHECK(queue.post(std::move(admit)));
@@ -142,9 +147,10 @@ void test_every_request_round_trips_its_reply() {
     CHECK(queue.post(std::move(tip)));
     CHECK(queue.post(std::move(fork)));
     CHECK(queue.post(std::move(relay)));
+    CHECK(queue.post(std::move(pending)));
 
     std::size_t served = drain_core_requests(queue, echoing_handler(), in_ms(120));
-    CHECK(served == 11);
+    CHECK(served == 12);
 
     Hello hello_back = hello_reply.get();
     CHECK(hello_back.chain_id == "chain-from-core");
@@ -168,6 +174,8 @@ void test_every_request_round_trips_its_reply() {
     CHECK(tip_reply.get().height == 77);
     CHECK(fork_reply.get());
     CHECK(relay_reply.get().accepted == 1);
+    auto pending_back = pending_reply.get();
+    CHECK(pending_back.size() == 1);
 }
 
 void test_close_refuses_queued_and_wakes_waiters() {
@@ -216,6 +224,7 @@ void test_kind_covers_every_request() {
     CoreOurTipRequest tip;
     CoreResolveForkRequest fork;
     CoreApplyTxRelayRequest relay;
+    CorePendingTxRequest pending;
     CHECK(core_request_kind(CoreRequest{std::move(hello)}) == CoreRequestKind::Hello);
     CHECK(core_request_kind(CoreRequest{std::move(admit)}) == CoreRequestKind::Admit);
     CHECK(core_request_kind(CoreRequest{std::move(blocks)}) == CoreRequestKind::BlocksAfter);
@@ -226,6 +235,7 @@ void test_kind_covers_every_request() {
     CHECK(core_request_kind(CoreRequest{std::move(tip)}) == CoreRequestKind::OurTip);
     CHECK(core_request_kind(CoreRequest{std::move(fork)}) == CoreRequestKind::ResolveFork);
     CHECK(core_request_kind(CoreRequest{std::move(relay)}) == CoreRequestKind::ApplyTxRelay);
+    CHECK(core_request_kind(CoreRequest{std::move(pending)}) == CoreRequestKind::PendingTx);
 }
 
 void test_handler_may_take_other_locks() {

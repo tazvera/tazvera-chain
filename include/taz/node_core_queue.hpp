@@ -99,14 +99,18 @@ struct CoreApplyTxRelayRequest {          // apply_tx_relay(batch): a peer relay
     std::string peer_id;                  // hex address of the peer that sent them, empty when anonymous
     std::promise<TxRelayStats> reply;     // what the mempool made of them
 };
+struct CorePendingTxRequest {             // pending_txs(): the mempool's pending transactions, for the outbound relay
+    std::promise<std::vector<Transaction>> reply;   // a bounded copy; the pool lock is the core's, never a peer thread's
+};
 
 using CoreRequest = std::variant<CoreHelloRequest, CoreAdmitRequest, CoreBlocksAfterRequest,
                                  CoreApplyBlocksRequest, CoreConsensusInRequest,
                                  CoreConsensusOutboxRequest, CoreFinishedRequest,
-                                 CoreOurTipRequest, CoreResolveForkRequest, CoreApplyTxRelayRequest>;
+                                 CoreOurTipRequest, CoreResolveForkRequest, CoreApplyTxRelayRequest,
+                                 CorePendingTxRequest>;
 
 enum class CoreRequestKind { Hello, Admit, BlocksAfter, ApplyBlocks, ConsensusIn, ConsensusOutbox, Finished,
-                             OurTip, ResolveFork, ApplyTxRelay };
+                             OurTip, ResolveFork, ApplyTxRelay, PendingTx };
 CoreRequestKind core_request_kind(const CoreRequest& request) noexcept;
 
 // Serves one request: runs the core operation it asks for and fulfils its reply. The core supplies this; it may

@@ -798,8 +798,9 @@ int main(int argc, char** argv) {
             }
         }
         // The chain and the pool are shared with the API threads. The chain is written under chain_lock
-        // exclusively (the core thread, and the outbound exchange until it gets its own threads); every other
-        // reader takes it shared. Order everywhere: chain, then pool.
+        // exclusively — the core thread in serve mode (every peer exchange asks it), and the --peer mode
+        // exchange thread, which is that mode's only worker; every other reader takes it shared.
+        // Order everywhere: chain, then pool.
         std::shared_mutex chain_lock;
         std::mutex pool_lock;
         taz::Mempool pool;
@@ -1554,8 +1555,11 @@ int main(int argc, char** argv) {
             // Poll gossip: without threads this node cannot be pushed to, so it pulls. Connect, sync, close,
             // wait, repeat. It is not gossip in the academic sense and it does not scale, but it means a new
             // block reaches the other node without anyone typing a command — which is the point.
-            // The loop runs on a thread of its own: the core thread never touches a socket. Until step 4 gives
-            // outbound its own peer threads, this stopgap thread runs the exchange the way it always did.
+            // --peer mode is a sync client, not a serving node: it has no listener, no accept thread, and no
+            // consensus, so there is no core thread here for a socket to touch. The loop is this node's one
+            // worker and runs the exchange inline on its own thread — handle_peer, the path the serving node's
+            // peer threads replaced with queue-based exchanges. Its locks are held for the chain work only,
+            // never across a network wait.
             std::uint64_t round = 0, failures = 0;
             if (!tls_enabled && peer_address.compare(0, 4, "127.") != 0)
                 std::cerr << "taznode: warning: connecting to " << peer_address << ":" << port << "; the connection is plaintext, "
@@ -1638,6 +1642,7 @@ int main(int argc, char** argv) {
             using taz::CoreOurTipRequest;
             using taz::CoreResolveForkRequest;
             using taz::CoreApplyTxRelayRequest;
+            using taz::CorePendingTxRequest;
             taz::Listener listener;
             if (!taz::listen_on(listen_on_address, port, listener, &net_err, consensus ? 16 : 4, consensus != nullptr)) {
                 std::cerr << "taznode: " << net_err << "\n";
@@ -1681,11 +1686,10 @@ int main(int argc, char** argv) {
             //
             // The core thread (this one) runs the consensus tick, block production, and every piece of chain
             // work; it never touches a socket. The accept thread takes the listening socket and hands each
-            // connection to a peer thread, capped at sixteen. A peer thread does the wire for one connection
-            // and asks the core for every piece of chain work through the bounded request queue; the core
-            // drains that queue until the next timer. Until step 4 gives outbound its own threads, the
-            // consensus dials run on a stopgap outbound thread that does the chain work inline, the way the
-            // core always did.
+            // connection to an inbound peer thread, capped at sixteen. Each configured validator gets an
+            // outbound peer thread of its own. A peer thread does the wire for one connection — inbound or
+            // dialled — and asks the core for every piece of chain work through the bounded request queue;
+            // the core drains that queue until the next timer.
             std::atomic<std::uint64_t> served_count{0};
             std::atomic<bool> stop_requested{false};
             // One peer thread per connection, capped at sixteen: the slots are the cap, and each one is joined
@@ -1940,20 +1944,31 @@ int main(int argc, char** argv) {
                         std::cout << "taznode: fork at height " << new_height << " resolved: " << fork.reason
                                   << ", took the peer's chain (tip " << taz::to_hex(new_tip) << ")\n";
                         r.reply.set_value(true);
-                    } else {   // CoreApplyTxRelayRequest
+                    } else if constexpr (std::is_same_v<T, CoreApplyTxRelayRequest>) {
                         taz::TxRelayStats relay_stats;
                         apply_tx_relay_batch(chain, pool, chain_lock, pool_lock, tx_relay_state, r.peer_id,
                                              r.transactions, relay_stats);
                         r.reply.set_value(relay_stats);
+                    } else {   // CorePendingTxRequest
+                        // The outbound relay's pool read: a bounded copy under the pool lock, which belongs to
+                        // the core and the API — a peer thread never takes it. The copy goes out on the wire
+                        // from the outbound peer thread that asked for it.
+                        std::vector<taz::Transaction> pending;
+                        {
+                            std::lock_guard<std::mutex> guard(pool_lock);
+                            pending = pool.get_pending(pool.size());
+                        }
+                        r.reply.set_value(std::move(pending));
                     }
                 }, request);
             };
 
-            // ---- one inbound connection, on its own thread: the wire, and requests to the core ----
-            // The exchange below is the inbound half of handle_peer with every piece of chain work replaced by
-            // a request. The order of messages, the decisions, and every log line are the ones the
+            // ---- one connection, on its own thread: the wire, and requests to the core ----
+            // The exchange below is handle_peer with every piece of chain work replaced by a request, inbound
+            // and outbound alike. The order of messages, the decisions, and every log line are the ones the
             // single-threaded node made. Each socket operation keeps its deadline; a request the shutdown
-            // refused ends the exchange rather than hanging it.
+            // refused ends the exchange rather than hanging it. we_speak_first says which side of the
+            // handshake this node is: the connector (it dialled) or the accepter (it was dialled).
             auto send_sync_blocks = [&](taz::Transport& sock, std::uint64_t from_height, std::uint64_t announced) -> bool {
                 if (from_height > announced) {
                     std::cerr << "taznode: the peer's height (" << from_height
@@ -2013,7 +2028,8 @@ int main(int argc, char** argv) {
                 if (!await_reply(apply_future, applied)) return false;
                 return read_ok && applied;
             };
-            auto run_inbound_exchange = [&](taz::Transport& sock, const std::string& peer_id, taz::Deadline auth_deadline) -> bool {
+            auto run_peer_exchange = [&](taz::Transport& sock, const std::string& peer_id, taz::Deadline auth_deadline,
+                                         bool we_speak_first) -> bool {
                 std::string err;   // this thread's own error string: net_err belongs to the core and the outbound thread
                 // hello(): the hello this node sends a fresh peer; the core builds it from the chain.
                 CoreHelloRequest hello_request;
@@ -2026,7 +2042,6 @@ int main(int argc, char** argv) {
                 taz::PubKey peer_key{};
                 bool peer_key_proven = false;
                 bool consensus_peer = false;
-                const bool we_speak_first = false;   // an inbound peer is accepted, never dialled
                 if (require_identity) {
                     if (!taz::exchange_authenticated_hello(sock, ours, identity_sk, theirs, we_speak_first, &err, auth_deadline)) {
                         std::cerr << "taznode: authenticated handshake refused: " << err << "\n";
@@ -2123,40 +2138,87 @@ int main(int argc, char** argv) {
                     if (allowed_peers.find(peer_address) == allowed_peers.end()) {
                         const std::string reason = "peer address " + peer_address + " is not in the peer allowlist";
                         std::cerr << "taznode: peer refused: " << reason << "\n";
-                        (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &err, auth_deadline);
+                        if (!we_speak_first) {
+                            (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &err, auth_deadline);
+                        } else {
+                            std::uint8_t refusal_type = 0;
+                            std::string refusal_payload;
+                            if (taz::recv_message(sock, refusal_type, refusal_payload, &err, auth_deadline) &&
+                                refusal_type == taz::kMsgNoBlock)
+                                std::cerr << "taznode: remote peer refused: " << refusal_payload << "\n";
+                        }
                         return false;
                     }
                 }
-                // admit(peer identity): the sync budgets are the core's. Anonymous peers are not budgeted, as before.
-                if (!authenticated_peer_id.empty()) {
-                    CoreAdmitRequest admit;
-                    admit.peer = peer_key;
-                    admit.peer_id = authenticated_peer_id;
-                    auto admit_future = admit.reply.get_future();
-                    if (!core_queue.post(std::move(admit))) { std::cerr << kQueueFull; return false; }
-                    taz::CoreAdmitResult admitted;
-                    if (!await_reply(admit_future, admitted)) return false;
-                    consensus_peer = admitted.consensus_peer;
-                    if (!admitted.admitted) {
-                        (void)taz::send_message(sock, taz::kMsgNoBlock, admitted.reason, &err, auth_deadline);
+                if (!we_speak_first) {
+                    // admit(peer identity): the sync budgets are the core's, and only the accepter consults them —
+                    // a dial never spends the dialler's own budget, as before. Anonymous peers are not budgeted.
+                    if (!authenticated_peer_id.empty()) {
+                        CoreAdmitRequest admit;
+                        admit.peer = peer_key;
+                        admit.peer_id = authenticated_peer_id;
+                        auto admit_future = admit.reply.get_future();
+                        if (!core_queue.post(std::move(admit))) { std::cerr << kQueueFull; return false; }
+                        taz::CoreAdmitResult admitted;
+                        if (!await_reply(admit_future, admitted)) return false;
+                        consensus_peer = admitted.consensus_peer;
+                        if (!admitted.admitted) {
+                            (void)taz::send_message(sock, taz::kMsgNoBlock, admitted.reason, &err, auth_deadline);
+                            return false;
+                        }
+                    }
+                } else {
+                    // The connector asks the same pure question the old exchange asked inline: is the proved key
+                    // one of the chain's validators? The validator set is fixed at start, so this read needs no
+                    // lock and no round trip. The sync budgets are the accepter's concern: a dial spends none.
+                    consensus_peer = peer_key_proven && consensus && consensus->is_validator(peer_key);
+                }
+                // A refusal must be visible to the other side. The accepter confirms; the connector waits for
+                // that confirmation, exactly as the single-threaded exchange did.
+                if (!we_speak_first) {
+                    if (!taz::send_message(sock, taz::kMsgAccept, {}, &err, auth_deadline)) {
+                        std::cerr << "taznode: " << err << "\n";
                         return false;
                     }
-                }
-                // A refusal must be visible to the other side; an inbound peer is the accepter, so it confirms.
-                if (!taz::send_message(sock, taz::kMsgAccept, {}, &err, auth_deadline)) {
-                    std::cerr << "taznode: " << err << "\n";
-                    return false;
+                } else {
+                    std::uint8_t accept_type = 0;
+                    std::string accept_payload;
+                    if (!taz::recv_message(sock, accept_type, accept_payload, &err, auth_deadline)) {
+                        std::cerr << "taznode: the peer did not confirm the connection: " << err << "\n";
+                        return false;
+                    }
+                    if (accept_type != taz::kMsgAccept) {
+                        if (accept_type == taz::kMsgNoBlock && !accept_payload.empty())
+                            std::cerr << "taznode: the peer refused the connection: " << accept_payload << "\n";
+                        else
+                            std::cerr << "taznode: the peer did not confirm the connection\n";
+                        return false;
+                    }
                 }
                 std::cout << "taznode: peer accepted chain_id=" << theirs.chain_id
                           << " protocol=" << theirs.protocol_version
                           << " height=" << theirs.best_height
                           << " genesis=" << taz::to_hex(theirs.genesis_commitment) << "\n";
-                // The consensus exchange and the inbound relay, after the sync decision below.
+                // The transaction relay and the consensus exchange, after the sync decision below.
                 auto relay_and_consensus = [&]() -> bool {
-                    // The inbound relay: read the batch off the wire (the network unit), then let the core put
-                    // it into the mempool (the chain work). A message that is not a relay batch, or a peer that
-                    // timed out or closed, is ignored exactly as receive_tx_relay_batch always ignored it.
-                    {
+                    if (we_speak_first) {
+                        // The outbound relay: the core copies the pending transactions (the pool lock is the
+                        // core's), and this thread puts them on the wire. A failure defers the relay to a later
+                        // exchange, exactly as before — it is not a failed exchange.
+                        CorePendingTxRequest pending;
+                        auto pending_future = pending.reply.get_future();
+                        if (!core_queue.post(std::move(pending))) { std::cerr << kQueueFull; return false; }
+                        std::vector<taz::Transaction> pending_txs;
+                        if (!await_reply(pending_future, pending_txs)) return false;
+                        const std::string relay_peer_id = authenticated_peer_id.empty() ? peer_id : authenticated_peer_id;
+                        if (!taz::send_tx_relay_batch(sock, pending_txs, tx_relay_state, relay_peer_id, &err)) {
+                            std::cerr << "taznode: transaction relay deferred: " << err << "\n";
+                            return true;
+                        }
+                    } else {
+                        // The inbound relay: read the batch off the wire (the network unit), then let the core put
+                        // it into the mempool (the chain work). A message that is not a relay batch, or a peer that
+                        // timed out or closed, is ignored exactly as receive_tx_relay_batch always ignored it.
                         std::vector<taz::Transaction> transactions;
                         std::size_t rejected = 0;
                         const taz::TxRelayReadResult read = taz::read_tx_relay_batch(sock, transactions, rejected, &err);
@@ -2178,6 +2240,7 @@ int main(int argc, char** argv) {
                         }
                     }
                     // The consensus exchange, after sync and relay: only between two validators that proved keys.
+                    // The connector sends what it has first; the accepter receives first.
                     if (!consensus_peer) return true;
                     const taz::Deadline phase_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
                     auto receive_all = [&]() -> bool {
@@ -2220,7 +2283,7 @@ int main(int argc, char** argv) {
                         }
                         return true;
                     };
-                    return receive_all() && send_all();
+                    return we_speak_first ? (send_all() && receive_all()) : (receive_all() && send_all());
                 };
                 // The sync decision, on the snapshot of the hello we sent: both sides saw the same two hellos,
                 // so the direction is symmetric and nobody waits for data the other decided not to send.
@@ -2316,12 +2379,12 @@ int main(int argc, char** argv) {
                             std::cerr << "taznode: TLS peer refused: " << tls_err << "\n";
                         } else {
                             taz::TlsTransport transport(peer, std::move(context), std::move(connection));
-                            peer_ok = run_inbound_exchange(transport, peer_ipv4, auth_deadline);
+                            peer_ok = run_peer_exchange(transport, peer_ipv4, auth_deadline, false);
                         }
                     }
                 } else {
                     taz::PlainTransport transport(peer);
-                    peer_ok = run_inbound_exchange(transport, peer_ipv4, auth_deadline);
+                    peer_ok = run_peer_exchange(transport, peer_ipv4, auth_deadline, false);
                 }
                 // finished(ok): the core counts it, records it against the IP, and answers the exchange. The
                 // peer thread waits for that reply so the count lands before the slot frees.
@@ -2394,36 +2457,42 @@ int main(int argc, char** argv) {
                 }
             });
 
-            // The consensus dials: every configured validator is dialled about five times a second. Until step
-            // 4 gives outbound its own peer threads, this stopgap thread runs the exchange the way the core
-            // always did, inline; the core thread itself never touches a socket.
-            std::thread dial_thread;
-            bool dial_started = false;
+            // The consensus dials: one outbound peer thread per configured validator. Each thread owns the wire
+            // to its validator: dial it when its turn comes (200 ms after a good exchange, 1 s after a bad one,
+            // as the single dial loop did), run the exchange through the core request queue, and touch neither
+            // the chain nor the consensus directly. The per-dial tick the single-threaded loop made is the core
+            // job now: the core ticks every 50 ms, and a message's effect — and the drive that follows it —
+            // happens inside its handler. A dial is not a served peer and a failed dial does not touch the
+            // exit code, counted exactly as before; a refused connect stays as quiet as it always was.
+            std::vector<std::thread> outbound_peer_threads;
             if (consensus && !consensus_dial.empty()) {
-                dial_started = true;
-                dial_thread = std::thread([&] {
-                    std::vector<std::chrono::steady_clock::time_point> next_dial(consensus_dial.size(), std::chrono::steady_clock::now());
-                    while (!stop_requested) {
-                        bool dialed = false;
-                        for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
-                            if (std::chrono::steady_clock::now() < next_dial[d]) continue;
+                outbound_peer_threads.reserve(consensus_dial.size());
+                for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
+                    outbound_peer_threads.emplace_back([&, d] {
+                        auto next_dial = std::chrono::steady_clock::now();
+                        while (!stop_requested) {
+                            const auto now = std::chrono::steady_clock::now();
+                            if (now < next_dial) {
+                                // A short nap rather than one long sleep: shutdown is noticed within 50 ms,
+                                // the same floor the single dial loop polled at.
+                                const std::chrono::steady_clock::duration nap = next_dial - now;
+                                std::this_thread::sleep_for(nap < std::chrono::milliseconds(50)
+                                                                ? nap : std::chrono::milliseconds(50));
+                                continue;
+                            }
                             taz::Socket socket;
                             std::string dial_err;
                             bool dial_ok = false;
                             if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
                                 taz::PlainTransport transport(socket);
-                                dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + std::chrono::seconds(3), consensus_dial[d].first);
+                                dial_ok = run_peer_exchange(transport, consensus_dial[d].first,
+                                                            std::chrono::steady_clock::now() + std::chrono::seconds(3),
+                                                            true);
                             }
-                            next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
-                            {
-                                std::unique_lock<std::shared_mutex> writing(chain_lock);
-                                consensus->tick(consensus_clock());
-                            }
-                            dialed = true;
+                            next_dial = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
                         }
-                        if (!dialed) std::this_thread::sleep_for(std::chrono::milliseconds(50));
-                    }
-                });
+                    });
+                }
             }
             // The core thread: drain the request queue until the next timer, then run that timer's work. It
             // never touches a socket. A node with no timers still polls the queue at a short floor, so the core
@@ -2535,7 +2604,10 @@ int main(int argc, char** argv) {
                 for (auto& slot : peer_slots)
                     if (slot.thread.joinable()) slot.thread.join();
             }
-            if (dial_started) dial_thread.join();
+            // The outbound threads are next: the queue is already closed, so a thread waiting on a reply is
+            // refused and ends, and one waiting for its dial time wakes within 50 ms to see the stop.
+            for (std::thread& thread : outbound_peer_threads)
+                if (thread.joinable()) thread.join();
         }
         if (serve_api) api.stop();
         taz::net_cleanup();
