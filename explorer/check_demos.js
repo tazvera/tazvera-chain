@@ -252,6 +252,22 @@ const report = (ok, label, detail) => {
   assert(testnetSrc.includes("localStorage.getItem('tz_lang')") && testnetSrc.includes("localStorage.setItem('tz_lang'"),
     "the testnet page remembers the language under tz_lang");
   assert(testnetSrc.includes('<html lang="en">'), "the testnet page defaults to English");
+  // Icons (site/icons rule): every SVG path in the explorer pages must come from the brand mark
+  // (explorer/logo.svg, or the mark as rendered in the page) or from site/icons Material Symbols.
+  const allowed = new Set();
+  const iconDir = path.join(__dirname, "..", "site", "icons");
+  const iconFiles = ["logo.svg", ...fs.readdirSync(iconDir).filter((f) => f.endsWith(".svg"))]
+    .map((f) => path.join(__dirname, f.startsWith("logo") ? f : path.join("..", "site", "icons", f)));
+  for (const f of iconFiles)
+    for (const m of fs.readFileSync(f, "utf8").matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  const builtHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const mark = builtHtml.match(/<svg class="mark"[\s\S]*?<\/svg>/);
+  if (mark) for (const m of mark[0].matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  const brandMark = testnetSrc.match(/<svg[^>]*aria-label="Tazvera"[\s\S]*?<\/svg>/);   // the brand logo, not an icon
+  if (brandMark) for (const m of brandMark[0].matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  for (const [name, htmlText] of [["index.html", builtHtml], ["testnet.html", testnetSrc]])
+    for (const m of htmlText.matchAll(/<path\b[^>]*\bd="([^"]+)"/g))
+      assert(allowed.has(m[1]), name + ": SVG path is not from site/icons or the brand mark");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
