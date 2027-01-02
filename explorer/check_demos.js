@@ -293,6 +293,22 @@ const report = (ok, label, detail) => {
       }
     }
   }
+  // Page weight and offline: the built page must make no external request and stay under a size
+  // budget; every referenced local font must ship. (The embedded demo chains are most of the size.)
+  for (const m of builtHtml.matchAll(/<(?:script|img|source|iframe|video|audio)\b[^>]*\bsrc\s*=\s*["'](https?:|\/\/)[^"']*/gi))
+    assert(false, "external request in index.html: " + m[0].slice(0, 60));
+  for (const m of builtHtml.matchAll(/<link\b[^>]*\bhref\s*=\s*["'](https?:|\/\/)[^"']*/gi))
+    assert(false, "external resource link in index.html: " + m[0].slice(0, 60));
+  const inlineCss = (builtHtml.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  assert(!/@import/i.test(inlineCss), "no @import in the page CSS");
+  for (const m of inlineCss.matchAll(/url\(\s*['"]?\s*(?:https?:|\/\/)/gi)) assert(false, "external url() in the page CSS");
+  for (const m of inlineCss.matchAll(/url\(\s*['"]?fonts\/([^'")]+)/gi))
+    assert(fs.existsSync(path.join(__dirname, "fonts", m[1].trim())), "referenced font file ships: " + m[1]);
+  const BUDGET = 512 * 1024;
+  const size = fs.statSync(path.join(__dirname, "index.html")).size;
+  assert(size <= BUDGET, "index.html is " + Math.round(size / 1024) + " KB, over the " + BUDGET / 1024 + " KB budget");
+  const tSize = fs.statSync(path.join(__dirname, "testnet.html")).size;
+  assert(tSize <= 200 * 1024, "testnet.html is " + Math.round(tSize / 1024) + " KB, over the 200 KB budget");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
