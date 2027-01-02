@@ -1,0 +1,341 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 14 of 100: the API · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-13-the-node.html">Tazvera Chain — architecture, part 13 of 100: the node</a><a href="architecture-14-the-api.html" aria-current="page">Tazvera Chain — architecture, part 14 of 100: the API</a><a href="architecture-15-mempool-and-relay.html">Tazvera Chain — architecture, part 15 of 100: the mempool and transaction relay</a><a href="architecture-16-the-explorer-mirror.html">Tazvera Chain — architecture, part 16 of 100: the explorer mirror</a><a href="architecture-17-export-and-demo-chains.html">Tazvera Chain — architecture, part 17 of 100: export and the demo chains</a><a href="architecture-18-the-sites.html">Tazvera Chain — architecture, part 18 of 100: the sites</a><a href="architecture-19-the-brand-system.html">Tazvera Chain — architecture, part 19 of 100: the brand system</a><a href="architecture-20-handshake-and-identity.html">Tazvera Chain — architecture, part 20 of 100: the handshake and peer identity</a><a href="architecture-21-peer-limits.html">Tazvera Chain — architecture, part 21 of 100: peer limits and rate limiting</a><a href="architecture-22-tls-transport.html">Tazvera Chain — architecture, part 22 of 100: the TLS transport</a><a href="architecture-23-the-test-suite.html">Tazvera Chain — architecture, part 23 of 100: the test suite</a><a href="architecture-24-build-and-ci.html">Tazvera Chain — architecture, part 24 of 100: the build and CI</a><a href="architecture-25-guardian-recovery.html">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a></aside><article><h1 id="tazvera-chain-architecture-part-14-of-100-the-api">Tazvera Chain — architecture, part 14 of 100: the API</h1>
+<p>This is the fourteenth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Part 13 is the node program that starts this server; part 2 the transaction it accepts;
+part 3 the state the reads answer from. This part is the room called "the API".</p>
+<h2 id="one-small-server-one-write">One small server, one write</h2>
+<p>The HTTP API is <code>src/api.cpp</code> (774 lines) behind <code>include/taz/api.hpp</code> (54 lines), plus the
+JSON-RPC bridge in <code>src/rpc.cpp</code> (400 lines). It binds only to 127.0.0.1, serves one request
+per connection, and has exactly one write: <code>POST /tx</code>. Everything else is a read over the
+verified chain. The server is read-only unless it is started with a <code>Mempool</code> — that is the
+single switch that turns <code>POST /tx</code> on.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/api.hpp</code></td>
+<td>54</td>
+<td><code>ApiServer</code>, the start overloads, the POST/limits constants</td>
+</tr>
+<tr>
+<td><code>src/api.cpp</code></td>
+<td>774</td>
+<td>the HTTP server: parsing, read endpoints, <code>POST /tx</code>, CORS, deadlines</td>
+</tr>
+<tr>
+<td><code>src/rpc.cpp</code></td>
+<td>400</td>
+<td>the JSON-RPC 2.0 bridge on <code>POST /rpc</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="files-and-constants">Files and constants</h2>
+<p>Every limit is a named constant, not a magic number:</p>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kApiMaxTxBodyBytes</code></td>
+<td>8 × 1024</td>
+<td>the largest <code>POST /tx</code> body; the largest legal transaction (a guardian list of 64) is about 4 KiB as JSON</td>
+</tr>
+<tr>
+<td><code>kApiMaxPending</code></td>
+<td>1000</td>
+<td>what a caller should give the API's Mempool in all</td>
+</tr>
+<tr>
+<td><code>kApiMaxPendingPerSender</code></td>
+<td>16</td>
+<td>…and this many from one sender (Mempool's own defaults, 10 000 / 64, are for a block-producing node)</td>
+</tr>
+<tr>
+<td><code>kMaxRequestLine</code></td>
+<td>8 × 1024</td>
+<td>the request line cap</td>
+</tr>
+<tr>
+<td><code>kMaxHeaderBytes</code></td>
+<td>8 × 1024</td>
+<td>the header block cap</td>
+</tr>
+<tr>
+<td><code>kRequestTimeout</code></td>
+<td>10 s</td>
+<td>the per-request deadline</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-endpoints">The endpoints</h2>
+<table>
+<thead>
+<tr>
+<th>Method and path</th>
+<th>Answers</th>
+<th>Notes</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GET /chain</code></td>
+<td>the whole chain as JSON</td>
+<td>same format as the export file</td>
+</tr>
+<tr>
+<td><code>GET /status</code></td>
+<td><code>chain_id</code>, <code>protocol_version</code>, <code>height</code>, <code>genesis</code></td>
+<td>nothing here is a number of its own: large numbers are strings, as in <code>/balance</code></td>
+</tr>
+<tr>
+<td><code>GET /block/&lt;height&gt;</code></td>
+<td>one block</td>
+<td>height must be a decimal integer, else 400; unknown height 404</td>
+</tr>
+<tr>
+<td><code>GET /balance/&lt;address&gt;</code></td>
+<td>an account</td>
+<td>address must be exactly 40 hex, else 400</td>
+</tr>
+<tr>
+<td><code>GET /assets</code></td>
+<td>the asset registry</td>
+<td>query parameters: <code>after</code> (one 64-hex asset id), <code>limit</code> (integer 1..100, supplied once); unknown or empty parameters are 400</td>
+</tr>
+<tr>
+<td><code>GET /assets/&lt;id&gt;</code></td>
+<td>one asset record</td>
+<td>id must be exactly 64 hex; unknown asset 404</td>
+</tr>
+<tr>
+<td><code>GET /pending/&lt;address&gt;</code></td>
+<td>a sender's pending transactions</td>
+<td>read-only pool view; <code>POST</code> on it is 405 "Only GET is allowed on /pending"</td>
+</tr>
+<tr>
+<td><code>POST /tx</code></td>
+<td>accept one signed transaction</td>
+<td>the only write; see below</td>
+</tr>
+<tr>
+<td><code>POST /rpc</code></td>
+<td>the JSON-RPC 2.0 bridge</td>
+<td>its reads work without a pool; see below</td>
+</tr>
+</tbody>
+</table>
+<p>Anything else is <code>404 Not Found</code> with the sentence "endpoint was not found". Method errors
+carry their own sentences: "Only GET is allowed here; the one write is <code>POST /tx</code>".</p>
+<h2 id="the-one-write-post-tx">The one write: POST /tx</h2>
+<p>One transaction per request. The refusal list is spelled out in code, each with a status and a
+sentence — nothing is a bare status code:</p>
+<table>
+<thead>
+<tr>
+<th>Condition</th>
+<th>Response</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Transfer-Encoding</code> instead of <code>Content-Length</code></td>
+<td>400 "Transfer-Encoding is not accepted; send the body with a Content-Length"</td>
+</tr>
+<tr>
+<td>no <code>Content-Length</code></td>
+<td>411 "Length Required"</td>
+</tr>
+<tr>
+<td>more than one <code>Content-Length</code> header</td>
+<td>400</td>
+</tr>
+<tr>
+<td><code>Content-Length</code> not a whole number</td>
+<td>400</td>
+</tr>
+<tr>
+<td>body larger than <code>kApiMaxTxBodyBytes</code></td>
+<td>413 "the body is larger than N bytes"</td>
+</tr>
+<tr>
+<td>empty body</td>
+<td>400 "the body is empty"</td>
+</tr>
+<tr>
+<td><code>Content-Type</code> not <code>application/json</code></td>
+<td>415 "Unsupported Media Type"</td>
+</tr>
+<tr>
+<td>body is not a valid transaction</td>
+<td>400 "the body is not a valid transaction: <why>" (the parser's own sentence, part 2)</td>
+</tr>
+<tr>
+<td>already in the pool</td>
+<td>409 "Conflict" (the duplicate sentence)</td>
+</tr>
+<tr>
+<td>pool full</td>
+<td>503 "Service Unavailable"</td>
+</tr>
+<tr>
+<td>accepted</td>
+<td><strong>202 Accepted</strong> with <code>{"accepted":true,"txid":"…","pending":N}</code></td>
+</tr>
+</tbody>
+</table>
+<p>The acceptance path is <code>pool.submit(tx, chain.state(), chain.height(), &amp;why, &amp;reject)</code>; the
+server takes the chain shared for the check, then the pool mutex — always in that order.</p>
+<h2 id="browser-origins">Browser origins</h2>
+<p>A page from another origin must not drive the node through the user's browser. By default no
+<code>Origin</code> is allowed; the node flag <code>--api-allow-origin &lt;origin&gt;</code> (repeatable) adds exact
+matches, compared with <code>ascii_iequals</code>. The same rule covers <code>POST /rpc</code>. Preflight and
+cross-origin writes without an allowlisted origin are refused.</p>
+<h2 id="deadlines-and-draining">Deadlines and draining</h2>
+<p>Every read has a deadline: the request line and headers must arrive within <code>kRequestTimeout</code>
+(10 s) and stay under 8 KiB each. An oversized request line is drained (bounded: 64 KiB within
+1 s) so the client can read the error; unread bodies are drained quietly (<code>drain_quiet</code>)
+before the connection closes. Responses are one per connection: some are <code>204 No Content</code>
+(observations the caller did not ask to read), and every error names itself in a sentence.</p>
+<h2 id="the-json-rpc-20-bridge">The JSON-RPC 2.0 bridge</h2>
+<p><code>POST /rpc</code> speaks JSON-RPC 2.0 with the standard error codes (<code>-32700</code> parse, <code>-32600</code>
+invalid request, <code>-32601</code> method not found, <code>-32602</code> invalid params) and five methods:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>What it does</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eth_chainId</code></td>
+<td>the chain id, hex-encoded</td>
+</tr>
+<tr>
+<td><code>eth_blockNumber</code></td>
+<td>the current height</td>
+</tr>
+<tr>
+<td><code>eth_getBalance</code></td>
+<td>an account balance (<code>params: [address, "latest"]</code>)</td>
+</tr>
+<tr>
+<td><code>eth_sendRawTransaction</code></td>
+<td>accept a signed transaction into the pool (same refusals as <code>POST /tx</code>)</td>
+</tr>
+<tr>
+<td><code>taz_sendTransaction</code></td>
+<td>the chain's own signed-transaction method</td>
+</tr>
+</tbody>
+</table>
+<p>This is the narrow compatibility bridge described in <code>docs/API.md</code> and
+<code>docs/OPEN-DECISIONS.md</code>: reads plus the chain's own signed submission; it is not a general
+EVM surface, and EVM-format transactions are refused by the parser (part 2).</p>
+<h2 id="locking">Locking</h2>
+<p><code>ApiServer::start</code> has four overloads: read-only, read-only with allowed origins, with a
+<code>Mempool</code>, and with an explicit <code>ApiLocks</code> pair for a node that appends blocks while the API
+runs. The caller owns both locks and must hold <code>chain</code> exclusively while changing the chain
+and <code>pool</code> while changing the pool; the API takes <code>chain</code> shared for every read and for
+<code>POST /tx</code>'s check, then <code>pool</code>. Always in that order.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_api.cpp</code></td>
+<td>server start/stop, read endpoints, refusals</td>
+</tr>
+<tr>
+<td><code>tests/test_api_chain_info.cpp</code></td>
+<td><code>/chain</code> and <code>/status</code> shapes</td>
+</tr>
+<tr>
+<td><code>tests/test_api_pending.cpp</code></td>
+<td><code>/pending/&lt;address&gt;</code></td>
+</tr>
+<tr>
+<td><code>tests/test_api_post_tx.cpp</code></td>
+<td>every <code>POST /tx</code> refusal and the 202 acceptance</td>
+</tr>
+<tr>
+<td><code>tests/test_api_rpc.cpp</code></td>
+<td>the JSON-RPC methods and error codes</td>
+</tr>
+<tr>
+<td><code>tests/test_node_serve_api_tx.cpp</code></td>
+<td>the whole path over a real running node (part 13)</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Loopback only.</strong> The server binds 127.0.0.1; there is no flag to expose it. Remote access
+  is a peer connection (part 11), not an HTTP one.</li>
+<li><strong>No transport security on the API.</strong> TLS exists for peer connections (part 22); the HTTP
+  API is plaintext on loopback, guarded by the origin allowlist instead of by TLS.</li>
+<li><strong>One request per connection.</strong> There is no keep-alive and no pipelining; a client that
+  wants ten reads opens ten connections.</li>
+<li><strong>The API never sees private keys.</strong> <code>POST /tx</code> takes an already-signed transaction; the
+  signing paths live in the node's one-shot modes (part 13) and in the wallet.</li>
+<li><strong><code>/status</code> has no finality field.</strong> The explorer treats every block as merely included
+  (part 16); when the node learns to report finality, this part and part 7 change together.</li>
+</ul>
+<p>The endpoints, limits, status codes and sentences above are taken from <code>src/api.cpp</code>,
+<code>include/taz/api.hpp</code>, <code>src/rpc.cpp</code>, <code>docs/API.md</code> and the six test files at this commit.
+Anything not exercised by the named tests is marked not verified rather than assumed.</p></article></div></body></html>
