@@ -39,7 +39,7 @@ global.window = { addEventListener() {}, matchMedia: () => ({ matches: false, ad
 global.localStorage = { getItem: () => null, setItem() {}, removeItem() {} };
 
 const src = fs.readFileSync(path.join(__dirname, "script.src.js"), "utf8");
-const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, fetchLiveChain, assetRows };")(
+const api = new Function("document", "window", "localStorage", "navigator", src + "\n;return { parseChain, verifyChain, blockCard, apiBlockCard, fetchLiveChain, assetRows };")(
   global.document, global.window, global.localStorage, global.navigator);
 
 // v8.10: any directories given on the command line are checked too — CI passes the chains that
@@ -161,6 +161,21 @@ const report = (ok, label, detail) => {
     }
   }
 
+  // Inclusion vs finality (QUALITY-GATES #72): an export file proves inclusion only, so its block cards
+  // say "Included" and never "Final"; a live block becomes "Final" only under a reported finalized height.
+  const plainCardText = JSON.stringify(api.blockCard(parsedAsset.blocks[1]).children);
+  assert(plainCardText.includes("Included") && !plainCardText.includes("Final"),
+    "export block card says Included, never Final");
+  const rawBlock = { height: "5", hash: "a".repeat(64), previous_hash: "", state_root: "", timestamp: "0", transactions: [] };
+  const includedText = JSON.stringify(api.apiBlockCard(rawBlock, 3).children);
+  const finalText = JSON.stringify(api.apiBlockCard(rawBlock, 5).children);
+  const noFinText = JSON.stringify(api.apiBlockCard(rawBlock, null).children);
+  assert(includedText.includes("Included") && !includedText.includes("Final"),
+    "live block above the finalized height says Included");
+  assert(finalText.includes("Final"), "live block at the finalized height says Final");
+  assert(noFinText.includes("Included") && !noFinText.includes("Final"),
+    "a node that reports no finality keeps every block Included");
+
   // A tampered copy must be refused — otherwise the page would bless anything.
   const base = JSON.parse(fs.readFileSync(path.join(__dirname, "demo_chain.json"), "utf8"));
   const tx = base.blocks.flatMap((b) => b.transactions)[0];
@@ -179,6 +194,147 @@ const report = (ok, label, detail) => {
   assert(pageSrc.includes('class="skip"') && pageSrc.includes('<main id="main">'), "skip link targets the main landmark");
   assert(/id="lang-en"[^>]*aria-pressed/.test(pageSrc) && /id="lang-hi"[^>]*aria-pressed/.test(pageSrc), "language switch exposes its pressed state");
   assert(src.includes('btn.type = "button"'), "dynamic account buttons are real buttons (Enter/Space works)");
+  // Static clipping/overflow checks at phone/tablet/desktop widths (QUALITY-GATES #75).
+  // CI has no browser, so instead of measuring pixels this pins the CSS invariants that prevent
+  // horizontal overflow: nothing fixed wider than a phone, long content always wraps, and the
+  // responsive breakpoints stay in place.
+  const css = (pageSrc.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  for (const m of css.matchAll(/(?:^|[;{\s])(?:min-)?width\s*:\s*(\d+)px/g))
+    assert(Number(m[1]) <= 360, "no fixed width wider than a phone (" + m[1] + "px)");
+  for (const m of css.matchAll(/([^{}]+)\{[^{}]*white-space\s*:\s*nowrap[^{}]*\}/g))
+    assert(/\.(tag|num)\b/.test(m[1]), "white-space:nowrap only on short fixed content, got: " + m[1].trim().slice(0, 40));
+  assert(/\.mono\s*\{[^}]*word-break/.test(css), "mono values wrap (word-break)");
+  assert(/\.stat b\s*\{[^}]*word-break/.test(css), "stat values wrap (word-break)");
+  assert(/input\[type="text"\]\s*\{[^}]*min-width\s*:\s*0/.test(css), "text inputs can shrink (min-width: 0)");
+  const breaks = [...css.matchAll(/@media \(max-width:\s*(\d+)px\)/g)].map((m) => Number(m[1]));
+  assert(breaks.some((w) => w <= 480) && breaks.some((w) => w <= 900), "phone and tablet breakpoints are present");
+  assert(/name="viewport"\s+content="[^"]*width=device-width/.test(fs.readFileSync(path.join(__dirname, "index.html"), "utf8")),
+    "viewport meta uses width=device-width");
+  // Equal hierarchy (QUALITY-GATES #70): every English string on the page carries its Hindi twin,
+  // in the source and in the built page alike (dynamic T() pairs are balanced by construction).
+  const enCount = (pageSrc.match(/class="i18n-en"/g) || []).length;
+  const hiCount = (pageSrc.match(/class="i18n-hi"/g) || []).length;
+  assert(enCount === hiCount && enCount > 0, "every English text has a Hindi twin (" + enCount + " pairs)");
+  const built = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert((built.match(/class="i18n-en"/g) || []).length === enCount, "the built page keeps every EN/HI pair");
+  // Hindi hierarchy and font coverage (QUALITY-GATES #70): the Devanagari face must sit in every
+  // font stack that can render text, the font file must ship, and nothing may clip Hindi
+  // (no ellipsis, no overflow:hidden on text, nowrap only on short chips).
+  const cssRules = css.replace(/@font-face\{[^}]*\}/g, "");
+  for (const m of cssRules.matchAll(/(?:font-family|--font-body|--font-mono)\s*:\s*[^;}{]+/g))
+    if (/"General Sans"|"Clash Display"|"IBM Plex Mono"/.test(m[0]))
+      assert(m[0].includes("Noto Sans Devanagari"), "font stack covers Devanagari: " + m[0].trim().slice(0, 60));
+  assert(css.includes("NotoSansDevanagari-Regular-devanagari.woff2"), "Devanagari @font-face is declared");
+  assert(fs.existsSync(path.join(__dirname, "fonts", "NotoSansDevanagari-Regular-devanagari.woff2")), "Devanagari font file ships");
+  assert(!/text-overflow/.test(css), "no ellipsis truncation of text");
+  for (const m of css.matchAll(/([^{}]+)\{[^{}]*overflow\s*:\s*hidden[^{}]*\}/g))
+    assert(false, "overflow:hidden would clip text, got: " + m[1].trim().slice(0, 40));
+  // Accessibility: labelled inputs, live regions for status changes, and WCAG AA contrast for the
+  // theme variable pairs in both light and dark (QUALITY-GATES #74 follow-on).
+  for (const m of pageSrc.matchAll(/<input\b[^>]*>/g)) assert(/aria-label=/.test(m[0]), "every input has an aria-label");
+  for (const id of ["accounts-panel", "stmt-panel", "blocks-panel"])
+    assert(new RegExp('id="' + id + '"[^>]*aria-live="polite"').test(pageSrc), id + " announces changes (aria-live)");
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => { const v = parseInt(hex.slice(i, i + 2), 16) / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
+  const themeVars = (block) => { const out = {}; for (const m of block.matchAll(/--([a-z0-9-]+)\s*:\s*(#[0-9a-fA-F]{6})/g)) out[m[1]] = m[2]; return out; };
+  const themes = [["light", (css.match(/:root\s*\{([^}]*)\}/) || [])[1] || ""], ["dark", (css.match(/:root\[data-theme="dark"\]\s*\{([^}]*)\}/) || [])[1] || ""]];
+  for (const [name, block] of themes) {
+    const v = themeVars(block);
+    for (const [fg, bg] of [["ink", "bg"], ["ink", "surface"], ["ink", "surface-2"], ["muted", "bg"], ["muted", "surface-2"], ["accent", "bg"], ["accent-ink", "accent"], ["ok", "ok-bg"], ["bad", "bad-bg"], ["warn", "warn-bg"]])
+      assert(v[fg] && v[bg] && ratio(v[fg], v[bg]) >= 4.5,
+        name + " contrast " + fg + " on " + bg + " = " + (v[fg] && v[bg] ? ratio(v[fg], v[bg]).toFixed(2) : "missing"));
+  }
+  // Language switch consistency: English default on both explorer pages, one shared localStorage key.
+  assert(/let LANG = "en"/.test(src), "the main page defaults to English");
+  assert(src.includes('localStorage.getItem("tz_lang")') && src.includes('localStorage.setItem("tz_lang"'),
+    "the main page remembers the language under tz_lang");
+  const testnetSrc = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  assert(testnetSrc.includes("localStorage.getItem('tz_lang')") && testnetSrc.includes("localStorage.setItem('tz_lang'"),
+    "the testnet page remembers the language under tz_lang");
+  assert(testnetSrc.includes('<html lang="en">'), "the testnet page defaults to English");
+  // Icons (site/icons rule): every SVG path in the explorer pages must come from the brand mark
+  // (explorer/logo.svg, or the mark as rendered in the page) or from site/icons Material Symbols.
+  const allowed = new Set();
+  const iconDir = path.join(__dirname, "..", "site", "icons");
+  const iconFiles = ["logo.svg", ...fs.readdirSync(iconDir).filter((f) => f.endsWith(".svg"))]
+    .map((f) => path.join(__dirname, f.startsWith("logo") ? f : path.join("..", "site", "icons", f)));
+  for (const f of iconFiles)
+    for (const m of fs.readFileSync(f, "utf8").matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  const builtHtml = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  const mark = builtHtml.match(/<svg class="mark"[\s\S]*?<\/svg>/);
+  if (mark) for (const m of mark[0].matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  const brandMark = testnetSrc.match(/<svg[^>]*aria-label="Tazvera"[\s\S]*?<\/svg>/);   // the brand logo, not an icon
+  if (brandMark) for (const m of brandMark[0].matchAll(/\bd="([^"]+)"/g)) allowed.add(m[1]);
+  for (const [name, htmlText] of [["index.html", builtHtml], ["testnet.html", testnetSrc]])
+    for (const m of htmlText.matchAll(/<path\b[^>]*\bd="([^"]+)"/g))
+      assert(allowed.has(m[1]), name + ": SVG path is not from site/icons or the brand mark");
+  // Dead internal links (explorer pages): fragments must exist in the same page, relative files
+  // must exist on disk, and site-absolute hrefs must be real routes from site/sitemap.json.
+  const testnetHtml = fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8");
+  const routes = new Set(["/"]);
+  const sm = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "site", "sitemap.json"), "utf8"));
+  for (const g of sm.architecture.groups) for (const i of g.items) { if (i.url) routes.add(i.url); if (i.page) routes.add(i.page); }
+  for (const s of Object.values(sm.sites || {})) if (s.url) routes.add(s.url);
+  for (const [name, htmlText] of [["index.html", builtHtml], ["testnet.html", testnetHtml]]) {
+    const ids = new Set([...htmlText.matchAll(/\bid="([^"]+)"/g)].map((m) => m[1]));
+    for (const m of htmlText.matchAll(/href="([^"]*)"/g)) {
+      const u = m[1];
+      if (u === "" || u === "#") { assert(false, name + ": empty link href"); continue; }
+      if (u.startsWith("#")) { assert(ids.has(u.slice(1)), name + ": dead fragment link " + u); continue; }
+      if (u.startsWith("/") && !u.startsWith("//")) {
+        const p = u.split("#")[0] || "/";
+        assert(routes.has(p) || routes.has(p.replace(/\.html$/, "")) || routes.has(p.replace(/\/$/, "")),
+          name + ": internal link is not a known site route: " + u);
+        continue;
+      }
+      if (!/^[a-z][a-z0-9+.-]*:/i.test(u) && !u.startsWith("//")) {
+        const file = u.split("#")[0].split("?")[0];
+        if (file) assert(fs.existsSync(path.join(__dirname, file)), name + ": broken relative link: " + u);
+      }
+    }
+  }
+  // Page weight and offline: the built page must make no external request and stay under a size
+  // budget; every referenced local font must ship. (The embedded demo chains are most of the size.)
+  for (const m of builtHtml.matchAll(/<(?:script|img|source|iframe|video|audio)\b[^>]*\bsrc\s*=\s*["'](https?:|\/\/)[^"']*/gi))
+    assert(false, "external request in index.html: " + m[0].slice(0, 60));
+  for (const m of builtHtml.matchAll(/<link\b[^>]*\bhref\s*=\s*["'](https?:|\/\/)[^"']*/gi))
+    assert(false, "external resource link in index.html: " + m[0].slice(0, 60));
+  const inlineCss = (builtHtml.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  assert(!/@import/i.test(inlineCss), "no @import in the page CSS");
+  for (const m of inlineCss.matchAll(/url\(\s*['"]?\s*(?:https?:|\/\/)/gi)) assert(false, "external url() in the page CSS");
+  for (const m of inlineCss.matchAll(/url\(\s*['"]?fonts\/([^'")]+)/gi))
+    assert(fs.existsSync(path.join(__dirname, "fonts", m[1].trim())), "referenced font file ships: " + m[1]);
+  const BUDGET = 512 * 1024;
+  const size = fs.statSync(path.join(__dirname, "index.html")).size;
+  assert(size <= BUDGET, "index.html is " + Math.round(size / 1024) + " KB, over the " + BUDGET / 1024 + " KB budget");
+  const tSize = fs.statSync(path.join(__dirname, "testnet.html")).size;
+  assert(tSize <= 200 * 1024, "testnet.html is " + Math.round(tSize / 1024) + " KB, over the 200 KB budget");
+  // Dead buttons (explorer pages): every button must do something — wired by id in the script,
+  // or acting as its form's submit button with the form wired. Empty handlers fail too.
+  for (const m of pageSrc.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert(src.includes('$("' + id + '")'), "button #" + id + " has no handler");
+    else if (/type="submit"/.test(m[0])) {
+      const form = [...pageSrc.slice(0, m.index).matchAll(/<form[^>]*id="([^"]+)"/g)].pop();
+      assert(form && src.includes('$("' + form[1] + '")'), "submit button has no wired form");
+    } else assert(false, "button without id or submit type");
+  }
+  for (const m of testnetHtml.matchAll(/<button\b[^>]*>/g)) {
+    const id = (m[0].match(/id="([^"]+)"/) || [])[1];
+    if (id) assert((testnetHtml.match(new RegExp(id, "g")) || []).length >= 2, "testnet button #" + id + " has no handler");
+  }
+  for (const [name, text] of [["script.src.js", src], ["testnet.html", testnetHtml]])
+    assert(!/\(\s*\)\s*=>\s*\{\s*\}\s*\)/.test(text) && !/function\s*\(\s*\)\s*\{\s*\}\s*\)/.test(text),
+      name + " contains an empty handler");
+  // False claims (explorer pages): no "coming soon", audit claims, quantum claims, or price/prediction
+  // text — the chain is a devnet prototype and the pages must never say otherwise.
+  const banned = ["coming soon", "audited", "quantum-proof", "quantum-safe", "prediction", "guaranteed", "price"];
+  for (const [name, text] of [["index.html", fs.readFileSync(path.join(__dirname, "index.html"), "utf8")],
+                              ["testnet.html", fs.readFileSync(path.join(__dirname, "testnet.html"), "utf8")]]) {
+    const lower = text.toLowerCase();
+    for (const term of banned)
+      assert(!lower.includes(term), name + " contains banned claim text: " + term);
+  }
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);

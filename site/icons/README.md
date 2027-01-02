@@ -7,5 +7,6 @@ Taken unchanged from the npm package @material-symbols/svg-400 version 0.51.0 (s
 | hub.svg | Consensus card |
 | deployed_code.svg | Assets card |
 | manage_search.svg | Verify card |
+| language.svg | Language picker (explorer testnet page) |
 
 New icons come from this same source. Do not draw one by hand; if it is missing there, ask the owner.
