@@ -18,7 +18,11 @@
 #include "taz/peer_limits.hpp"
 #include "taz/tls.hpp"
 #include "taz/tls_transport.hpp"
+#include "taz/node_core_queue.hpp"
 #include <algorithm>
+#include <array>
+#include <condition_variable>
+#include <future>
 #ifndef _WIN32
 #include <fcntl.h>
 #include <sys/stat.h>
@@ -793,14 +797,18 @@ int main(int argc, char** argv) {
                 consensus_timeout_ms = static_cast<std::int64_t>(value);
             }
         }
-        // The chain and the pool are shared with the API threads. The serve loop is the only writer of the chain: it
-        // takes chain_lock exclusively for each change; the API takes it shared. Order everywhere: chain, then pool.
+        // The chain and the pool are shared with the API threads. The chain is written under chain_lock
+        // exclusively (the core thread, and the outbound exchange until it gets its own threads); every other
+        // reader takes it shared. Order everywhere: chain, then pool.
         std::shared_mutex chain_lock;
         std::mutex pool_lock;
         taz::Mempool pool;
         taz::TxRelayState tx_relay_state;
         taz::ApiServer api;
         auto prune_pool = [&]() {
+            // The pool is pruned against the chain it will serve, so the chain read happens under the shared
+            // lock, taken before the pool lock: the order the rest of the node uses.
+            std::shared_lock<std::shared_mutex> reading(chain_lock);
             std::lock_guard<std::mutex> guard(pool_lock);
             pool.prune_stale(chain.state(), chain.height());
             pool.drop_expired(chain.height() + 1);
@@ -900,26 +908,41 @@ int main(int argc, char** argv) {
         // message each. The receiver knows how many to expect from the hello heights, so no end marker is
         // needed, and every block goes through accept_block() — the same validation a block from disk gets.
         constexpr std::uint64_t kMaxBlocksPerSync = 200;   // keeps one conversation short; the next poll continues
+        constexpr auto kSyncTimeBudget = std::chrono::seconds(60);
+        constexpr std::size_t kSyncByteBudget = 4u * 1024u * 1024u;
         taz::GlobalSyncBudget::Config sync_budget_config;
         sync_budget_config.max_blocks_per_window = sync_budget_block_limit;
         taz::GlobalSyncBudget global_sync_budget(sync_budget_config); // one aggregate budget shared across all peer sessions
+        // Node threading: the budgets and limiters below are touched by more than one thread now — peer threads
+        // read the wire, the core applies and admits, the accept thread charges the per-IP budget — and none of
+        // these objects locks internally. One mutex guards each, taken at the call sites and never held together
+        // with the chain or pool locks (which are taken while these are not).
+        std::mutex sync_budget_mutex;    // guards global_sync_budget
+        std::mutex sync_limiter_mutex;   // guards authenticated_sync_limits and consensus_id_limits
+        std::mutex ip_limits_mutex;      // guards the per-IP PeerRateLimiter in use (accept thread, core)
         // Block sync, separated into the two units it is made of (node threading): the chain work reads our
         // chain and never touches the socket; the network read and write touch the socket and never the chain.
         // The exchange below interleaves them exactly as it always has; the units are what later steps hand to
         // the peer thread (reads) and the core (chain work).
 
         // CHAIN WORK: the JSON of one block we owe a peer, or why we cannot send it. Never touches the socket.
+        // The chain read takes the shared lock: an outbound exchange runs on a thread of its own now, and the
+        // core writes the chain under the write lock while it runs.
         auto sync_block_text = [&](std::uint64_t wanted) -> std::optional<std::string> {
-            const taz::Block* found = nullptr;
-            // v9.1: blocks are stored in height order from 0, so block `wanted` sits at index `wanted`
-            // (it used to walk the whole chain for every block it sent).
-            if (wanted < chain.blocks().size() && chain.blocks()[static_cast<std::size_t>(wanted)].height == wanted)
-                found = &chain.blocks()[static_cast<std::size_t>(wanted)];
-            if (found == nullptr) {
-                std::cerr << "taznode: our own chain is missing block " << wanted << "\n";
-                return std::nullopt;
+            std::string text;
+            {
+                std::shared_lock<std::shared_mutex> reading(chain_lock);
+                const taz::Block* found = nullptr;
+                // v9.1: blocks are stored in height order from 0, so block `wanted` sits at index `wanted`
+                // (it used to walk the whole chain for every block it sent).
+                if (wanted < chain.blocks().size() && chain.blocks()[static_cast<std::size_t>(wanted)].height == wanted)
+                    found = &chain.blocks()[static_cast<std::size_t>(wanted)];
+                if (found == nullptr) {
+                    std::cerr << "taznode: our own chain is missing block " << wanted << "\n";
+                    return std::nullopt;
+                }
+                text = taz::block_to_json(*found);
             }
-            const std::string text = taz::block_to_json(*found);
             if (text.size() > taz::kMaxPayloadBytes) {
                 std::cerr << "taznode: block " << wanted << " is larger than one message\n";
                 return std::nullopt;
@@ -967,7 +990,12 @@ int main(int argc, char** argv) {
                 std::cerr << "taznode: the peer sent a message we did not ask for\n";
                 return std::nullopt;
             }
-            if (!global_sync_budget.consume(payload.size())) {
+            bool budget_left = false;
+            {
+                std::lock_guard<std::mutex> guard(sync_budget_mutex);
+                budget_left = global_sync_budget.consume(payload.size());
+            }
+            if (!budget_left) {
                 std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or "
                           << sync_budget_block_limit << " blocks per 60-second window); retry after the window resets\n";
                 return std::nullopt;
@@ -981,21 +1009,28 @@ int main(int argc, char** argv) {
             }
             return read;
         };
-        // CHAIN WORK: one block into the chain under the write lock. Never touches the socket.
-        auto apply_sync_block = [&](const taz::Block& block) -> taz::ChainResult {
+        // CHAIN WORK: one block into the chain under the write lock. Never touches the socket. A peer's view of
+        // our height can be stale — the core commits consensus blocks while an exchange runs — so a block at or
+        // below our current height is one we already have: it is reported as skipped, not as an error. The check
+        // and the accept happen under one write lock, so the chain cannot move between them.
+        auto apply_sync_block = [&](const taz::Block& block, bool& skipped) -> taz::ChainResult {
+            std::unique_lock<std::shared_mutex> writing(chain_lock);
+            if (block.height <= chain.height()) {
+                skipped = true;
+                return taz::ChainResult{true, ""};
+            }
+            skipped = false;
             // A block with timestamp INT64_MAX is valid on its own and freezes the chain forever, because
             // every honest block after it must be "strictly greater". A peer's block is therefore only
             // accepted within the same clock slack this node allows itself when producing.
-            std::unique_lock<std::shared_mutex> writing(chain_lock);
             return chain.accept_block(block, now_seconds() + chain.max_future_seconds());
         };
         auto receive_blocks = [&](taz::Transport& sock, std::uint64_t expected) -> bool {
             const std::uint64_t wanted = std::min(expected, kMaxBlocksPerSync);
             // A count is not a budget: 200 messages, each allowed to stall for the receive timeout, is ten
             // minutes of a node's life handed to one peer. Time and bytes are bounded too, and the next poll
-            // picks up where this one stopped.
-            constexpr auto kSyncTimeBudget = std::chrono::seconds(60);
-            constexpr std::size_t kSyncByteBudget = 4u * 1024u * 1024u;
+            // picks up where this one stopped. (The budgets are the serve-scope ones: the threaded receive
+            // path uses the same numbers.)
             const auto started = std::chrono::steady_clock::now();
             // Passed into every read, so a peer that trickles bytes is cut off at the deadline itself rather
             // than three seconds after each of its bytes.
@@ -1010,7 +1045,9 @@ int main(int argc, char** argv) {
                     break;
                 }
                 bytes += read->wire_bytes;
-                const taz::ChainResult result = apply_sync_block(read->block);               // chain work
+                bool skipped = false;
+                const taz::ChainResult result = apply_sync_block(read->block, skipped);       // chain work
+                if (skipped) continue;   // we already have this block: read the next one
                 if (!result.ok) {
                     std::cerr << "taznode: the peer sent a block we cannot accept: " << result.error << "\n";
                     ok = false;
@@ -1027,8 +1064,11 @@ int main(int argc, char** argv) {
                 }
             }
             // Save whatever was accepted, even when the batch broke in the middle: a block that is in memory but
-            // not on disk is a chain that disagrees with its own file after a crash.
+            // not on disk is a chain that disagrees with its own file after a crash. The save reads the whole
+            // chain, and an outbound exchange runs on a thread of its own now, so it takes the write lock: the
+            // file is written from one stable chain, never from one being changed underneath.
             if (added > 0) {
+                std::unique_lock<std::shared_mutex> writing(chain_lock);
                 std::string save_err;
                 if (!taz::save_chain_json(chain, chain_file, &save_err)) {
                     // Fail fast: this node's memory is now ahead of its own file. Continuing would mean serving
@@ -1040,8 +1080,14 @@ int main(int argc, char** argv) {
                 }
             }
             if (added > 0) prune_pool();
-            if (added > 0)
-                std::cout << "taznode: accepted " << added << " block(s), height is now " << chain.height() << "\n";
+            if (added > 0) {
+                std::uint64_t height;
+                {
+                    std::shared_lock<std::shared_mutex> reading(chain_lock);
+                    height = chain.height();
+                }
+                std::cout << "taznode: accepted " << added << " block(s), height is now " << height << "\n";
+            }
             return ok;
         };
 
@@ -1051,7 +1097,13 @@ int main(int argc, char** argv) {
         // The serve loop counts that, not the bare fact that a socket opened.
         taz::AuthenticatedPeerSyncLimiter authenticated_sync_limits;
         auto handle_peer = [&](taz::Transport& sock, bool we_speak_first, taz::Deadline deadline, std::string peer_id) -> bool {
-            taz::Hello ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
+            taz::Hello ours;
+            {
+                // hello_for reads the chain's height and tip; an outbound exchange runs on a thread of its own
+                // now, and the core may write the chain underneath it.
+                std::shared_lock<std::shared_mutex> reading(chain_lock);
+                ours = taz::hello_for(chain);   // current height and a fresh nonce, every time
+            }
             taz::Hello theirs;
             std::string authenticated_peer_id;
             taz::PubKey peer_key{};          // the key the peer proved on THIS connection, when it proved one
@@ -1186,12 +1238,20 @@ int main(int argc, char** argv) {
             // Charge authenticated peers only after the connection-bound proof and allowlist check. Anonymous
             // peers remain covered by the pre-authentication source-IP limiter.
             const bool consensus_peer = consensus && peer_key_proven && consensus->is_validator(peer_key);
-            if (!we_speak_first && !authenticated_peer_id.empty() &&
-                !(consensus_peer ? consensus_id_limits.allow(authenticated_peer_id) : authenticated_sync_limits.allow(authenticated_peer_id))) {
-                const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
-                std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\n";
-                (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
-                return false;
+            if (!we_speak_first && !authenticated_peer_id.empty()) {
+                // The sync budgets are consulted here and by the core's admit handler; one mutex guards them.
+                bool allowed = false;
+                {
+                    std::lock_guard<std::mutex> guard(sync_limiter_mutex);
+                    allowed = consensus_peer ? consensus_id_limits.allow(authenticated_peer_id)
+                                             : authenticated_sync_limits.allow(authenticated_peer_id);
+                }
+                if (!allowed) {
+                    const std::string reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
+                    std::cerr << "taznode: peer refused: " << reason << " (" << authenticated_peer_id << ")\n";
+                    (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &net_err, deadline);
+                    return false;
+                }
             }
 
             // A refusal must be visible to the other side. Without this the connecting node had already read its
@@ -1248,7 +1308,14 @@ int main(int argc, char** argv) {
                 if (!consensus_peer) return true;
                 const taz::Deadline phase_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
                 auto send_all = [&]() -> bool {
-                    for (const taz::ConsensusWireMessage& m : consensus->outbox())
+                    // outbox() reads what tick() writes, and the core thread ticks under the write lock, so the
+                    // copy is taken under the read lock; the sending itself happens without it.
+                    std::vector<taz::ConsensusWireMessage> messages;
+                    {
+                        std::shared_lock<std::shared_mutex> reading(chain_lock);
+                        messages = consensus->outbox();
+                    }
+                    for (const taz::ConsensusWireMessage& m : messages)
                         if (!taz::send_message(sock, m.type, m.payload, &net_err, phase_deadline)) {
                             std::cerr << "taznode: consensus send failed: " << net_err << "\n";
                             return false;
@@ -1289,9 +1356,14 @@ int main(int argc, char** argv) {
             // every few seconds would be pure waste.
             // Height plus the tip hash, not the state root: two different block histories can end at the same
             // state, and skipping the exchange would leave them silently on different chains.
-            const taz::Hash32 our_tip = chain.blocks().empty() ? taz::Hash32{} : chain.blocks().back().hash();
-            if (theirs.best_height == chain.height() && theirs.tip_hash == our_tip) {
-                std::cout << "taznode: already in sync at height " << chain.height() << "; nothing to send\n";
+            // The sync decision counts on the two hello heights, not the current chain: the sender counts on
+            // what we announced in our hello, so both sides must use that same snapshot or the block counts
+            // disagree. The chain may have moved since the hello (the core commits while this exchange runs);
+            // blocks we already have by then are skipped at apply, never rejected.
+            const std::uint64_t our_height = ours.best_height;
+            const taz::Hash32 our_tip = ours.tip_hash;
+            if (theirs.best_height == our_height && theirs.tip_hash == our_tip) {
+                std::cout << "taznode: already in sync at height " << our_height << "; nothing to send\n";
                 return relay_transactions();
             }
             // The hello height is not a per-connection work budget. send_blocks/receive_blocks already cap
@@ -1300,18 +1372,18 @@ int main(int argc, char** argv) {
             // Let one bounded batch through; --every reconnects and continues from the newly saved height.
             // Both sides see the same two hellos, so both compute the same direction: the one that is ahead
             // sends, the one that is behind receives. Nobody waits for data the other decided not to send.
-            if (chain.height() > theirs.best_height) {
+            if (our_height > theirs.best_height) {
                 if (!send_blocks(sock, theirs.best_height, ours.best_height)) return false;
                 return relay_transactions();
             }
-            if (theirs.best_height > chain.height()) {
-                if (!receive_blocks(sock, theirs.best_height - chain.height())) return false;
+            if (theirs.best_height > our_height) {
+                if (!receive_blocks(sock, theirs.best_height - our_height)) return false;
                 return relay_transactions();
             }
             // Same height, same genesis, different tip: a real fork. Both sides run the same four steps in the
             // same order, so neither can be left waiting: ask, read the peer's ask, answer with our tip, read
             // their tip. Then the rule in fork.cpp decides, and truncate_to() makes the decision real.
-            if (chain.height() == 0) {
+            if (our_height == 0) {
                 // Two chains at height 0 with the same genesis commitment are the same chain; anything else here
                 // would be a bug, and stepping back from 0 would underflow.
                 std::cerr << "taznode: the peer disagrees at genesis; refusing to continue\n";
@@ -1320,7 +1392,7 @@ int main(int argc, char** argv) {
             {
                 // One absolute deadline covers the entire fork-tip exchange, including both sends and reads.
                 const taz::Deadline fork_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
-                const std::string want = std::to_string(chain.height());
+                const std::string want = std::to_string(our_height);
                 if (!taz::send_message(sock, taz::kMsgWant, want, &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
@@ -1336,7 +1408,12 @@ int main(int argc, char** argv) {
                               << static_cast<int>(type) << "\n";
                     return false;
                 }
-                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(chain.blocks().back()), &net_err, fork_deadline)) {
+                taz::Block our_tip_block;
+                {
+                    std::shared_lock<std::shared_mutex> reading(chain_lock);
+                    our_tip_block = chain.blocks().back();
+                }
+                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(our_tip_block), &net_err, fork_deadline)) {
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -1345,7 +1422,7 @@ int main(int argc, char** argv) {
                     return false;
                 }
                 if (type == taz::kMsgNoBlock) {
-                    std::cerr << "taznode: the peer has no block at height " << chain.height()
+                    std::cerr << "taznode: the peer has no block at height " << our_height
                               << "; keeping our chain\n";
                     return true;
                 }
@@ -1355,8 +1432,12 @@ int main(int argc, char** argv) {
                     return false;
                 }
                 // Fork comparison replays the local prefix before checking the received tip.
-                const std::size_t fork_replay_blocks = static_cast<std::size_t>(chain.height());
-                if (!global_sync_budget.consume(payload.size(), fork_replay_blocks)) {
+                bool fork_budget_ok = false;
+                {
+                    std::lock_guard<std::mutex> guard(sync_budget_mutex);
+                    fork_budget_ok = global_sync_budget.consume(payload.size(), static_cast<std::size_t>(our_height));
+                }
+                if (!fork_budget_ok) {
                     std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the "
                               << sync_budget_block_limit << "-unit/60-second cap; refusing safely\n";
                     return false;
@@ -1367,53 +1448,74 @@ int main(int argc, char** argv) {
                     std::cerr << "taznode: the peer's tip block cannot be read: " << why << "\n";
                     return false;
                 }
-                // Build their chain from the block before the fork, using our own history: at equal height the
-                // only honest candidate we can construct is "our chain minus its tip, plus their tip".
-                taz::Chain candidate = chain;
-                const taz::ChainResult cut = candidate.truncate_to(chain.height() - 1);
-                if (!cut.ok) {
-                    std::cerr << "taznode: cannot step back to compare chains: " << cut.error << "\n";
-                    return false;
-                }
-                const taz::ChainResult took = candidate.accept_block(theirs_tip, now_seconds() + candidate.max_future_seconds());
-                if (!took.ok) {
-                    // This peer's tip does not attach to our local history. A deeper fork needs a
-                    // common-ancestor reorganization, which this node does not implement yet. Refuse
-                    // the sync explicitly: reporting success here would leave peers on divergent chains.
-                    std::cerr << "taznode: refusing unrepaired deep fork: cannot attach peer tip to our history: "
-                              << took.error << "\n";
-                    return false;
-                }
-                const taz::ForkDecision fork = taz::choose_chain(chain, candidate);
-                if (fork.choice != taz::ForkChoice::TakeTheirs) {
-                    std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
-                              << ", keeping our chain\n";
-                    return relay_transactions();
-                }
-                std::string save_err;
-                if (!taz::save_chain_json(candidate, chain_file, &save_err)) {
-                    std::cerr << "taznode: cannot write " << chain_file << ": " << save_err
-                              << " - stopping rather than running ahead of the file\n";
-                    std::exit(3);
-                }
-                // Our old tip loses; its transactions are not lost with it if they still apply to the winning chain.
-                const std::vector<taz::Transaction> abandoned = chain.blocks().back().transactions;
+                // The decision and the swap are one critical section under the write lock: the candidate is
+                // copied from the chain it will be decided against, the file is written from one stable chain,
+                // and no reader or writer sees the chain half-changed. If the core produced a block while this
+                // exchange was on the wire, the peer's tip no longer attaches and the fork is refused — the
+                // safe outcome, retried on the next round.
+                bool take_theirs = false;
+                taz::ForkDecision fork{};
+                std::uint64_t fork_height = our_height;
+                std::vector<taz::Transaction> abandoned;
                 {
                     std::unique_lock<std::shared_mutex> writing(chain_lock);
-                    chain = std::move(candidate);
+                    fork_height = chain.height();
+                    // Build their chain from the block before the fork, using our own history: at equal height the
+                    // only honest candidate we can construct is "our chain minus its tip, plus their tip".
+                    taz::Chain candidate = chain;
+                    const taz::ChainResult cut = candidate.truncate_to(fork_height - 1);
+                    if (!cut.ok) {
+                        std::cerr << "taznode: cannot step back to compare chains: " << cut.error << "\n";
+                        return false;
+                    }
+                    const taz::ChainResult took = candidate.accept_block(theirs_tip, now_seconds() + candidate.max_future_seconds());
+                    if (!took.ok) {
+                        // This peer's tip does not attach to our local history. A deeper fork needs a
+                        // common-ancestor reorganization, which this node does not implement yet. Refuse
+                        // the sync explicitly: reporting success here would leave peers on divergent chains.
+                        std::cerr << "taznode: refusing unrepaired deep fork: cannot attach peer tip to our history: "
+                                  << took.error << "\n";
+                        return false;
+                    }
+                    fork = taz::choose_chain(chain, candidate);
+                    take_theirs = fork.choice == taz::ForkChoice::TakeTheirs;
+                    if (take_theirs) {
+                        std::string save_err;
+                        if (!taz::save_chain_json(candidate, chain_file, &save_err)) {
+                            std::cerr << "taznode: cannot write " << chain_file << ": " << save_err
+                                      << " - stopping rather than running ahead of the file\n";
+                            std::exit(3);
+                        }
+                        // Our old tip loses; its transactions are not lost with it if they still apply to the winning chain.
+                        abandoned = chain.blocks().back().transactions;
+                        chain = std::move(candidate);
+                    }
+                }
+                if (!take_theirs) {
+                    std::cout << "taznode: fork at height " << fork_height << " resolved: " << fork.reason
+                              << ", keeping our chain\n";
+                    return relay_transactions();
                 }
                 prune_pool();
                 if (!abandoned.empty()) {
                     std::size_t back = 0;
                     {
+                        std::shared_lock<std::shared_mutex> reading(chain_lock);
                         std::lock_guard<std::mutex> guard(pool_lock);
                         back = pool.resubmit(abandoned, chain.state(), chain.height());
                     }
                     std::cout << "taznode: " << back << " of " << abandoned.size()
                               << " transaction(s) from our abandoned block went back into the pool\n";
                 }
-                std::cout << "taznode: fork at height " << chain.height() << " resolved: " << fork.reason
-                          << ", took the peer's chain (tip " << taz::to_hex(chain.blocks().back().hash()) << ")\n";
+                std::uint64_t new_height;
+                taz::Hash32 new_tip;
+                {
+                    std::shared_lock<std::shared_mutex> reading(chain_lock);
+                    new_height = chain.height();
+                    new_tip = chain.blocks().back().hash();
+                }
+                std::cout << "taznode: fork at height " << new_height << " resolved: " << fork.reason
+                          << ", took the peer's chain (tip " << taz::to_hex(new_tip) << ")\n";
                 return relay_transactions();
             }
         };
@@ -1433,7 +1535,11 @@ int main(int argc, char** argv) {
             retries = value;
         }
 
-        bool all_ok = true;
+        // The exit code depends on every peer exchange that ran, and those run on several threads now: the flag
+        // and the served count are atomic, and the stop flag is what shuts the whole node down. hard_stop is set
+        // when a chain write fails, so the node leaves with exit code 3 whatever else happened.
+        std::atomic<bool> all_ok{true};
+        bool hard_stop = false;
         if (!peer_port.empty()) {
             if (serve_api) {
                 std::string api_err;
@@ -1448,68 +1554,90 @@ int main(int argc, char** argv) {
             // Poll gossip: without threads this node cannot be pushed to, so it pulls. Connect, sync, close,
             // wait, repeat. It is not gossip in the academic sense and it does not scale, but it means a new
             // block reaches the other node without anyone typing a command — which is the point.
+            // The loop runs on a thread of its own: the core thread never touches a socket. Until step 4 gives
+            // outbound its own peer threads, this stopgap thread runs the exchange the way it always did.
             std::uint64_t round = 0, failures = 0;
             if (!tls_enabled && peer_address.compare(0, 4, "127.") != 0)
                 std::cerr << "taznode: warning: connecting to " << peer_address << ":" << port << "; the connection is plaintext, "
                              "so consider --identity (and --allow-peer) to know who answers\n";
-            for (;;) {
-                ++round;
-                taz::Socket socket;
-                bool round_ok = taz::connect_to(peer_address, port, socket, &net_err);
-                if (!round_ok) {
-                    std::cerr << "taznode: " << net_err << "\n";
-                } else {
-                    const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-                    if (tls_enabled) {
-                        auto context = taz::TlsContext::make_client(tls_config, &net_err);
-                        if (!context) {
-                            std::cerr << "taznode: TLS configuration failed: " << net_err << "\n";
-                            round_ok = false;
-                        } else {
-                            auto connection = context->connect(socket, &net_err, auth_deadline);
-                            if (!connection) {
-                                std::cerr << "taznode: TLS connection refused: " << net_err << "\n";
+            std::thread outbound_thread([&] {
+                for (;;) {
+                    ++round;
+                    taz::Socket socket;
+                    bool round_ok = taz::connect_to(peer_address, port, socket, &net_err);
+                    if (!round_ok) {
+                        std::cerr << "taznode: " << net_err << "\n";
+                    } else {
+                        const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                        if (tls_enabled) {
+                            auto context = taz::TlsContext::make_client(tls_config, &net_err);
+                            if (!context) {
+                                std::cerr << "taznode: TLS configuration failed: " << net_err << "\n";
                                 round_ok = false;
                             } else {
-                                taz::TlsTransport transport(socket, std::move(context), std::move(connection));
-                                round_ok = handle_peer(transport, true, auth_deadline, peer_address);
+                                auto connection = context->connect(socket, &net_err, auth_deadline);
+                                if (!connection) {
+                                    std::cerr << "taznode: TLS connection refused: " << net_err << "\n";
+                                    round_ok = false;
+                                } else {
+                                    taz::TlsTransport transport(socket, std::move(context), std::move(connection));
+                                    round_ok = handle_peer(transport, true, auth_deadline, peer_address);
+                                }
                             }
+                        } else {
+                            taz::PlainTransport transport(socket);
+                            round_ok = handle_peer(transport, true, auth_deadline, peer_address);
                         }
+                        socket.close();
+                    }
+                    if (round_ok) {
+                        failures = 0;
+                        all_ok = true;
                     } else {
-                        taz::PlainTransport transport(socket);
-                        round_ok = handle_peer(transport, true, auth_deadline, peer_address);
+                        ++failures;
+                        all_ok = false;
+                        // A peer that is down is not a reason to exit: a node that quits when the network blinks
+                        // never comes back. Give up only after the retry budget, which is finite by default so a
+                        // test cannot hang.
+                        if (retries != 0 && failures >= retries) {
+                            std::cerr << "taznode: giving up after " << failures << " failed round(s)\n";
+                            break;
+                        }
                     }
-                    socket.close();
-                }
-                if (round_ok) {
-                    failures = 0;
-                    all_ok = true;
-                } else {
-                    ++failures;
-                    all_ok = false;
-                    // A peer that is down is not a reason to exit: a node that quits when the network blinks
-                    // never comes back. Give up only after the retry budget, which is finite by default so a
-                    // test cannot hang.
-                    if (retries != 0 && failures >= retries) {
-                        std::cerr << "taznode: giving up after " << failures << " failed round(s)\n";
-                        break;
+                    if (every == 0) break;
+                    const std::uint64_t retry_delay = round_ok
+                        ? every
+                        : taz::outbound_retry_delay_seconds(every, failures);
+                    if (round_ok) {
+                        std::cout << "taznode: round " << round << " done, our height is "
+                                  << chain.height() << "; waiting " << retry_delay << "s" << std::endl;
+                    } else {
+                        std::cout << "taznode: retrying after " << retry_delay
+                                  << "s (exponential backoff after " << failures << " consecutive failure(s))\n";
                     }
+                    std::this_thread::sleep_for(std::chrono::seconds(retry_delay));
                 }
-                if (every == 0) break;
-                const std::uint64_t retry_delay = round_ok
-                    ? every
-                    : taz::outbound_retry_delay_seconds(every, failures);
-                if (round_ok) {
-                    std::cout << "taznode: round " << round << " done, our height is "
-                              << chain.height() << "; waiting " << retry_delay << "s" << std::endl;
-                } else {
-                    std::cout << "taznode: retrying after " << retry_delay
-                              << "s (exponential backoff after " << failures << " consecutive failure(s))\n";
-                }
-                std::this_thread::sleep_for(std::chrono::seconds(retry_delay));
-            }
+            });
+            outbound_thread.join();
             if (serve_api) api.stop();
         } else {
+            // The node-threading types below are the core request queue's; this branch is where they are used.
+            using taz::CoreRequestQueue;
+            using taz::CoreRequest;
+            using taz::CoreRequestKind;
+            using taz::CoreRequestHandler;
+            using taz::drain_core_requests;
+            using taz::CoreHelloRequest;
+            using taz::CoreAdmitRequest;
+            using taz::CoreAdmitResult;
+            using taz::CoreBlocksAfterRequest;
+            using taz::CoreApplyBlocksRequest;
+            using taz::CoreConsensusInRequest;
+            using taz::CoreConsensusOutboxRequest;
+            using taz::CoreFinishedRequest;
+            using taz::CoreOurTipRequest;
+            using taz::CoreResolveForkRequest;
+            using taz::CoreApplyTxRelayRequest;
             taz::Listener listener;
             if (!taz::listen_on(listen_on_address, port, listener, &net_err, consensus ? 16 : 4, consensus != nullptr)) {
                 std::cerr << "taznode: " << net_err << "\n";
@@ -1530,8 +1658,8 @@ int main(int argc, char** argv) {
             std::cout << std::endl;   // v9.1: flushed, so a script that waits for this line (the tests do) is not left waiting in a stdio buffer
             // Only a peer that proved what it had to prove and finished its exchange counts towards --max-peers.
             // A refused or timed-out connection is not a served peer: otherwise a handful of anonymous connections
-            // would use up the quota and stop the node.
-            std::uint64_t served = 0;
+            // would use up the quota and stop the node. (The count is the atomic served_count below: the core
+            // thread counts what the peer threads report through finished(ok).)
             taz::PeerRateLimiter peer_limits;
             if (serve_api) {
                 std::string api_err;
@@ -1549,143 +1677,869 @@ int main(int argc, char** argv) {
             auto quota = [&]() { return unlimited ? std::string() : " of " + std::to_string(wanted); };
             // One thread: waiting for a peer is bounded by the next block time, so the node alternates between the two.
             // A peer exchange that runs long delays the next block; blocks are not made in a burst afterwards.
-            auto next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
-            // Consensus: a short tick for the timers, and every configured validator is dialled about five times a second.
-            auto next_consensus_tick = std::chrono::steady_clock::now();
-            std::vector<std::chrono::steady_clock::time_point> next_dial(consensus_dial.size(), std::chrono::steady_clock::now());
-            auto consensus_tick = [&]() {
-                {
-                    std::unique_lock<std::shared_mutex> writing(chain_lock);
-                    consensus->tick(consensus_clock());
-                }
-                for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
-                    if (std::chrono::steady_clock::now() < next_dial[d]) continue;
-                    taz::Socket socket;
-                    std::string dial_err;
-                    bool dial_ok = false;
-                    if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
-                        taz::PlainTransport transport(socket);
-                        dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + std::chrono::seconds(3), consensus_dial[d].first);
-                    }
-                    next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
-                    {
-                        std::unique_lock<std::shared_mutex> writing(chain_lock);
-                        consensus->tick(consensus_clock());
-                    }
-                }
-                next_consensus_tick = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+            // ---- node threading: the core thread, the accept thread, and the peer threads ----
+            //
+            // The core thread (this one) runs the consensus tick, block production, and every piece of chain
+            // work; it never touches a socket. The accept thread takes the listening socket and hands each
+            // connection to a peer thread, capped at sixteen. A peer thread does the wire for one connection
+            // and asks the core for every piece of chain work through the bounded request queue; the core
+            // drains that queue until the next timer. Until step 4 gives outbound its own threads, the
+            // consensus dials run on a stopgap outbound thread that does the chain work inline, the way the
+            // core always did.
+            std::atomic<std::uint64_t> served_count{0};
+            std::atomic<bool> stop_requested{false};
+            // One peer thread per connection, capped at sixteen: the slots are the cap, and each one is joined
+            // before the node leaves. The condition variable wakes the accept thread when a slot comes free.
+            constexpr std::size_t kMaxInboundPeers = 16;
+            struct PeerSlot {
+                std::thread thread;
+                std::atomic<bool> busy{false};
             };
-            while (served < wanted) {
-                taz::Socket peer;
-                std::string peer_ipv4;
-                taz::Deadline wait_until = produce_every == 0 ? serve_deadline : std::min(serve_deadline, next_block);
-                if (consensus) wait_until = std::min(wait_until, next_consensus_tick);
-                if (!taz::accept_one(listener.socket, peer, &net_err, wait_until, &peer_ipv4)) {
-                    // select() may return a few milliseconds before the time it was given (the wait is cut to whole
-                    // milliseconds, and the Windows timer is coarser still). Compare with that slack, or a node
-                    // woken a hair early would take its own timer for an error and stop.
-                    const auto slack = std::chrono::milliseconds(100);
-                    const auto t = std::chrono::steady_clock::now();
-                    const bool out_of_time = serve_timeout != 0 && t + slack >= serve_deadline;
-                    if (consensus && !out_of_time && t + slack >= next_consensus_tick) {
-                        consensus_tick();
-                        continue;
-                    }
-                    if (produce_every != 0 && !out_of_time && t + slack >= next_block) {
-                        std::this_thread::sleep_until(next_block);
-                        // The tip is read again every time: a peer may have brought blocks since the last tick, and the
-                        // chain demands a timestamp strictly greater than the tip's.
-                        const std::int64_t now = now_seconds();
-                        const std::int64_t tip_time = chain.blocks().back().timestamp;
-                        if (tip_time >= now + chain.max_future_seconds()) {
-                            std::cerr << "taznode: not making a block: the chain's tip timestamp (" << tip_time
-                                      << ") is beyond this clock; waiting\n";
+            std::array<PeerSlot, kMaxInboundPeers> peer_slots;
+            std::mutex slots_mutex;
+            std::condition_variable slots_cv;
+            std::atomic<std::size_t> active_peers{0};
+            // Bounded, and the queue mutex does push/pop only: a peer thread posts and waits on the reply it
+            // carries; the core drains. A full queue refuses the connection with a logged reason — nothing is
+            // dropped silently. Sixty-four slots is far more than sixteen peers can have outstanding at once
+            // (each waits for its reply before posting the next), so the refusal is the safety valve, not the
+            // normal path.
+            constexpr std::size_t kCoreQueueCapacity = 64;
+            CoreRequestQueue core_queue(kCoreQueueCapacity);
+            // Waits for a request's reply. False when the shutdown closed the queue underneath and the reply
+            // was refused: the exchange then ends (the core logged the refusal; nothing here is silent).
+            auto await_reply = [](auto& future, auto& out) -> bool {
+                try { out = future.get(); return true; } catch (const std::exception&) { return false; }
+            };
+            const char* const kQueueFull = "taznode: refusing connection: the core request queue is full\n";
+
+            // ---- the core's side of every request: chain work, budgets, counting — never a socket ----
+            auto core_request_handler = [&](CoreRequest& request) {
+                std::visit([&](auto& r) {
+                    using T = std::decay_t<decltype(r)>;
+                    if constexpr (std::is_same_v<T, CoreHelloRequest>) {
+                        taz::Hello hello;
+                        {
+                            std::shared_lock<std::shared_mutex> reading(chain_lock);
+                            hello = taz::hello_for(chain);
+                        }
+                        r.reply.set_value(std::move(hello));
+                    } else if constexpr (std::is_same_v<T, CoreAdmitRequest>) {
+                        // The sync budgets are the core's: the peer thread has already done the pure allowlist
+                        // check, and the refusal reason goes back for the wire. The core logs it, as before.
+                        taz::CoreAdmitResult result;
+                        result.admitted = true;
+                        const bool consensus_peer = consensus && consensus->is_validator(r.peer);
+                        bool allowed = false;
+                        {
+                            std::lock_guard<std::mutex> guard(sync_limiter_mutex);
+                            allowed = consensus_peer ? consensus_id_limits.allow(r.peer_id)
+                                                     : authenticated_sync_limits.allow(r.peer_id);
+                        }
+                        if (!allowed) {
+                            result.admitted = false;
+                            result.consensus_peer = consensus_peer;
+                            result.reason = "authenticated peer sync-attempt budget exhausted; retry after the 60-second window";
+                            std::cerr << "taznode: peer refused: " << result.reason << " (" << r.peer_id << ")\n";
                         } else {
-                            const std::int64_t stamp = now > tip_time ? now : tip_time + 1;
-                            taz::ChainResult made;
-                            std::vector<taz::Transaction> txs;
-                            {
-                                // Chain first, then pool: the same order the API uses. The pool's transactions are chosen
-                                // against the state they will be applied to, so none of them can be refused by the block.
-                                std::unique_lock<std::shared_mutex> writing(chain_lock);
-                                {
-                                    std::lock_guard<std::mutex> guard(pool_lock);
-                                    txs = pool.select(chain.state(), chain.height(), taz::MAX_BLOCK_TXS);
+                            result.consensus_peer = consensus_peer;
+                        }
+                        r.reply.set_value(std::move(result));
+                    } else if constexpr (std::is_same_v<T, CoreBlocksAfterRequest>) {
+                        std::vector<taz::Block> batch;
+                        {
+                            std::shared_lock<std::shared_mutex> reading(chain_lock);
+                            const std::uint64_t limit = std::min(r.announced, r.height + kMaxBlocksPerSync);
+                            for (std::uint64_t wanted_height = r.height + 1; wanted_height <= limit; ++wanted_height) {
+                                const taz::Block* found = nullptr;
+                                if (wanted_height < chain.blocks().size() &&
+                                    chain.blocks()[static_cast<std::size_t>(wanted_height)].height == wanted_height)
+                                    found = &chain.blocks()[static_cast<std::size_t>(wanted_height)];
+                                if (found == nullptr) {
+                                    std::cerr << "taznode: our own chain is missing block " << wanted_height << "\n";
+                                    break;
                                 }
-                                made = chain.producers().empty()
-                                    ? chain.append_block(txs, stamp, now + chain.max_future_seconds())
-                                    : chain.append_block_signed(txs, stamp, produce_sk, produce_pk, now + chain.max_future_seconds());
-                            }
-                            if (made.ok) {
-                                std::lock_guard<std::mutex> guard(pool_lock);
-                                pool.remove_included(txs);
-                            }
-                            prune_pool();
-                            if (!made.ok) {
-                                // With several producers it is not always our turn; that is a skipped tick, not a crash.
-                                std::cerr << "taznode: no block this time: " << made.error << "\n";
-                            } else {
-                                std::string save_err;
-                                if (!taz::save_chain_json(chain, chain_file, &save_err)) {
-                                    std::cerr << "taznode: cannot write " << chain_file << ": " << save_err << "\n";
-                                    taz::net_cleanup();
-                                    return 3;
-                                }
-                                std::cout << "taznode: produced block height=" << chain.height()
-                                          << " hash=" << taz::to_hex(chain.blocks().back().hash()) << " transactions=" << txs.size()
-                                          << (chain.producers().empty() ? " (unsigned: this chain declares no producers)" : " (signed by the producer)")
-                                          << std::endl;
+                                batch.push_back(*found);
                             }
                         }
-                        next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
-                        continue;
+                        r.reply.set_value(std::move(batch));
+                    } else if constexpr (std::is_same_v<T, CoreApplyBlocksRequest>) {
+                        // The receive loop's chain work: accept what the peer thread read, then save what was
+                        // accepted. The byte budget is reported here, where the blocks were accepted.
+                        std::uint64_t added = 0;
+                        bool ok = true;
+                        for (const taz::Block& block : r.batch) {
+                            // The peer's view of our height can be stale (the core commits consensus blocks
+                            // while this batch was on the wire): a block at or below our current height is one
+                            // we already have. The check and the accept share one write lock.
+                            taz::ChainResult result;
+                            bool skipped = false;
+                            {
+                                std::unique_lock<std::shared_mutex> writing(chain_lock);
+                                if (block.height <= chain.height()) {
+                                    skipped = true;
+                                } else {
+                                    result = chain.accept_block(block, now_seconds() + chain.max_future_seconds());
+                                }
+                            }
+                            if (skipped) continue;
+                            if (!result.ok) {
+                                std::cerr << "taznode: the peer sent a block we cannot accept: " << result.error << "\n";
+                                ok = false;
+                                break;
+                            }
+                            ++added;
+                        }
+                        if (ok && r.wire_bytes > kSyncByteBudget)
+                            std::cout << "taznode: sync budget reached after " << added
+                                      << " block(s); the rest waits for the next round\n";
+                        if (added > 0) {
+                            std::unique_lock<std::shared_mutex> writing(chain_lock);
+                            std::string save_err;
+                            if (!taz::save_chain_json(chain, chain_file, &save_err)) {
+                                std::cerr << "taznode: cannot write " << chain_file << ": " << save_err
+                                          << " - stopping rather than running ahead of the file\n";
+                                std::exit(3);
+                            }
+                        }
+                        if (added > 0) prune_pool();
+                        if (added > 0) {
+                            std::uint64_t height;
+                            {
+                                std::shared_lock<std::shared_mutex> reading(chain_lock);
+                                height = chain.height();
+                            }
+                            std::cout << "taznode: accepted " << added << " block(s), height is now " << height << "\n";
+                        }
+                        r.reply.set_value(ok);
+                    } else if constexpr (std::is_same_v<T, CoreConsensusInRequest>) {
+                        std::string why;
+                        bool used;
+                        {
+                            std::unique_lock<std::shared_mutex> writing(chain_lock);
+                            used = consensus->on_message(r.message.type, r.message.payload, r.peer, consensus_clock(), &why);
+                        }
+                        if (!used) std::cerr << "taznode: consensus message refused: " << why << "\n";
+                        r.reply.set_value(used);
+                    } else if constexpr (std::is_same_v<T, CoreConsensusOutboxRequest>) {
+                        std::vector<taz::ConsensusWireMessage> out;
+                        {
+                            std::shared_lock<std::shared_mutex> reading(chain_lock);
+                            out = consensus->outbox();
+                        }
+                        r.reply.set_value(std::move(out));
+                    } else if constexpr (std::is_same_v<T, CoreFinishedRequest>) {
+                        taz::PeerRateLimiter& ip_limits = consensus ? consensus_ip_limits : peer_limits;
+                        {
+                            std::lock_guard<std::mutex> guard(ip_limits_mutex);
+                            ip_limits.record_result(r.peer_ipv4, r.ok);
+                        }
+                        if (r.ok) {
+                            const std::uint64_t served = ++served_count;
+                            std::uint64_t height;
+                            {
+                                std::shared_lock<std::shared_mutex> reading(chain_lock);
+                                height = chain.height();
+                            }
+                            std::cout << "taznode: served " << served << quota()
+                                      << ", our height is now " << height << std::endl;
+                        } else {
+                            all_ok = false;
+                            std::cout << "taznode: refused one connection; still waiting for "
+                                      << (unlimited ? std::string("peers")
+                                                    : std::to_string(wanted - served_count) + " peer(s)") << std::endl;
+                        }
+                        r.reply.set_value();
+                    } else if constexpr (std::is_same_v<T, CoreOurTipRequest>) {
+                        taz::Block tip;
+                        {
+                            std::shared_lock<std::shared_mutex> reading(chain_lock);
+                            tip = chain.blocks().back();   // the caller has checked there is a tip to send
+                        }
+                        r.reply.set_value(std::move(tip));
+                    } else if constexpr (std::is_same_v<T, CoreResolveForkRequest>) {
+                        // The fork-tip exchange's chain work, whole and atomic: budget, parse, candidate,
+                        // decision, save, swap. If the core produced a block while the exchange was on the
+                        // wire, the peer's tip no longer attaches and the fork is refused — retried next round.
+                        bool fork_budget_ok = false;
+                        {
+                            std::lock_guard<std::mutex> guard(sync_budget_mutex);
+                            fork_budget_ok = global_sync_budget.consume(r.payload.size(), chain.height());
+                        }
+                        if (!fork_budget_ok) {
+                            std::cerr << "taznode: process-wide sync budget cannot admit this fork-prefix replay under the "
+                                      << sync_budget_block_limit << "-unit/60-second cap; refusing safely\n";
+                            r.reply.set_value(false);
+                            return;
+                        }
+                        taz::Block theirs_tip;
+                        std::string why;
+                        if (!taz::parse_block_text(r.payload, theirs_tip, &why)) {
+                            std::cerr << "taznode: the peer's tip block cannot be read: " << why << "\n";
+                            r.reply.set_value(false);
+                            return;
+                        }
+                        bool take_theirs = false;
+                        taz::ForkDecision fork{};
+                        std::uint64_t fork_height = 0;
+                        std::vector<taz::Transaction> abandoned;
+                        {
+                            std::unique_lock<std::shared_mutex> writing(chain_lock);
+                            fork_height = chain.height();
+                            taz::Chain candidate = chain;
+                            const taz::ChainResult cut = candidate.truncate_to(fork_height - 1);
+                            if (!cut.ok) {
+                                std::cerr << "taznode: cannot step back to compare chains: " << cut.error << "\n";
+                                r.reply.set_value(false);
+                                return;
+                            }
+                            const taz::ChainResult took = candidate.accept_block(theirs_tip, now_seconds() + candidate.max_future_seconds());
+                            if (!took.ok) {
+                                std::cerr << "taznode: refusing unrepaired deep fork: cannot attach peer tip to our history: "
+                                          << took.error << "\n";
+                                r.reply.set_value(false);
+                                return;
+                            }
+                            fork = taz::choose_chain(chain, candidate);
+                            take_theirs = fork.choice == taz::ForkChoice::TakeTheirs;
+                            if (take_theirs) {
+                                std::string save_err;
+                                if (!taz::save_chain_json(candidate, chain_file, &save_err)) {
+                                    std::cerr << "taznode: cannot write " << chain_file << ": " << save_err
+                                              << " - stopping rather than running ahead of the file\n";
+                                    std::exit(3);
+                                }
+                                abandoned = chain.blocks().back().transactions;
+                                chain = std::move(candidate);
+                            }
+                        }
+                        if (!take_theirs) {
+                            std::cout << "taznode: fork at height " << fork_height << " resolved: " << fork.reason
+                                      << ", keeping our chain\n";
+                            r.reply.set_value(true);
+                            return;
+                        }
+                        prune_pool();
+                        if (!abandoned.empty()) {
+                            std::size_t back = 0;
+                            {
+                                std::shared_lock<std::shared_mutex> reading(chain_lock);
+                                std::lock_guard<std::mutex> guard(pool_lock);
+                                back = pool.resubmit(abandoned, chain.state(), chain.height());
+                            }
+                            std::cout << "taznode: " << back << " of " << abandoned.size()
+                                      << " transaction(s) from our abandoned block went back into the pool\n";
+                        }
+                        std::uint64_t new_height;
+                        taz::Hash32 new_tip;
+                        {
+                            std::shared_lock<std::shared_mutex> reading(chain_lock);
+                            new_height = chain.height();
+                            new_tip = chain.blocks().back().hash();
+                        }
+                        std::cout << "taznode: fork at height " << new_height << " resolved: " << fork.reason
+                                  << ", took the peer's chain (tip " << taz::to_hex(new_tip) << ")\n";
+                        r.reply.set_value(true);
+                    } else {   // CoreApplyTxRelayRequest
+                        taz::TxRelayStats relay_stats;
+                        apply_tx_relay_batch(chain, pool, chain_lock, pool_lock, tx_relay_state, r.peer_id,
+                                             r.transactions, relay_stats);
+                        r.reply.set_value(relay_stats);
                     }
-                    // Running out of time is not a failure of this node: it served what it could.
-                    std::cout << "taznode: stopped waiting after " << serve_timeout << "s with " << served
-                              << quota() << " peer(s) served" << std::endl;
-                    break;
+                }, request);
+            };
+
+            // ---- one inbound connection, on its own thread: the wire, and requests to the core ----
+            // The exchange below is the inbound half of handle_peer with every piece of chain work replaced by
+            // a request. The order of messages, the decisions, and every log line are the ones the
+            // single-threaded node made. Each socket operation keeps its deadline; a request the shutdown
+            // refused ends the exchange rather than hanging it.
+            auto send_sync_blocks = [&](taz::Transport& sock, std::uint64_t from_height, std::uint64_t announced) -> bool {
+                if (from_height > announced) {
+                    std::cerr << "taznode: the peer's height (" << from_height
+                              << ") is above the height we announced (" << announced << "); nothing to send\n";
+                    return true;
                 }
-                taz::PeerRateLimiter& ip_limits = consensus ? consensus_ip_limits : peer_limits;   // a validator that only listens cannot know who will dial it
-                if (!ip_limits.allow(peer_ipv4)) {
-                    std::cerr << "taznode: rate-limited inbound connection from " << peer_ipv4
-                              << " (attempt budget or failure cooldown)\n";
-                    peer.close();
-                    continue;
+                CoreBlocksAfterRequest blocks;
+                blocks.height = from_height;
+                blocks.announced = announced;
+                auto blocks_future = blocks.reply.get_future();
+                if (!core_queue.post(std::move(blocks))) { std::cerr << kQueueFull; return false; }
+                std::vector<taz::Block> batch;
+                if (!await_reply(blocks_future, batch)) return false;
+                const std::uint64_t missing = announced - from_height;
+                const std::uint64_t expected = std::min(missing, kMaxBlocksPerSync);
+                if (batch.size() != expected) return false;   // the core logged which block of ours is missing
+                std::string err;
+                for (std::size_t n = 0; n < batch.size(); ++n) {
+                    const std::uint64_t wanted = from_height + 1 + static_cast<std::uint64_t>(n);
+                    const std::string text = taz::block_to_json(batch[n]);
+                    if (text.size() > taz::kMaxPayloadBytes) {
+                        std::cerr << "taznode: block " << wanted << " is larger than one message\n";
+                        return false;
+                    }
+                    if (!taz::send_message(sock, taz::kMsgBlocks, text, &err)) {
+                        std::cerr << "taznode: " << err << "\n";
+                        return false;
+                    }
                 }
-                // The ten seconds start when the connection is accepted, not at each read.
-                const auto auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
-                bool peer_ok = false;
-                if (tls_enabled) {
-                    auto context = taz::TlsContext::make_server(tls_config, &net_err);
-                    if (!context) {
-                        std::cerr << "taznode: TLS configuration failed: " << net_err << "\n";
+                std::cout << "taznode: sent " << batch.size() << " block(s) from height " << (from_height + 1) << "\n";
+                if (missing > batch.size())
+                    std::cout << "taznode: " << (missing - batch.size()) << " block(s) left for the next sync\n";
+                return true;
+            };
+            auto receive_sync_blocks = [&](taz::Transport& sock, std::uint64_t expected) -> bool {
+                const std::uint64_t wanted = std::min(expected, kMaxBlocksPerSync);
+                const auto started = std::chrono::steady_clock::now();
+                const taz::Deadline deadline = started + kSyncTimeBudget;
+                std::vector<taz::Block> batch;
+                std::size_t wire_bytes = 0;
+                bool read_ok = true;
+                for (std::uint64_t n = 0; n < wanted && read_ok; ++n) {
+                    if (stop_requested) { read_ok = false; break; }   // shutting down: stop reading, apply what came
+                    const std::optional<SyncBlockRead> read = read_sync_block(sock, deadline);
+                    if (!read) { read_ok = false; break; }
+                    wire_bytes += read->wire_bytes;
+                    batch.push_back(std::move(read->block));
+                    if (wire_bytes > kSyncByteBudget) break;   // the rest waits for the next round; the core reports it
+                }
+                if (batch.empty()) return read_ok;   // nothing was read: the read logged why
+                CoreApplyBlocksRequest apply;
+                apply.batch = std::move(batch);
+                apply.wire_bytes = wire_bytes;
+                auto apply_future = apply.reply.get_future();
+                if (!core_queue.post(std::move(apply))) { std::cerr << kQueueFull; return false; }
+                bool applied;
+                if (!await_reply(apply_future, applied)) return false;
+                return read_ok && applied;
+            };
+            auto run_inbound_exchange = [&](taz::Transport& sock, const std::string& peer_id, taz::Deadline auth_deadline) -> bool {
+                std::string err;   // this thread's own error string: net_err belongs to the core and the outbound thread
+                // hello(): the hello this node sends a fresh peer; the core builds it from the chain.
+                CoreHelloRequest hello_request;
+                auto hello_future = hello_request.reply.get_future();
+                if (!core_queue.post(std::move(hello_request))) { std::cerr << kQueueFull; return false; }
+                taz::Hello ours;
+                if (!await_reply(hello_future, ours)) return false;
+                taz::Hello theirs;
+                std::string authenticated_peer_id;
+                taz::PubKey peer_key{};
+                bool peer_key_proven = false;
+                bool consensus_peer = false;
+                const bool we_speak_first = false;   // an inbound peer is accepted, never dialled
+                if (require_identity) {
+                    if (!taz::exchange_authenticated_hello(sock, ours, identity_sk, theirs, we_speak_first, &err, auth_deadline)) {
+                        std::cerr << "taznode: authenticated handshake refused: " << err << "\n";
+                        return false;
+                    }
+                    authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs.pubkey));
+                    peer_key = theirs.pubkey;
+                    peer_key_proven = true;
+                    std::cout << "taznode: peer identity=" << authenticated_peer_id
+                              << " (proof verified on this connection)\n";
+                } else {
+                    if (!taz::hello_has_nonce(ours)) {
+                        std::cerr << "taznode: this node could not generate a nonce; refusing to start a handshake\n";
+                        return false;
+                    }
+                    if (have_identity && !taz::sign_hello(ours, identity_sk)) {
+                        std::cerr << "taznode: could not sign the handshake with the identity key\n";
+                        return false;
+                    }
+                    std::string their_hello_bytes;
+                    if (!taz::exchange_hello(sock, ours, theirs, we_speak_first, &err, auth_deadline, &their_hello_bytes)) {
+                        std::cerr << "taznode: the handshake failed: " << err << "\n";
+                        return false;
+                    }
+                    if (!taz::hello_has_nonce(theirs)) {
+                        std::cerr << "taznode: the peer's hello has no nonce; refusing\n";
+                        return false;
+                    }
+                    if (taz::hello_has_identity(theirs) && !taz::hello_signature_ok(theirs)) {
+                        std::cerr << "taznode: the peer sent an identity signature that does not verify; refused\n";
+                        return false;
+                    }
+                    const taz::HandshakeDecision decision = taz::check_peer(ours, theirs);
+                    if (!decision.ok) {
+                        std::cerr << "taznode: peer refused: " << decision.reason << "\n";
+                        return false;
+                    }
+                    const std::string my_hello_bytes = taz::encode_hello(ours);
+                    const std::string transcript =
+                        taz::auth_transcript(ours, my_hello_bytes, theirs, their_hello_bytes);
+                    if (transcript.empty()) {
+                        std::cerr << "taznode: could not build the authentication transcript; refusing\n";
+                        return false;
+                    }
+                    taz::AuthMessage mine;
+                    if (have_identity && !taz::sign_auth(mine, identity_sk, transcript)) {
+                        std::cerr << "taznode: could not sign the authentication transcript\n";
+                        return false;
+                    }
+                    if (!taz::send_message(sock, taz::kMsgAuth, taz::encode_auth(mine), &err, auth_deadline)) {
+                        std::cerr << "taznode: " << err << "\n";
+                        return false;
+                    }
+                    std::uint8_t type = 0;
+                    std::string payload;
+                    if (!taz::recv_message(sock, type, payload, &err, auth_deadline)) {
+                        std::cerr << "taznode: " << err << "\n";
+                        return false;
+                    }
+                    if (type != taz::kMsgAuth) {
+                        std::cerr << "taznode: the peer did not send an identity proof\n";
+                        return false;
+                    }
+                    taz::AuthMessage theirs_auth;
+                    std::string why;
+                    if (!taz::decode_auth(payload, theirs_auth, &why)) {
+                        std::cerr << "taznode: the peer's identity proof cannot be read: " << why << "\n";
+                        return false;
+                    }
+                    if (taz::hello_has_identity(theirs) && theirs_auth.pubkey != theirs.pubkey) {
+                        std::cerr << "taznode: the connection proof key does not match the signed hello identity; refused\n";
+                        return false;
+                    }
+                    bool anonymous = true;
+                    for (std::uint8_t b : theirs_auth.pubkey)
+                        if (b != 0) anonymous = false;
+                    if (anonymous) {
+                        std::cout << "taznode: peer is anonymous (no identity proof)\n";
                     } else {
-                        auto connection = context->accept(peer, &net_err, auth_deadline);
+                        if (!taz::auth_ok(theirs_auth, transcript)) {
+                            std::cerr << "taznode: the peer's identity proof does not verify; refused\n";
+                            return false;
+                        }
+                        authenticated_peer_id = taz::to_hex(taz::address_from_pubkey(theirs_auth.pubkey));
+                        peer_key = theirs_auth.pubkey;
+                        peer_key_proven = true;
+                        std::cout << "taznode: peer identity=" << authenticated_peer_id
+                                  << " (proof verified on this connection)\n";
+                    }
+                }
+                // Allowlist: a pure check on the hello's key, so the peer thread does it without the core.
+                if (allowlist_enabled) {
+                    const std::string peer_address = taz::to_hex(taz::address_from_pubkey(theirs.pubkey));
+                    if (allowed_peers.find(peer_address) == allowed_peers.end()) {
+                        const std::string reason = "peer address " + peer_address + " is not in the peer allowlist";
+                        std::cerr << "taznode: peer refused: " << reason << "\n";
+                        (void)taz::send_message(sock, taz::kMsgNoBlock, reason, &err, auth_deadline);
+                        return false;
+                    }
+                }
+                // admit(peer identity): the sync budgets are the core's. Anonymous peers are not budgeted, as before.
+                if (!authenticated_peer_id.empty()) {
+                    CoreAdmitRequest admit;
+                    admit.peer = peer_key;
+                    admit.peer_id = authenticated_peer_id;
+                    auto admit_future = admit.reply.get_future();
+                    if (!core_queue.post(std::move(admit))) { std::cerr << kQueueFull; return false; }
+                    taz::CoreAdmitResult admitted;
+                    if (!await_reply(admit_future, admitted)) return false;
+                    consensus_peer = admitted.consensus_peer;
+                    if (!admitted.admitted) {
+                        (void)taz::send_message(sock, taz::kMsgNoBlock, admitted.reason, &err, auth_deadline);
+                        return false;
+                    }
+                }
+                // A refusal must be visible to the other side; an inbound peer is the accepter, so it confirms.
+                if (!taz::send_message(sock, taz::kMsgAccept, {}, &err, auth_deadline)) {
+                    std::cerr << "taznode: " << err << "\n";
+                    return false;
+                }
+                std::cout << "taznode: peer accepted chain_id=" << theirs.chain_id
+                          << " protocol=" << theirs.protocol_version
+                          << " height=" << theirs.best_height
+                          << " genesis=" << taz::to_hex(theirs.genesis_commitment) << "\n";
+                // The consensus exchange and the inbound relay, after the sync decision below.
+                auto relay_and_consensus = [&]() -> bool {
+                    // The inbound relay: read the batch off the wire (the network unit), then let the core put
+                    // it into the mempool (the chain work). A message that is not a relay batch, or a peer that
+                    // timed out or closed, is ignored exactly as receive_tx_relay_batch always ignored it.
+                    {
+                        std::vector<taz::Transaction> transactions;
+                        std::size_t rejected = 0;
+                        const taz::TxRelayReadResult read = taz::read_tx_relay_batch(sock, transactions, rejected, &err);
+                        if (read == taz::TxRelayReadResult::Failed) {
+                            std::cerr << "taznode: transaction relay rejected: " << err << "\n";
+                            return false;
+                        }
+                        if (read == taz::TxRelayReadResult::Batch) {
+                            CoreApplyTxRelayRequest relay;
+                            relay.transactions = std::move(transactions);
+                            relay.peer_id = authenticated_peer_id.empty() ? peer_id : authenticated_peer_id;
+                            auto relay_future = relay.reply.get_future();
+                            if (!core_queue.post(std::move(relay))) { std::cerr << kQueueFull; return false; }
+                            taz::TxRelayStats stats;
+                            if (!await_reply(relay_future, stats)) return false;
+                            if (stats.accepted || stats.duplicates || stats.rejected)
+                                std::cout << "taznode: relayed transactions accepted=" << stats.accepted
+                                          << " duplicate=" << stats.duplicates << " rejected=" << stats.rejected << "\n";
+                        }
+                    }
+                    // The consensus exchange, after sync and relay: only between two validators that proved keys.
+                    if (!consensus_peer) return true;
+                    const taz::Deadline phase_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                    auto receive_all = [&]() -> bool {
+                        for (int n = 0; n < 256; ++n) {
+                            if (stop_requested) return false;   // shutting down
+                            std::uint8_t type = 0;
+                            std::string payload;
+                            if (!taz::recv_message(sock, type, payload, &err, phase_deadline)) {
+                                std::cerr << "taznode: consensus receive failed: " << err << "\n";
+                                return false;
+                            }
+                            if (type == taz::kMsgConsensusEnd) return true;
+                            CoreConsensusInRequest cin;
+                            cin.message.type = type;
+                            cin.message.payload = payload;
+                            cin.peer = peer_key;
+                            auto cin_future = cin.reply.get_future();
+                            if (!core_queue.post(std::move(cin))) { std::cerr << kQueueFull; return false; }
+                            bool used;
+                            if (!await_reply(cin_future, used)) return false;
+                            if (!used) return false;   // the core logged why
+                        }
+                        std::cerr << "taznode: consensus peer sent too many messages\n";
+                        return false;
+                    };
+                    auto send_all = [&]() -> bool {
+                        CoreConsensusOutboxRequest out;
+                        auto out_future = out.reply.get_future();
+                        if (!core_queue.post(std::move(out))) { std::cerr << kQueueFull; return false; }
+                        std::vector<taz::ConsensusWireMessage> messages;
+                        if (!await_reply(out_future, messages)) return false;
+                        for (const taz::ConsensusWireMessage& m : messages)
+                            if (!taz::send_message(sock, m.type, m.payload, &err, phase_deadline)) {
+                                std::cerr << "taznode: consensus send failed: " << err << "\n";
+                                return false;
+                            }
+                        if (!taz::send_message(sock, taz::kMsgConsensusEnd, {}, &err, phase_deadline)) {
+                            std::cerr << "taznode: consensus send failed: " << err << "\n";
+                            return false;
+                        }
+                        return true;
+                    };
+                    return receive_all() && send_all();
+                };
+                // The sync decision, on the snapshot of the hello we sent: both sides saw the same two hellos,
+                // so the direction is symmetric and nobody waits for data the other decided not to send.
+                const std::uint64_t our_height = ours.best_height;
+                const taz::Hash32 our_tip = ours.tip_hash;
+                if (theirs.best_height == our_height && theirs.tip_hash == our_tip) {
+                    std::cout << "taznode: already in sync at height " << our_height << "; nothing to send\n";
+                    return relay_and_consensus();
+                }
+                if (our_height > theirs.best_height) {
+                    if (!send_sync_blocks(sock, theirs.best_height, our_height)) return false;
+                    return relay_and_consensus();
+                }
+                if (theirs.best_height > our_height) {
+                    if (!receive_sync_blocks(sock, theirs.best_height - our_height)) return false;
+                    return relay_and_consensus();
+                }
+                // Same height, different tip: a real fork. Ask, read the peer's ask, answer with our tip, read
+                // their tip; then the core decides and makes the decision real (resolve_fork).
+                if (our_height == 0) {
+                    std::cerr << "taznode: the peer disagrees at genesis; refusing to continue\n";
+                    return false;
+                }
+                const taz::Deadline fork_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(60);
+                const std::string want = std::to_string(our_height);
+                if (!taz::send_message(sock, taz::kMsgWant, want, &err, fork_deadline)) {
+                    std::cerr << "taznode: " << err << "\n";
+                    return false;
+                }
+                std::uint8_t type = 0;
+                std::string payload;
+                if (!taz::recv_message(sock, type, payload, &err, fork_deadline)) {
+                    std::cerr << "taznode: " << err << "\n";
+                    return false;
+                }
+                if (type != taz::kMsgWant) {
+                    std::cerr << "taznode: expected the peer to ask for our tip, got message type "
+                              << static_cast<int>(type) << "\n";
+                    return false;
+                }
+                CoreOurTipRequest tip_request;
+                auto tip_future = tip_request.reply.get_future();
+                if (!core_queue.post(std::move(tip_request))) { std::cerr << kQueueFull; return false; }
+                taz::Block our_tip_block;
+                if (!await_reply(tip_future, our_tip_block)) return false;
+                if (!taz::send_message(sock, taz::kMsgBlocks, taz::block_to_json(our_tip_block), &err, fork_deadline)) {
+                    std::cerr << "taznode: " << err << "\n";
+                    return false;
+                }
+                if (!taz::recv_message(sock, type, payload, &err, fork_deadline)) {
+                    std::cerr << "taznode: " << err << "\n";
+                    return false;
+                }
+                if (type == taz::kMsgNoBlock) {
+                    std::cerr << "taznode: the peer has no block at height " << our_height
+                              << "; keeping our chain\n";
+                    return true;
+                }
+                if (type != taz::kMsgBlocks) {
+                    std::cerr << "taznode: expected the peer's tip block, got message type "
+                              << static_cast<int>(type) << "\n";
+                    return false;
+                }
+                CoreResolveForkRequest fork;
+                fork.payload = payload;
+                auto fork_future = fork.reply.get_future();
+                if (!core_queue.post(std::move(fork))) { std::cerr << kQueueFull; return false; }
+                bool fork_ok;
+                if (!await_reply(fork_future, fork_ok)) return false;
+                if (!fork_ok) return false;   // the core logged why
+                return relay_and_consensus();
+            };
+            auto serve_inbound_connection = [&](PeerSlot& slot, taz::Socket peer, std::string peer_ipv4) {
+                // Free the slot when this exchange is over, whatever happens.
+                struct SlotGuard {
+                    PeerSlot& s;
+                    std::atomic<std::size_t>& active;
+                    std::condition_variable* cv;
+                    ~SlotGuard() { s.busy = false; --active; cv->notify_one(); }
+                } guard{slot, active_peers, &slots_cv};
+                // The ten seconds start when the connection is accepted, not at each read: the TLS handshake and
+                // the hello exchange share this one deadline, exactly as the single-threaded node gave them.
+                const taz::Deadline auth_deadline = std::chrono::steady_clock::now() + std::chrono::seconds(10);
+                bool peer_ok = false;
+                std::string tls_err;
+                if (tls_enabled) {
+                    auto context = taz::TlsContext::make_server(tls_config, &tls_err);
+                    if (!context) {
+                        std::cerr << "taznode: TLS configuration failed: " << tls_err << "\n";
+                    } else {
+                        auto connection = context->accept(peer, &tls_err, auth_deadline);
                         if (!connection) {
-                            std::cerr << "taznode: TLS peer refused: " << net_err << "\n";
+                            std::cerr << "taznode: TLS peer refused: " << tls_err << "\n";
                         } else {
                             taz::TlsTransport transport(peer, std::move(context), std::move(connection));
-                            peer_ok = handle_peer(transport, false, auth_deadline, peer_ipv4);
+                            peer_ok = run_inbound_exchange(transport, peer_ipv4, auth_deadline);
                         }
                     }
                 } else {
                     taz::PlainTransport transport(peer);
-                    peer_ok = handle_peer(transport, false, auth_deadline, peer_ipv4);
+                    peer_ok = run_inbound_exchange(transport, peer_ipv4, auth_deadline);
                 }
-                ip_limits.record_result(peer_ipv4, peer_ok);
-                if (peer_ok) {
-                    ++served;
-                    std::cout << "taznode: served " << served << quota()
-                              << ", our height is now " << chain.height() << std::endl;
+                // finished(ok): the core counts it, records it against the IP, and answers the exchange. The
+                // peer thread waits for that reply so the count lands before the slot frees.
+                CoreFinishedRequest finished;
+                finished.ok = peer_ok;
+                finished.peer_ipv4 = peer_ipv4;
+                auto done = finished.reply.get_future();
+                if (core_queue.post(std::move(finished))) {
+                    try { done.get(); } catch (const std::exception&) {}   // the shutdown refused it: nothing left to count
                 } else {
-                    all_ok = false;
-                    std::cout << "taznode: refused one connection; still waiting for "
-                              << (unlimited ? std::string("peers") : std::to_string(wanted - served) + " peer(s)") << std::endl;
+                    std::cerr << kQueueFull;   // a peer could not be counted: logged, never silent
+                }
+            };
+
+            // The accept thread: it takes the listening socket, charges the per-IP budget, and hands each
+            // connection to a peer thread. It never does chain work and never waits on a peer's exchange.
+            std::thread accept_thread([&] {
+                taz::PeerRateLimiter& ip_limits = consensus ? consensus_ip_limits : peer_limits;   // a validator that only listens cannot know who will dial it
+                while (!stop_requested) {
+                    // Quota: stop taking new connections once `wanted` peers are served or in flight. Wait for a
+                    // slot rather than break, so a peer that is refused frees its attempt and the node keeps going
+                    // until `wanted` peers are served — exactly what the single-threaded loop did, where a peer was
+                    // handled before the next was taken. Without this, more peers could be in flight than the quota
+                    // allows and the served count would run past --max-peers.
+                    if (!unlimited) {
+                        std::unique_lock<std::mutex> quota_guard(slots_mutex);
+                        while (!stop_requested && served_count + active_peers >= wanted)
+                            slots_cv.wait_for(quota_guard, std::chrono::milliseconds(50),
+                                              [&] { return stop_requested.load() || served_count + active_peers < wanted; });
+                        if (stop_requested) break;
+                    }
+                    taz::Socket peer;
+                    std::string peer_ipv4;
+                    std::string accept_err;
+                    if (!taz::accept_one(listener.socket, peer, &accept_err,
+                                         std::chrono::steady_clock::now() + std::chrono::milliseconds(50), &peer_ipv4)) {
+                        continue;   // no connection (or the wait expired): recheck the stop and quota conditions
+                    }
+                    {
+                        std::lock_guard<std::mutex> guard(ip_limits_mutex);
+                        if (!ip_limits.allow(peer_ipv4)) {
+                            std::cerr << "taznode: rate-limited inbound connection from " << peer_ipv4
+                                      << " (attempt budget or failure cooldown)\n";
+                            peer.close();
+                            continue;
+                        }
+                    }
+                    // A peer thread per connection, capped at sixteen: claim a slot, or wait for one to come
+                    // free. The thread is created under the slots lock, so shutdown can never miss it.
+                    bool started = false;
+                    {
+                        std::unique_lock<std::mutex> guard(slots_mutex);
+                        while (!stop_requested) {
+                            for (auto& candidate : peer_slots) {
+                                bool expected = false;
+                                if (candidate.busy.compare_exchange_strong(expected, true)) {
+                                    ++active_peers;   // the slot now belongs to a running peer thread; SlotGuard lowers it on the way out
+                                    if (candidate.thread.joinable()) candidate.thread.join();   // the last exchange on this slot is over
+                                    candidate.thread = std::thread(serve_inbound_connection, std::ref(candidate), std::move(peer), std::move(peer_ipv4));
+                                    started = true;
+                                    break;
+                                }
+                            }
+                            if (started) break;
+                            slots_cv.wait_for(guard, std::chrono::milliseconds(50), [&] { return stop_requested.load(); });
+                        }
+                        if (!started) peer.close();   // shutting down: drop the connection rather than leak it
+                    }
+                    if (!started) break;
+                }
+            });
+
+            // The consensus dials: every configured validator is dialled about five times a second. Until step
+            // 4 gives outbound its own peer threads, this stopgap thread runs the exchange the way the core
+            // always did, inline; the core thread itself never touches a socket.
+            std::thread dial_thread;
+            bool dial_started = false;
+            if (consensus && !consensus_dial.empty()) {
+                dial_started = true;
+                dial_thread = std::thread([&] {
+                    std::vector<std::chrono::steady_clock::time_point> next_dial(consensus_dial.size(), std::chrono::steady_clock::now());
+                    while (!stop_requested) {
+                        bool dialed = false;
+                        for (std::size_t d = 0; d < consensus_dial.size(); ++d) {
+                            if (std::chrono::steady_clock::now() < next_dial[d]) continue;
+                            taz::Socket socket;
+                            std::string dial_err;
+                            bool dial_ok = false;
+                            if (taz::connect_to(consensus_dial[d].first, consensus_dial[d].second, socket, &dial_err)) {
+                                taz::PlainTransport transport(socket);
+                                dial_ok = handle_peer(transport, true, std::chrono::steady_clock::now() + std::chrono::seconds(3), consensus_dial[d].first);
+                            }
+                            next_dial[d] = std::chrono::steady_clock::now() + std::chrono::milliseconds(dial_ok ? 200 : 1000);
+                            {
+                                std::unique_lock<std::shared_mutex> writing(chain_lock);
+                                consensus->tick(consensus_clock());
+                            }
+                            dialed = true;
+                        }
+                        if (!dialed) std::this_thread::sleep_for(std::chrono::milliseconds(50));
+                    }
+                });
+            }
+            // The core thread: drain the request queue until the next timer, then run that timer's work. It
+            // never touches a socket. A node with no timers still polls the queue at a short floor, so the core
+            // stays responsive without spinning.
+            auto next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
+            auto next_consensus_tick = std::chrono::steady_clock::now();
+            while (true) {
+                if (stop_requested) break;
+                if (serve_timeout != 0 && std::chrono::steady_clock::now() >= serve_deadline) {
+                    // Running out of time is not a failure of this node: it served what it could.
+                    std::cout << "taznode: stopped waiting after " << serve_timeout << "s with " << served_count
+                              << quota() << " peer(s) served" << std::endl;
+                    break;
+                }
+                if (!unlimited && served_count >= wanted && active_peers == 0) break;   // max-peers reached, every exchange done
+                auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(20);   // floor: never spin
+                if (consensus) deadline = std::min(deadline, next_consensus_tick);
+                if (produce_every != 0) deadline = std::min(deadline, next_block);
+                if (serve_timeout != 0) deadline = std::min(deadline, serve_deadline);
+                if (deadline <= std::chrono::steady_clock::now())
+                    deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(1);
+                drain_core_requests(core_queue, core_request_handler, deadline);
+                // The timers that are due: the consensus tick, and a block when one is owed.
+                if (consensus && std::chrono::steady_clock::now() >= next_consensus_tick) {
+                    {
+                        std::unique_lock<std::shared_mutex> writing(chain_lock);
+                        consensus->tick(consensus_clock());
+                    }
+                    next_consensus_tick = std::chrono::steady_clock::now() + std::chrono::milliseconds(50);
+                }
+                if (produce_every != 0 && std::chrono::steady_clock::now() >= next_block) {
+                    std::this_thread::sleep_until(next_block);
+                    // The tip is read again every time: a peer may have brought blocks since the last tick, and the
+                    // chain demands a timestamp strictly greater than the tip's.
+                    const std::int64_t now = now_seconds();
+                    std::int64_t tip_time;
+                    {
+                        std::shared_lock<std::shared_mutex> reading(chain_lock);
+                        tip_time = chain.blocks().back().timestamp;
+                    }
+                    if (tip_time >= now + chain.max_future_seconds()) {
+                        std::cerr << "taznode: not making a block: the chain's tip timestamp (" << tip_time
+                                  << ") is beyond this clock; waiting\n";
+                    } else {
+                        const std::int64_t stamp = now > tip_time ? now : tip_time + 1;
+                        taz::ChainResult made;
+                        std::vector<taz::Transaction> txs;
+                        {
+                            // Chain first, then pool: the same order the API uses. The pool's transactions are chosen
+                            // against the state they will be applied to, so none of them can be refused by the block.
+                            std::unique_lock<std::shared_mutex> writing(chain_lock);
+                            {
+                                std::lock_guard<std::mutex> guard(pool_lock);
+                                txs = pool.select(chain.state(), chain.height(), taz::MAX_BLOCK_TXS);
+                            }
+                            made = chain.producers().empty()
+                                ? chain.append_block(txs, stamp, now + chain.max_future_seconds())
+                                : chain.append_block_signed(txs, stamp, produce_sk, produce_pk, now + chain.max_future_seconds());
+                        }
+                        if (made.ok) {
+                            std::lock_guard<std::mutex> guard(pool_lock);
+                            pool.remove_included(txs);
+                        }
+                        prune_pool();
+                        if (!made.ok) {
+                            // With several producers it is not always our turn; that is a skipped tick, not a crash.
+                            std::cerr << "taznode: no block this time: " << made.error << "\n";
+                        } else {
+                            std::string save_err;
+                            bool saved = false;
+                            {
+                                // The save reads the whole chain, and an outbound exchange may be writing it: the
+                                // file is written from one stable chain, under the write lock.
+                                std::unique_lock<std::shared_mutex> writing(chain_lock);
+                                saved = taz::save_chain_json(chain, chain_file, &save_err);
+                            }
+                            if (!saved) {
+                                std::cerr << "taznode: cannot write " << chain_file << ": " << save_err << "\n";
+                                hard_stop = true;          // stop the node, then leave through the normal shutdown
+                                stop_requested = true;
+                            } else {
+                                std::uint64_t produced_height;
+                                taz::Hash32 produced_hash;
+                                {
+                                    std::shared_lock<std::shared_mutex> reading(chain_lock);
+                                    produced_height = chain.height();
+                                    produced_hash = chain.blocks().back().hash();
+                                }
+                                std::cout << "taznode: produced block height=" << produced_height
+                                          << " hash=" << taz::to_hex(produced_hash) << " transactions=" << txs.size()
+                                          << (chain.producers().empty() ? " (unsigned: this chain declares no producers)" : " (signed by the producer)")
+                                          << std::endl;
+                            }
+                        }
+                    }
+                    next_block = std::chrono::steady_clock::now() + std::chrono::seconds(produce_every);
                 }
             }
+
+            // Shutdown: stop accepting, close the queue so every waiting peer is refused instead of left hanging,
+            // then join the threads. Every socket operation keeps a deadline, so each peer thread ends on its own.
+            stop_requested = true;
+            accept_thread.join();
+            // Close the queue first: every peer thread still waiting on a reply is refused and ends, rather than
+            // being left hanging while the dial thread finishes its exchange.
+            core_queue.close();
+            {
+                std::lock_guard<std::mutex> guard(slots_mutex);
+                for (auto& slot : peer_slots)
+                    if (slot.thread.joinable()) slot.thread.join();
+            }
+            if (dial_started) dial_thread.join();
         }
         if (serve_api) api.stop();
         taz::net_cleanup();
+        if (hard_stop) return 3;
         return all_ok ? 0 : 3;
     }
 

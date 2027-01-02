@@ -22,6 +22,7 @@
 #include "taz/consensus_runtime.hpp"
 #include "taz/crypto.hpp"
 #include "taz/hello.hpp"
+#include "taz/tx_relay.hpp"
 
 #include <chrono>
 #include <cstddef>
@@ -43,19 +44,28 @@ struct CoreHelloRequest {                 // hello(): the hello this node sends 
     std::promise<Hello> reply;
 };
 
+struct CoreAdmitResult {                  // what admit() decided, with the reason the wire and the log carry
+    bool admitted{false};
+    std::string reason;                   // empty when admitted; the refusal text otherwise
+    bool consensus_peer{false};           // the proved key is one of the chain's validators: the peer exchanges consensus with it
+};
 struct CoreAdmitRequest {                 // admit(peer identity): may this proved peer sync from us?
     PubKey peer{};                        // the key the peer proved on this connection; all zero when anonymous
     std::string peer_id;                  // hex address of that key, empty when anonymous (budget key)
-    std::promise<bool> reply;             // true = admitted; false = refuse (the core logs why)
+    std::promise<CoreAdmitResult> reply;  // the core logs the refusal reason itself; the peer sends it on the wire
 };
 
 struct CoreBlocksAfterRequest {           // blocks_after(height): one bounded batch to send a peer
     std::uint64_t height{0};              // send the blocks after this height
+    std::uint64_t announced{0};           // the height this node announced in its hello, which is what the receiver
+                                          // counted with: the batch never reaches past it (one block too many
+                                          // would sit in the socket and be read as the next message)
     std::promise<std::vector<Block>> reply;   // a copy of at most one bounded batch
 };
 
 struct CoreApplyBlocksRequest {           // apply_blocks(batch): a peer sent us these blocks
     std::vector<Block> batch;
+    std::size_t wire_bytes{0};            // the batch's size on the wire: the inbound byte budget counts bytes, not blocks
     std::promise<bool> reply;             // true = every block was accepted and saved
 };
 
@@ -71,14 +81,32 @@ struct CoreConsensusOutboxRequest {       // consensus_outbox(): what this node 
 
 struct CoreFinishedRequest {              // finished(ok): the peer exchange is over; count it
     bool ok{false};                       // true = a served peer, false = a refused/failed one
+    std::string peer_ipv4;                // the accepted connection's source: the per-IP failure cooldown is keyed by it
     std::promise<void> reply;
+};
+
+// The fork-tip exchange (same height, different tip) and the inbound transaction relay need two more units of
+// the same kind: the peer thread does the socket, the core does the chain work.
+struct CoreOurTipRequest {                // our_tip(): the block our chain ends at, for the fork-tip exchange
+    std::promise<Block> reply;            // the caller has checked there is a tip to send (height > 0)
+};
+struct CoreResolveForkRequest {           // resolve_fork(their tip): decide, and make the decision real
+    std::string payload;                  // the peer's tip block, exactly as it arrived on the wire
+    std::promise<bool> reply;             // true = resolved (kept or taken; the core logged it); false = refused
+};
+struct CoreApplyTxRelayRequest {          // apply_tx_relay(batch): a peer relayed us these transactions
+    std::vector<Transaction> transactions;
+    std::string peer_id;                  // hex address of the peer that sent them, empty when anonymous
+    std::promise<TxRelayStats> reply;     // what the mempool made of them
 };
 
 using CoreRequest = std::variant<CoreHelloRequest, CoreAdmitRequest, CoreBlocksAfterRequest,
                                  CoreApplyBlocksRequest, CoreConsensusInRequest,
-                                 CoreConsensusOutboxRequest, CoreFinishedRequest>;
+                                 CoreConsensusOutboxRequest, CoreFinishedRequest,
+                                 CoreOurTipRequest, CoreResolveForkRequest, CoreApplyTxRelayRequest>;
 
-enum class CoreRequestKind { Hello, Admit, BlocksAfter, ApplyBlocks, ConsensusIn, ConsensusOutbox, Finished };
+enum class CoreRequestKind { Hello, Admit, BlocksAfter, ApplyBlocks, ConsensusIn, ConsensusOutbox, Finished,
+                             OurTip, ResolveFork, ApplyTxRelay };
 CoreRequestKind core_request_kind(const CoreRequest& request) noexcept;
 
 // Serves one request: runs the core operation it asks for and fulfils its reply. The core supplies this; it may

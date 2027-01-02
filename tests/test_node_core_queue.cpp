@@ -34,7 +34,8 @@ CoreRequestHandler echoing_handler() {
                 hello.best_height = 4242;
                 r.reply.set_value(std::move(hello));
             } else if constexpr (std::is_same_v<T, CoreAdmitRequest>) {
-                r.reply.set_value(r.peer_id == "admit-me");
+                r.reply.set_value(CoreAdmitResult{r.peer_id == "admit-me",
+                                                  r.peer_id == "admit-me" ? std::string{} : std::string("not allowed")});
             } else if constexpr (std::is_same_v<T, CoreBlocksAfterRequest>) {
                 std::vector<Block> batch;
                 Block block;
@@ -52,6 +53,16 @@ CoreRequestHandler echoing_handler() {
                 message.payload = "outbox-payload";
                 out.push_back(std::move(message));
                 r.reply.set_value(std::move(out));
+            } else if constexpr (std::is_same_v<T, CoreOurTipRequest>) {
+                Block tip;
+                tip.height = 77;
+                r.reply.set_value(std::move(tip));
+            } else if constexpr (std::is_same_v<T, CoreResolveForkRequest>) {
+                r.reply.set_value(!r.payload.empty());
+            } else if constexpr (std::is_same_v<T, CoreApplyTxRelayRequest>) {
+                TxRelayStats relay_stats;
+                relay_stats.accepted = r.transactions.size();
+                r.reply.set_value(relay_stats);
             } else {
                 r.reply.set_value();   // CoreFinishedRequest
             }
@@ -106,7 +117,7 @@ void test_full_queue_refuses() {
 }
 
 void test_every_request_round_trips_its_reply() {
-    CoreRequestQueue queue(8);
+    CoreRequestQueue queue(11);
 
     CoreHelloRequest hello;            auto hello_reply = hello.reply.get_future();
     CoreAdmitRequest admit;            admit.peer_id = "admit-me"; auto admit_reply = admit.reply.get_future();
@@ -116,6 +127,9 @@ void test_every_request_round_trips_its_reply() {
     CoreConsensusInRequest cin;        cin.message.type = 7; cin.message.payload = "vote"; auto cin_reply = cin.reply.get_future();
     CoreConsensusOutboxRequest out;    auto outbox_reply = out.reply.get_future();
     CoreFinishedRequest done;          done.ok = true; auto done_reply = done.reply.get_future();
+    CoreOurTipRequest tip;             auto tip_reply = tip.reply.get_future();
+    CoreResolveForkRequest fork;       fork.payload = "their tip"; auto fork_reply = fork.reply.get_future();
+    CoreApplyTxRelayRequest relay;     relay.transactions.push_back(Transaction{}); auto relay_reply = relay.reply.get_future();
 
     CHECK(queue.post(std::move(hello)));
     CHECK(queue.post(std::move(admit)));
@@ -125,15 +139,22 @@ void test_every_request_round_trips_its_reply() {
     CHECK(queue.post(std::move(cin)));
     CHECK(queue.post(std::move(out)));
     CHECK(queue.post(std::move(done)));
+    CHECK(queue.post(std::move(tip)));
+    CHECK(queue.post(std::move(fork)));
+    CHECK(queue.post(std::move(relay)));
 
     std::size_t served = drain_core_requests(queue, echoing_handler(), in_ms(120));
-    CHECK(served == 8);
+    CHECK(served == 11);
 
     Hello hello_back = hello_reply.get();
     CHECK(hello_back.chain_id == "chain-from-core");
     CHECK(hello_back.best_height == 4242);
-    CHECK(admit_reply.get());
-    CHECK(!deny_reply.get());
+    const CoreAdmitResult admit_back = admit_reply.get();
+    CHECK(admit_back.admitted);
+    CHECK(admit_back.reason.empty());
+    const CoreAdmitResult deny_back = deny_reply.get();
+    CHECK(!deny_back.admitted);
+    CHECK(deny_back.reason == "not allowed");
     auto batch = blocks_reply.get();
     CHECK(batch.size() == 1);
     CHECK(batch[0].height == 100u);
@@ -144,6 +165,9 @@ void test_every_request_round_trips_its_reply() {
     CHECK(outbox[0].type == 7);
     CHECK(outbox[0].payload == "outbox-payload");
     done_reply.get();   // void reply: reaching here means it was fulfilled
+    CHECK(tip_reply.get().height == 77);
+    CHECK(fork_reply.get());
+    CHECK(relay_reply.get().accepted == 1);
 }
 
 void test_close_refuses_queued_and_wakes_waiters() {
@@ -189,6 +213,9 @@ void test_kind_covers_every_request() {
     CoreConsensusInRequest cin;
     CoreConsensusOutboxRequest out;
     CoreFinishedRequest done;
+    CoreOurTipRequest tip;
+    CoreResolveForkRequest fork;
+    CoreApplyTxRelayRequest relay;
     CHECK(core_request_kind(CoreRequest{std::move(hello)}) == CoreRequestKind::Hello);
     CHECK(core_request_kind(CoreRequest{std::move(admit)}) == CoreRequestKind::Admit);
     CHECK(core_request_kind(CoreRequest{std::move(blocks)}) == CoreRequestKind::BlocksAfter);
@@ -196,6 +223,9 @@ void test_kind_covers_every_request() {
     CHECK(core_request_kind(CoreRequest{std::move(cin)}) == CoreRequestKind::ConsensusIn);
     CHECK(core_request_kind(CoreRequest{std::move(out)}) == CoreRequestKind::ConsensusOutbox);
     CHECK(core_request_kind(CoreRequest{std::move(done)}) == CoreRequestKind::Finished);
+    CHECK(core_request_kind(CoreRequest{std::move(tip)}) == CoreRequestKind::OurTip);
+    CHECK(core_request_kind(CoreRequest{std::move(fork)}) == CoreRequestKind::ResolveFork);
+    CHECK(core_request_kind(CoreRequest{std::move(relay)}) == CoreRequestKind::ApplyTxRelay);
 }
 
 void test_handler_may_take_other_locks() {
