@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-25-guardian-recovery.html" aria-current="page">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a></aside><article><h1 id="tazvera-chain-architecture-part-25-of-100-guardian-recovery-end-to-end">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</h1>
+<p>This is the twenty-fifth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Part 3 covered the state structures (<code>PendingRecovery</code>, votes, the retired set) and part
+2 the transaction kinds; this part follows one feature — guardian recovery — through every
+layer it touches: the state rules, the node's signing modes, the wire parameters, the
+explorer's statement view, and the tests.</p>
+<h2 id="what-the-feature-is">What the feature is</h2>
+<p>An account's owner names trusted guardians. If the owner loses the key, enough guardians can
+vote to move the whole balance (and every asset) to a new address. Every step is a signed
+transaction; every delay is a chain parameter; every rule below is exercised by tests and by
+the demo chains the explorer replays.</p>
+<h2 id="the-rules-in-the-order-the-state-applies-them">The rules, in the order the state applies them</h2>
+<p><code>src/state.cpp</code> runs recovery bookkeeping in <code>begin_block()</code> before transactions, then the
+transaction rules in <code>apply()</code>:</p>
+<ol>
+<li><strong>Votes expire.</strong> A guardian vote cast in block V counts through block V + <code>VOTE_EXPIRY</code>
+   (1 000 blocks, v9.3): <code>std::erase_if(acc.votes, …)</code> drops older votes. An account with
+   votes always has guardians, so it never becomes an empty account by expiring.</li>
+<li><strong>A guardian change waits.</strong> Setting or changing guardians (<code>TxKind::SetGuardians</code>, kind 3)
+   applies immediately when the account has no effective guardian set yet; a <em>change</em> to an
+   existing set waits <code>safety_delay_blocks</code> (500) — v8.2: a change that comes due while a
+   recovery is already agreed is <strong>discarded</strong>, so a thief who held the owner key cannot slip
+   in a new veto key just before the recovery runs. The votes belonged to the old list and are
+   cleared.</li>
+<li><strong>Votes agree.</strong> Each guardian votes with <code>TxKind::RecoveryVote</code> (kind 4) for a target
+   address; when <code>guardian_threshold</code> votes name the same target, the recovery becomes active
+   with <code>ready_height = height + recovery_delay_blocks</code> (the chain parameter, 300 in the demo
+   chains).</li>
+<li><strong>The veto key may postpone once (R2).</strong> If the account has a veto key (part 31), it can
+   push the ready height back by <code>VETO_POSTPONE = 300</code> blocks — once: <code>veto_postponed</code> flips
+   and a second attempt is refused. A veto acceptance is its own transaction kind
+   (<code>TxKind::VetoAccept</code>, kind 8), signed by the offered veto key; the node prints such JSON
+   with <code>--sign-accept-veto</code> (part 13).</li>
+<li><strong>The recovery runs.</strong> When <code>ready_height &lt;= height</code>, the whole balance — plus every held
+   transfer leaving the account — moves to the target. The source address is added to the
+   retired set: <code>apply()</code> refuses any later transaction from it ("this address was retired by
+   a recovery") and refuses sends <em>to</em> it ("receiver address was retired by a recovery"). If
+   the target could not hold the funds (overflow, or the target is itself retired), the funds
+   return to the source and the recovery event records that nothing moved.</li>
+<li><strong>Assets move with the account.</strong> Every asset owned by the recovered address changes owner
+   to the target in the same block (the registry, part 26).</li>
+</ol>
+<h2 id="the-constants-where-each-lives">The constants, where each lives</h2>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Where it lives</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>VOTE_EXPIRY</code></td>
+<td>1 000 blocks</td>
+<td><code>include/taz/state.hpp</code> (and the explorer mirror, part 16)</td>
+</tr>
+<tr>
+<td><code>VETO_POSTPONE</code></td>
+<td>300 blocks, once</td>
+<td><code>include/taz/state.hpp</code> / explorer <code>VETO_POSTPONE = 300n</code></td>
+</tr>
+<tr>
+<td><code>recovery_delay_blocks</code></td>
+<td>a chain parameter (300 in the demo chains)</td>
+<td><code>params</code> in the export file; the explorer reads it with <code>decOr(…, 300n)</code></td>
+</tr>
+<tr>
+<td><code>max_guardians</code></td>
+<td>a chain parameter (5 in the demo chains)</td>
+<td><code>params</code></td>
+</tr>
+<tr>
+<td><code>guardian_threshold</code></td>
+<td>per account, 1..guardian count</td>
+<td>set by kind 3, checked in <code>apply()</code></td>
+</tr>
+</tbody>
+</table>
+<p>The recovery delay and guardian maximum travel in the chain's <code>params</code>, so every verifier
+reads them from the file it is checking rather than from compiled constants — the explorer
+mirror reads the same fields (<code>recovery_delay_blocks</code>, <code>max_guardians</code>).</p>
+<h2 id="the-nodes-part">The node's part</h2>
+<p>The node exposes the recovery steps as one-shot modes and signing helpers (part 13):
+<code>--sign-accept-veto &lt;account&gt;</code> prints a signed veto acceptance for <code>POST /tx</code>; the transfer,
+asset and guardian transaction kinds are constructed, signed and submitted by the demo
+generator and by real calls. <code>tools/gen_veto_demo.cpp</code> writes the veto demo chains the veto
+tests and the run book use.</p>
+<h2 id="the-explorers-part">The explorer's part</h2>
+<p>The mirror re-runs the whole rule set: vote expiry at exactly 1 000 blocks
+(<code>VOTE_EXPIRY = 1000n</code>), the single veto postpone (<code>VETO_POSTPONE = 300n</code>, with an explicit
+overflow sentence when the postpone would exceed <code>U64MAX</code>), the retirement refusals, and the
+statement labels — "a guardian vote", "recovery: funds moved", "funds arrived", "cancelled",
+"veto accepted" — so a reader sees the story, not raw kinds. The wallet statement's
+<code>EntryKind</code> values (<code>RecoveryVoted</code>, <code>RecoveryMoved</code>, <code>RecoveryArrived</code>, <code>RecoveryDropped</code>,
+<code>RecoveryCancelled</code>, <code>VetoAccepted</code>) come from the export layer (part 17). The demo chain
+<code>demo_recovery_chain.json</code> (361 KB) carries the whole scenario: three guardians named, one
+attempt cancelled, the key lost, two of three voting, the 300-block wait, the move, and the
+retirement.</p>
+<h2 id="the-honest-status">The honest status</h2>
+<p><code>docs/EXPLORER-RECOVERY-ASSET-OWNER-AUDIT.md</code> records the audit that the registry view shows
+current owners, not the owners from the registering transaction. Two documented limits: the
+docs said "the old address is retired" only after the code was verified to retire it
+(<code>retired_</code> set, part 3), and key rotation — changing the <em>key</em> rather than moving funds — is
+not a feature of this prototype.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_recovery.cpp</code></td>
+<td>the full state-machine flow: set guardians, vote, threshold, delay, run, retire</td>
+</tr>
+<tr>
+<td><code>tests/test_recovery_assets.cpp</code></td>
+<td>assets moving with the account, and the not-enough-room case</td>
+</tr>
+<tr>
+<td><code>tests/test_node_rwa.cpp</code></td>
+<td>the same flow through a real <code>taznode</code> process (part 13)</td>
+</tr>
+<tr>
+<td><code>tests/gen_veto_demo.cpp</code></td>
+<td>the veto demo chains: offer, acceptance, postpone</td>
+</tr>
+<tr>
+<td><code>explorer/check_demos.js</code></td>
+<td>the mirror replays <code>demo_recovery_chain.json</code>: 3 280/3 280 checks at this commit</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Threshold is per account, guardians per chain parameter.</strong> A chain sets <code>max_guardians</code>
+  in <code>params</code> (5 in the demos); an account picks 1–5 of them and a threshold between 1 and the
+  count.</li>
+<li><strong>A change of guardians cannot rescue a thief.</strong> The 500-block wait plus the v8.2 discard
+  rule mean a guardian change never overtakes an already-agreed recovery.</li>
+<li><strong>The veto postpone is once, not forever.</strong> After one 300-block push the recovery runs at
+  the postponed height; the flag <code>veto_postponed</code> is in the state and in the verifier.</li>
+<li><strong>Retirement is permanent.</strong> The retired set has no removal path; a recovered address can
+  never transact again — its funds and assets moved on.</li>
+<li><strong>Votes are cleared on agreement and on guardian change.</strong> A new guardian list invalidates
+  old votes by design (they belonged to the old list).</li>
+</ul>
+<p>The rules, constants and labels above are taken from <code>src/state.cpp</code>,
+<code>include/taz/state.hpp</code>, <code>explorer/script.src.js</code>, <code>src/export.cpp</code>'s <code>EntryKind</code>,
+<code>tools/taznode/main.cpp</code>, <code>src/export_demo.cpp</code>, <code>tests/test_recovery.cpp</code>,
+<code>tests/test_recovery_assets.cpp</code>, <code>tests/test_node_rwa.cpp</code> and
+<code>docs/EXPLORER-RECOVERY-ASSET-OWNER-AUDIT.md</code> at this commit. Anything not exercised by the
+named tests is marked not verified rather than assumed.</p></article></div></body></html>
