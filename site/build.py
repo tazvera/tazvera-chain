@@ -390,15 +390,18 @@ EMAIL = A["contact"]
 LIVE_LINKS = [("Website", "https://tazvera.com/"), ("Wallet app", "https://app.tazvera.com/"), ("Explorer", "https://explorer.tazvera.com/"),
               ("Chain source", "https://github.com/tazvera/tazvera-chain"), ("Wallet source", "https://github.com/tazvera/tazvera-wallet")] + \
              [(x["name"], x["url"]) for x in A["social"] if x["url"] and x["name"] != "GitHub"]
+DOCS = next((i for g in A["groups"] for i in g["items"] if i.get("page") == "/docs"), None)
+def lbl(n): return n if n.startswith('<span lang="en">') else e(n)   # a row label may carry a T() pair
 ROWS = {"/official": LIVE_LINKS + [("Email", "mailto:" + EMAIL)],
         "/community": [(x["name"], x["url"]) for x in A["social"] if x["url"]],
-        "/contact": [("Email", "mailto:" + EMAIL)] + [(x["name"], x["url"]) for x in A["social"] if x["name"] == "X" and x["url"]]}
+        "/contact": [("Email", "mailto:" + EMAIL)] + [(x["name"], x["url"]) for x in A["social"] if x["name"] == "X" and x["url"]],
+        "/docs": [(T(DOCS["title"], DOCS["title_hi"]), DOCS["url"])] if DOCS else []}
 stub_pages = []
 for g in A["groups"]:
     for i in g["items"]:
         if i["status"] == "ready": continue
         pth = i["page"]; slug = pth.strip("/")
-        rows = "".join('<div class="row"><i>%s</i><a href="%s"%s>%s</a></div>' % (e(n), e(u), ext(u), e(u.replace("mailto:", "").replace("https://", "").rstrip("/"))) for n, u in ROWS.get(pth, []))
+        rows = "".join('<div class="row"><i>%s</i><a href="%s"%s>%s</a></div>' % (lbl(n), e(u), ext(u), e(u.replace("mailto:", "").replace("https://", "").rstrip("/"))) for n, u in ROWS.get(pth, []))
         gh = ('<a class="btn-secondary" href="%s" rel="noopener">%s</a>' % (e(i["github"]), T("Read on GitHub", "GitHub पर पढ़ें"))) if i.get("github") else ""
         body = ('<!-- %s -->\n<section class="stub"><p class="crumb">%s</p><h1>%s</h1><p class="sub">%s</p>%s'
                 '<div class="cta"><a class="btn-primary" href="/"><span class="dot-orange"></span>%s</a>%s</div></section>') % (
