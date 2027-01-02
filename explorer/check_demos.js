@@ -194,6 +194,22 @@ const report = (ok, label, detail) => {
   assert(pageSrc.includes('class="skip"') && pageSrc.includes('<main id="main">'), "skip link targets the main landmark");
   assert(/id="lang-en"[^>]*aria-pressed/.test(pageSrc) && /id="lang-hi"[^>]*aria-pressed/.test(pageSrc), "language switch exposes its pressed state");
   assert(src.includes('btn.type = "button"'), "dynamic account buttons are real buttons (Enter/Space works)");
+  // Static clipping/overflow checks at phone/tablet/desktop widths (QUALITY-GATES #75).
+  // CI has no browser, so instead of measuring pixels this pins the CSS invariants that prevent
+  // horizontal overflow: nothing fixed wider than a phone, long content always wraps, and the
+  // responsive breakpoints stay in place.
+  const css = (pageSrc.match(/<style>([\s\S]*?)<\/style>/) || [])[1] || "";
+  for (const m of css.matchAll(/(?:^|[;{\s])(?:min-)?width\s*:\s*(\d+)px/g))
+    assert(Number(m[1]) <= 360, "no fixed width wider than a phone (" + m[1] + "px)");
+  for (const m of css.matchAll(/([^{}]+)\{[^{}]*white-space\s*:\s*nowrap[^{}]*\}/g))
+    assert(/\.(tag|num)\b/.test(m[1]), "white-space:nowrap only on short fixed content, got: " + m[1].trim().slice(0, 40));
+  assert(/\.mono\s*\{[^}]*word-break/.test(css), "mono values wrap (word-break)");
+  assert(/\.stat b\s*\{[^}]*word-break/.test(css), "stat values wrap (word-break)");
+  assert(/input\[type="text"\]\s*\{[^}]*min-width\s*:\s*0/.test(css), "text inputs can shrink (min-width: 0)");
+  const breaks = [...css.matchAll(/@media \(max-width:\s*(\d+)px\)/g)].map((m) => Number(m[1]));
+  assert(breaks.some((w) => w <= 480) && breaks.some((w) => w <= 900), "phone and tablet breakpoints are present");
+  assert(/name="viewport"\s+content="[^"]*width=device-width/.test(fs.readFileSync(path.join(__dirname, "index.html"), "utf8")),
+    "viewport meta uses width=device-width");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
