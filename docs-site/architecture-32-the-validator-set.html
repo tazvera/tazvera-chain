@@ -1,0 +1,335 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 32 of 100: the validator set · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-25-guardian-recovery.html">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a><a href="architecture-32-the-validator-set.html" aria-current="page">Tazvera Chain — architecture, part 32 of 100: the validator set</a><a href="architecture-33-the-node-core-request-queue.html">Tazvera Chain — architecture, part 33 of 100: the node core request queue</a><a href="architecture-34-block-sync-exchange.html">Tazvera Chain — architecture, part 34 of 100: block sync exchange</a><a href="architecture-35-the-json-rpc-bridge.html">Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge</a><a href="architecture-36-keys-and-one-shot-signing.html">Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing</a></aside><article><h1 id="tazvera-chain-architecture-part-32-of-100-the-validator-set">Tazvera Chain — architecture, part 32 of 100: the validator set</h1>
+<p>This is the thirty-second of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does today,
+not a plan. Part 7 covered finality and the commit-certificate rules; part 8 the consensus
+state machine; part 6 the genesis commitment and chain identity; part 12 persistence; and
+part 13 the node program. This part is the room called "the validator set": the fixed
+four-key manifest a protocol-4 chain starts with, its canonical bytes, and how its hash is
+bound into genesis and carried by the chain file and the node CLI.</p>
+<h2 id="what-the-validator-set-is">What the validator set is</h2>
+<p>Protocol 4 begins with exactly four validators of equal power. The set is an explicit
+genesis input, not a live or on-chain update: once installed it does not change, and there
+is no validator-registration, delegation, slashing or rotation transaction. The manifest is
+therefore part of the definition of the chain, like the two genesis balances and the
+producer list.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/consensus_validator_set.hpp</code></td>
+<td>42</td>
+<td><code>ValidatorSetEntry</code>, <code>ValidatorSetManifest</code>, the count/size constants, validation, encode/decode and hash declarations</td>
+</tr>
+<tr>
+<td><code>src/consensus_validator_set.cpp</code></td>
+<td>127</td>
+<td>validation rules, 246-byte canonical encoding, strict decoding, hash and commitment check</td>
+</tr>
+<tr>
+<td><code>include/taz/chain.hpp</code>, <code>src/chain.cpp</code></td>
+<td>—</td>
+<td><code>Chain::set_validator_set()</code>, protocol-4 block metadata, V5 genesis commitment, certified append</td>
+</tr>
+<tr>
+<td><code>src/persist.cpp</code>, <code>src/export.cpp</code></td>
+<td>—</td>
+<td><code>genesis_validators</code> in the chain file, writer and loader</td>
+</tr>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td>1,834</td>
+<td><code>--validators</code> on <code>--init-genesis</code>, protocol-4 load output, refusal of one-shot production</td>
+</tr>
+</tbody>
+</table>
+<p>The constants are fixed in the header:</p>
+<table>
+<thead>
+<tr>
+<th>Constant</th>
+<th>Value</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>kProtocol4ValidatorCount</code></td>
+<td><code>4</code></td>
+<td>exact number of validators</td>
+</tr>
+<tr>
+<td><code>kValidatorSetEntrySize</code></td>
+<td><code>60</code> bytes</td>
+<td><code>20</code> address + <code>32</code> public key + <code>8</code> voting power</td>
+</tr>
+<tr>
+<td><code>kValidatorSetEncodedSize</code></td>
+<td><code>246</code> bytes</td>
+<td><code>6</code> header bytes + <code>4 * 60</code></td>
+</tr>
+<tr>
+<td>magic</td>
+<td><code>TVSE</code></td>
+<td>first four bytes of the encoding</td>
+</tr>
+<tr>
+<td>version</td>
+<td><code>1</code></td>
+<td>encoding version byte</td>
+</tr>
+<tr>
+<td>hash domain</td>
+<td><code>TAZVERA/CONSENSUS/VALIDATOR-SET/v1</code></td>
+<td>prefix of the manifest hash preimage</td>
+</tr>
+<tr>
+<td>genesis domain</td>
+<td><code>TAZVERA-GENESIS-V5</code></td>
+<td>used when the validator-set hash is present</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-manifest-and-its-rules">The manifest and its rules</h2>
+<p><code>ValidatorSetManifest</code> holds a <code>std::vector&lt;ValidatorSetEntry&gt;</code>. Each entry has an
+<code>Address</code>, a <code>PubKey</code> and a <code>std::uint64_t voting_power</code> that defaults to <code>1</code>.
+<code>validate_validator_set(manifest, &amp;why)</code> checks, in this order:</p>
+<ol>
+<li>the vector has exactly four entries;</li>
+<li>for each entry: the address is not all zero, the public key is not all zero,
+   <code>address_from_pubkey(public_key) == address</code>, and <code>voting_power == 1</code>;</li>
+<li>no two entries share an address, and no two share a public key.</li>
+</ol>
+<p>The failure sentences are exact: <code>"protocol-4 genesis requires exactly four validators"</code>,
+<code>"validator address must not be zero"</code>, <code>"validator public key must not be zero"</code>,
+<code>"validator address does not match public key"</code>,
+<code>"initial validator voting power must be exactly one"</code>, <code>"duplicate validator address"</code> and
+<code>"duplicate validator public key"</code>. Validation never mutates the manifest.</p>
+<h2 id="canonical-encoding-and-strict-decoding">Canonical encoding and strict decoding</h2>
+<p><code>encode_validator_set()</code> validates the manifest first, then copies the entries and sorts
+them by address ascending, so the order a caller supplied cannot change the bytes. The
+output is replaced only on success; a failed encode leaves any existing output vector
+untouched. The encoded layout is:</p>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Offset</th>
+<th style="text-align: right;">Size</th>
+<th>Field</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;">0</td>
+<td style="text-align: right;">4</td>
+<td>magic <code>TVSE</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">4</td>
+<td style="text-align: right;">1</td>
+<td>version <code>1</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">5</td>
+<td style="text-align: right;">1</td>
+<td>validator count <code>4</code></td>
+</tr>
+<tr>
+<td style="text-align: right;">6</td>
+<td style="text-align: right;">60</td>
+<td>entry 0: 20-byte address, 32-byte public key, 8-byte little-endian voting power</td>
+</tr>
+<tr>
+<td style="text-align: right;">66</td>
+<td style="text-align: right;">60</td>
+<td>entry 1</td>
+</tr>
+<tr>
+<td style="text-align: right;">126</td>
+<td style="text-align: right;">60</td>
+<td>entry 2</td>
+</tr>
+<tr>
+<td style="text-align: right;">186</td>
+<td style="text-align: right;">60</td>
+<td>entry 3</td>
+</tr>
+<tr>
+<td style="text-align: right;">246</td>
+<td style="text-align: right;">—</td>
+<td>end</td>
+</tr>
+</tbody>
+</table>
+<p><code>decode_validator_set()</code> requires exactly 246 bytes and checks, in order: size, magic,
+version, count, then parses the four entries and validates the resulting manifest. As a
+final canonicality check it re-encodes the parsed manifest and requires byte-for-byte
+equality with the input, so unsorted entries are refused even though the set's hash would
+not depend on order. Its diagnostic sentences include <code>"validator set has wrong encoded
+size"</code>, <code>"invalid validator set magic"</code>, <code>"unsupported validator set version"</code>,
+<code>"validator set count must be exactly four"</code> and <code>"validator set encoding is not canonical"</code>.
+A failed decode leaves the destination manifest unchanged.</p>
+<h2 id="hashing-and-the-genesis-commitment">Hashing and the genesis commitment</h2>
+<p><code>validator_set_hash(manifest)</code> returns the all-zero <code>Hash32</code> when the manifest is invalid.
+For a valid manifest it returns:</p>
+<pre><code>SHA-256("TAZVERA/CONSENSUS/VALIDATOR-SET/v1" || canonical 246 bytes)
+</code></pre>
+<p><code>validate_validator_set_commitment(manifest, expected)</code> requires the computed hash to be
+nonzero and equal to <code>expected</code>.</p>
+<p><code>Chain::genesis_commitment()</code> switches to the <code>TAZVERA-GENESIS-V5</code> domain whenever a
+validator set is present. Its fixed-shape preimage is the two genesis accounts sorted by
+address (address and 8-byte big-endian balance each), then the 4-byte big-endian producer
+count (zero allowed), the producer addresses, the 4-byte big-endian slot length, and finally
+the 32-byte validator-set hash. A protocol-3 chain has no validator-set hash and keeps its
+previous V2, V3 or V4 commitment byte for byte, so adding a validator set changes the
+genesis commitment and therefore the chain identity.</p>
+<h2 id="chain-integration">Chain integration</h2>
+<p><code>Chain::set_validator_set(manifest)</code> is the only way a set enters a <code>Chain</code>. It refuses:</p>
+<ul>
+<li>an uninitialized chain with <code>"genesis is not initialized"</code>;</li>
+<li>a chain that already has a block after genesis with
+  <code>"the validator set can only be set before the first block"</code>;</li>
+<li>a second call with <code>"the validator set is already set and never changes"</code>;</li>
+<li>an invalid manifest with <code>"invalid validator set: &lt;validator error&gt;"</code>.</li>
+</ul>
+<p>On success it stores the manifest, sets block 0's <code>protocol_version</code> to <code>4</code>, stores the
+manifest hash in block 0's <code>validator_set_hash</code>, and recomputes block 0's <code>previous_hash</code>
+from the new genesis commitment. <code>Chain::protocol4()</code> is simply whether <code>validators_</code> has a
+value. A protocol-4 chain's blocks carry <code>protocol_version = 4</code> and the same
+<code>validator_set_hash</code>; block validation and commit-certificate metadata are covered in
+part 7. Ordinary <code>append_block()</code> refuses a protocol-4 block without a parent certificate
+(<code>"a protocol-4 block needs a commit certificate for its parent: use append_block_certified"</code>),
+and <code>truncate_to()</code> refuses to roll back below the finalized height.</p>
+<h2 id="the-chain-file">The chain file</h2>
+<p>The top-level <code>protocol_version</code> field of the chain file is still <code>PROTOCOL_VERSION</code> (<code>3</code>);
+a protocol-4 file is recognized by its <code>genesis_validators</code> array and its protocol-4 block
+metadata, not by that top-level field. <code>src/export.cpp</code> writes:</p>
+<ul>
+<li><code>genesis_validators</code>: absent on a protocol-3 chain; on a protocol-4 chain, an array of the
+  four public keys in the stored manifest order (the normal path has them sorted by address);</li>
+<li>block 0 with <code>protocol_version: 4</code> and its <code>validator_set_hash</code>, and every later block
+  with protocol-4 metadata.</li>
+</ul>
+<p>The loader accepts the optional <code>genesis_validators</code> key alongside <code>genesis_producers</code> and
+<code>genesis_slot_seconds</code>. When present it requires exactly four 64-hex public keys, derives
+each address from its public key, validates the manifest, and requires the entries to be in
+strictly ascending address order. It calls <code>set_validator_set()</code> before comparing the
+genesis commitment and before replaying any block, so the commitment covers the set and
+every replayed block and certificate is checked against the right validators. Protocol-3
+files have no such key and their commitment is unchanged. The loader still requires every
+block's <code>protocol_version</code> to be <code>3</code> or <code>4</code>, and replays blocks through <code>accept_block()</code>,
+which enforces the protocol-4 rules.</p>
+<h2 id="node-cli">Node CLI</h2>
+<p><code>taznode --init-genesis ... --validators &lt;k1,k2,k3,k4&gt;</code> creates a protocol-4 chain. The
+argument is exactly four comma-separated 64-hex public keys; order is irrelevant, no spaces
+or empty entries are accepted, and the node sorts the entries by derived address before
+validating and calling <code>set_validator_set()</code>. Duplicate keys, a zero key, wrong counts,
+non-hex keys, a repeated <code>--validators</code> flag and <code>--validators</code> without <code>--init-genesis</code>
+are usage errors: the node prints the reason and exits <code>2</code>, writing no chain file. The
+creation line includes <code>validators=4</code>, and the genesis commitment printed is the V5 value.</p>
+<p>Loading a protocol-4 chain prints the ordinary loaded line plus
+<code>validators=4 finalized=&lt;height&gt;</code>. Wrong pins and unreadable files still fail at startup
+with exit <code>3</code>. One-shot block production (<code>--transfer</code>, <code>--register-asset</code>,
+<code>--transfer-asset</code>) and <code>--produce-every</code> are refused on a protocol-4 chain with exit <code>3</code>
+and a message directing the operator to the validator consensus runtime; signing-only
+commands (<code>--sign-*</code>) and read-only API mode are not one-shot production and are not refused
+by that check. The serve-side consensus runtime is described in part 7 and part 13.</p>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_consensus_validator_set.cpp</code></td>
+<td>four equal-power unique validators accepted; canonical order and deterministic hash; missing/extra/duplicate/unequal sets; zero keys, address-binding mismatch, power changes; commitment matches; malformed and non-canonical encodings; protocol-3 genesis contract unchanged</td>
+</tr>
+<tr>
+<td><code>tests/test_consensus_validator_set_atomicity.cpp</code></td>
+<td>failed encode/decode preserves existing output/destination; exact diagnostics for size, magic, version, count, non-canonical order, address mismatch, duplicate, power and missing validator; invalid hash is zero without mutating input; commitment rejects zero/wrong hash and accepts round-trip</td>
+</tr>
+<tr>
+<td><code>tests/test_chain_genesis_validators.cpp</code></td>
+<td>V5 commitment binds the validator set; different sets yield different genesis commitments; protocol-3 commitment unchanged; chain file <code>genesis_validators</code> round-trip; loader rejects malformed/non-ascending sets and rebuilds before replay</td>
+</tr>
+<tr>
+<td><code>tests/test_node_init_validators.cpp</code></td>
+<td><code>--init-genesis --validators</code>; key order does not change the chain; <code>validators=4</code> on creation and load; bad argument cases exit <code>2</code> and write nothing; protocol-4 one-shot production and <code>--produce-every</code> exit <code>3</code> and leave the file untouched</td>
+</tr>
+</tbody>
+</table>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Four, equal, fixed.</strong> The count is a compile-time constant, voting power must be exactly
+  <code>1</code>, and there is no code path that changes a validator set after genesis. A protocol-4
+  chain that needs a different validator set is a different chain with a different genesis
+  commitment.</li>
+<li><strong>The manifest is hashed canonically, but <code>set_validator_set()</code> stores it as given.</strong>
+  The CLI and the chain-file loader sort or require ascending address order before calling
+  it. A direct library caller that passes an unsorted manifest gets a chain whose stored
+  order differs from the canonical encoding; certificate validation sorts its own copy, but
+  other consensus consumers build key vectors in the stored order (see part 7).</li>
+<li><strong>Invalid manifests have a zero hash.</strong> <code>validator_set_hash()</code> is total and returns a
+  zero hash rather than throwing; callers that accept an expected hash must use
+  <code>validate_validator_set_commitment()</code> or validate the manifest first, as the chain and
+  genesis paths do.</li>
+<li><strong>The chain file's top-level protocol version did not move.</strong> A reader that only checks
+  the top-level field sees <code>3</code>; protocol 4 is carried by <code>genesis_validators</code> and the block
+  metadata. This preserves the old file shape for protocol-3 chains.</li>
+<li><strong>One-shot signing/production is not consensus.</strong> On a protocol-4 chain the node will not
+  let a one-shot command or <code>--produce-every</code> append a block; blocks must come through the
+  validator consensus runtime. Signing-only commands still emit a transaction JSON for
+  submission, and the state-preview check is only a local validation, not finality.</li>
+</ul>
+<p>The manifest rules, sizes, domain strings, failure sentences and CLI behaviour above are
+taken from <code>include/taz/consensus_validator_set.hpp</code>, <code>src/consensus_validator_set.cpp</code>,
+<code>src/chain.cpp</code>, <code>src/persist.cpp</code>, <code>src/export.cpp</code>, <code>tools/taznode/main.cpp</code> and the four
+test files named in the table at this commit. Anything not exercised by those tests is
+marked not verified rather than assumed.</p></article></div></body></html>

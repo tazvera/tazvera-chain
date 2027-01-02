@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-25-guardian-recovery.html">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a><a href="architecture-32-the-validator-set.html">Tazvera Chain — architecture, part 32 of 100: the validator set</a><a href="architecture-33-the-node-core-request-queue.html">Tazvera Chain — architecture, part 33 of 100: the node core request queue</a><a href="architecture-34-block-sync-exchange.html">Tazvera Chain — architecture, part 34 of 100: block sync exchange</a><a href="architecture-35-the-json-rpc-bridge.html" aria-current="page">Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge</a><a href="architecture-36-keys-and-one-shot-signing.html">Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing</a></aside><article><h1 id="tazvera-chain-architecture-part-35-of-100-the-json-rpc-bridge">Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge</h1>
+<p>This is the thirty-fifth of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does today,
+not a plan. Part 14 covered the HTTP API server; part 2 the transaction format; part 3 the
+state and reads; part 13 the node program. This part is the room called "the JSON-RPC
+bridge": the <code>POST /rpc</code> endpoint in <code>src/rpc.cpp</code> that lets wallets speaking JSON-RPC read
+the same chain and submit the chain's own signed transactions.</p>
+<p>Part 14's JSON-RPC section is older than the current implementation and is stale in two
+places: it lists <code>eth_sendRawTransaction</code> as served, and it does not list
+<code>taz_getTransactionReceipt</code>. The current code deliberately refuses <code>eth_sendRawTransaction</code>
+with error <code>-32601</code>, serves exactly five methods (below), and includes
+<code>taz_getTransactionReceipt</code>. This part states the current behaviour.</p>
+<h2 id="files-and-entry-point">Files and entry point</h2>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/rpc.hpp</code></td>
+<td>29</td>
+<td><code>kApiMaxRpcBodyBytes</code>, <code>kRpcMaxBatch</code>, <code>RpcContext</code>, <code>rpc_handle()</code></td>
+</tr>
+<tr>
+<td><code>src/rpc.cpp</code></td>
+<td>400</td>
+<td>strict JSON reader, dispatch, five methods, envelope and batch handling</td>
+</tr>
+<tr>
+<td><code>src/api.cpp</code>, <code>include/taz/api.hpp</code></td>
+<td>774, 54</td>
+<td>the HTTP <code>/rpc</code> route, body rules, Origin check and <code>OPTIONS</code> advertisement</td>
+</tr>
+<tr>
+<td><code>tests/test_api_rpc.cpp</code></td>
+<td>216</td>
+<td>HTTP-level tests for the bridge</td>
+</tr>
+</tbody>
+</table>
+<p><code>rpc_handle(std::string_view body, const RpcContext&amp; context)</code> takes one HTTP body and
+returns the text to answer with. An empty return means "no answer": a notification, or a
+batch containing only notifications, and the HTTP layer turns that into <code>204 No Content</code>.
+<code>RpcContext</code> holds <code>const Chain&amp; chain</code>, an optional <code>Mempool* pool</code>, an optional
+<code>std::mutex* pool_mutex</code>, and an optional <code>std::shared_mutex* chain_lock</code>; when a lock
+pointer is null the corresponding object is assumed stable for the call.</p>
+<h2 id="the-http-door">The HTTP door</h2>
+<p><code>POST /rpc</code> exists on both read-only and producer API servers; reads need no pool, and
+<code>taz_sendTransaction</code> answers <code>"this node does not take transactions"</code> when there is none.</p>
+<table>
+<thead>
+<tr>
+<th>Rule</th>
+<th>Behaviour</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>path</td>
+<td>exactly <code>/rpc</code>; <code>/rpc/</code> and query strings on <code>/rpc</code> are not the bridge (405 or 400 per HTTP routing)</td>
+</tr>
+<tr>
+<td>method</td>
+<td><code>POST</code> only; <code>GET /rpc</code> is <code>405</code> with <code>"POST a JSON-RPC 2.0 request to /rpc"</code></td>
+</tr>
+<tr>
+<td>body type</td>
+<td><code>Content-Type</code> must be <code>application/json</code> (parameters such as <code>; charset=utf-8</code> allowed), else <code>415</code></td>
+</tr>
+<tr>
+<td>body length</td>
+<td><code>Content-Length</code> required (<code>411</code> if absent, <code>400</code> if malformed or duplicated), at most <code>65,536</code> bytes (<code>413</code> above), nonempty (<code>400</code> if empty)</td>
+</tr>
+<tr>
+<td>transfer encoding</td>
+<td><code>Transfer-Encoding</code> is refused with <code>400</code>; send a <code>Content-Length</code></td>
+</tr>
+<tr>
+<td>Origin</td>
+<td>if an <code>Origin</code> header is present and not allowlisted, <code>403</code> with <code>"this Origin is not allowed to use the JSON-RPC endpoint"</code></td>
+</tr>
+<tr>
+<td><code>OPTIONS</code></td>
+<td><code>204</code>; on <code>/rpc</code> every server advertises <code>Allow: GET, POST</code>, <code>Access-Control-Allow-Methods: GET, POST</code> and <code>Access-Control-Allow-Headers: Content-Type</code>, including read-only servers</td>
+</tr>
+<tr>
+<td>errors</td>
+<td>JSON-RPC errors are returned inside HTTP <code>200</code> with <code>Content-Type: application/json</code></td>
+</tr>
+<tr>
+<td>no answer</td>
+<td>notifications and all-notification batches get HTTP <code>204 No Content</code> with no body</td>
+</tr>
+</tbody>
+</table>
+<p>The body rules are the same <code>read_json_body()</code> helper used by <code>POST /tx</code> (part 14). The
+allowed <code>Origin</code> response header is added when the request's Origin is allowlisted, along
+with <code>Vary: Origin</code>.</p>
+<h2 id="methods">Methods</h2>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Positional params</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>eth_chainId</code></td>
+<td>none (omitted or any array)</td>
+<td>the string <code>"0x1e6c"</code> (<code>CHAIN_ID_NUMBER = 7788</code>)</td>
+</tr>
+<tr>
+<td><code>eth_blockNumber</code></td>
+<td>none (omitted or any array)</td>
+<td>current height as a hex quantity string, e.g. <code>"0x1"</code></td>
+</tr>
+<tr>
+<td><code>eth_getBalance</code></td>
+<td><code>[address]</code> or <code>[address, "latest"]</code></td>
+<td>balance as a hex quantity string; zero is <code>"0x0"</code></td>
+</tr>
+<tr>
+<td><code>taz_sendTransaction</code></td>
+<td><code>["0x" + hex of the transaction JSON]</code></td>
+<td><code>"0x" + 64 hex txid</code></td>
+</tr>
+<tr>
+<td><code>taz_getTransactionReceipt</code></td>
+<td><code>["0x" + 64 hex txid]</code></td>
+<td><code>null</code>, or a receipt object (below)</td>
+</tr>
+</tbody>
+</table>
+<p><code>eth_sendRawTransaction</code> is deliberately not served: it returns error <code>-32601</code> with the
+message <code>"eth_sendRawTransaction is not served: an Ethereum raw transaction is not a
+TAZVERA transaction; use taz_sendTransaction"</code>. Any other unknown method returns <code>-32601</code>
+<code>"method not found"</code>. There are no Ethereum <code>eth_call</code>, <code>eth_sendTransaction</code>, logs,
+filters, subscriptions or history methods; reads are current-state only.</p>
+<p>Quantities are lowercase <code>0x</code> hex with no leading zeroes except <code>0x0</code>. <code>eth_getBalance</code>
+requires its address argument to be exactly <code>0x</code> followed by 40 hex digits (upper or lower
+case hex digits accepted) and accepts an optional second argument only when it is the
+string <code>"latest"</code>; any other tag is <code>-32602</code> with a message that history is not available.
+<code>taz_getTransactionReceipt</code> requires exactly <code>0x</code> followed by 64 hex digits. All three read
+methods and <code>taz_getTransactionReceipt</code> work on a read-only server.</p>
+<p><code>taz_sendTransaction</code> accepts exactly one string of <code>0x</code> (or <code>0X</code>) followed by a nonempty,
+even number of hex digits decoding to at most <code>8,192</code> bytes (<code>kApiMaxTxBodyBytes</code>). The
+decoded bytes are parsed by <code>parse_transaction_text()</code>; a parse failure is <code>-32602</code> with
+<code>"not a transaction: &lt;why&gt;"</code>. Only after parsing does the bridge check the pool: no pool or
+no pool mutex yields <code>-32000</code> <code>"this node does not take transactions"</code>. The parsed
+transaction is submitted with the chain read lock held, then the pool mutex, in the same
+order as every other node path. Success returns the txid as <code>"0x" + 64 hex</code>. A pool refusal
+is <code>-32000</code> with a reason prefix: <code>duplicate:</code>, <code>invalid:</code>, <code>sender limit:</code> or <code>pool full:</code>,
+followed by the pool's sentence.</p>
+<p><code>taz_getTransactionReceipt</code> scans blocks from the newest backwards and returns the first
+matching transaction; there is no transaction index yet, so the cost grows with chain
+length. Pending and unknown transactions both return <code>null</code>. An included transaction returns
+an object with exactly <code>transactionHash</code>, <code>blockHash</code>, <code>blockNumber</code>, <code>transactionIndex</code>,
+<code>from</code>, <code>to</code>, <code>fee</code> and <code>status</code>. Hashes and addresses are <code>0x</code> hex strings; <code>blockNumber</code>,
+<code>transactionIndex</code> and <code>fee</code> are hex quantity strings; <code>status</code> is always <code>"0x1"</code>, because a
+transaction that is in a block has been applied and a failing transaction is never placed in
+a block.</p>
+<h2 id="envelope-parser-and-batches">Envelope, parser and batches</h2>
+<p>The JSON reader in <code>src/rpc.cpp</code> is intentionally small and strict. It accepts nested
+objects/arrays, strings with the standard escapes, numbers, booleans and null. It rejects a
+body that is not valid JSON, repeated keys in an object (ambiguous, never guessed), strings
+containing raw control characters, surrogate <code>\u</code> escapes (<code>D800</code>-<code>DFFF</code>), nesting deeper
+than 8 levels, and more than 4,000 JSON values. A reader failure returns <code>-32700</code> with
+<code>id: null</code> and the message <code>"parse error: the body is not valid JSON (or is nested too deeply)"</code>.</p>
+<p>A top-level object is one request:</p>
+<ul>
+<li><code>id</code> may be a string, number or null and is echoed <strong>raw as written</strong>; an object, array
+  or boolean id is <code>-32600</code> <code>"id must be a string, a number or null"</code> with <code>id: null</code>.</li>
+<li><code>jsonrpc</code> must be the string <code>"2.0"</code>, else <code>-32600</code> <code>"jsonrpc must be \"2.0\""</code>.</li>
+<li><code>method</code> must be a string, else <code>-32600</code> <code>"method must be a string"</code>.</li>
+<li><code>params</code> may be omitted (treated as an empty array); when present it must be an array,
+  else <code>-32602</code> <code>"params must be an array"</code>. Named/object params are not supported.</li>
+<li>A request object without an <code>id</code> member is a notification: the method is dispatched, but
+  no response is produced. Malformed envelopes are still answered with <code>id: null</code> even when
+  <code>id</code> is absent. A request with <code>id: null</code> present is answered with <code>id: null</code>.</li>
+</ul>
+<p>A top-level array is a batch. An empty array is <code>-32600</code> <code>"an empty batch is not a request"</code>;
+more than <code>8</code> entries (<code>kRpcMaxBatch</code>) is <code>-32600</code> <code>"a batch has at most 8 calls"</code>. Each
+entry is handled at the same top level as a single request, answers are emitted in input
+order, notifications are omitted, and an array with no answers returns the empty string
+(HTTP <code>204</code>). A scalar top-level value (<code>5</code>, <code>"x"</code>, <code>null</code>) is <code>-32600</code> <code>"a request must be
+a JSON object"</code>. Error response shape is
+<code>{"jsonrpc":"2.0","id":&lt;echoed&gt;,"error":{"code":&lt;code&gt;,"message":"&lt;sentence&gt;"}}</code>; success
+is <code>{"jsonrpc":"2.0","id":&lt;echoed&gt;,"result":&lt;result&gt;}</code>.</p>
+<p>Error codes are <code>-32700</code> parse error, <code>-32600</code> invalid request, <code>-32601</code> method not found,
+<code>-32602</code> invalid params, and <code>-32000</code> refused by the node.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_api_rpc.cpp</code> starts a producer server with a mempool and Origin allowlist plus
+a read-only server, then checks:</p>
+<ul>
+<li>the three Ethereum-named reads, hex quantities, zero balance <code>0x0</code>, omitted <code>latest</code>,
+  rejection of history/<code>pending</code>/non-<code>0x</code>/short addresses/empty and non-array params, and
+  height following a new block;</li>
+<li><code>taz_sendTransaction</code>: accepted txid, duplicate refusal, bad signature refusal, bad hex,
+  odd length, oversize hex, non-transaction JSON, wrong param count, read-only server
+  refusal;</li>
+<li><code>taz_getTransactionReceipt</code>: null while pending and for unknown ids, full receipt fields
+  after inclusion, bad params, read-only reads;</li>
+<li><code>eth_sendRawTransaction</code> and <code>net_version</code> as <code>-32601</code>, the first naming
+  <code>taz_sendTransaction</code>;</li>
+<li>envelope ids as string/number/null, malformed JSON, bad version, missing method,
+  non-string method, scalar and empty-array inputs, object id, repeated keys, deep nesting,
+  omitted params, batch order and the 8-call limit, and notification HTTP <code>204</code>;</li>
+<li>HTTP: <code>GET /rpc</code> 405, wrong <code>Content-Type</code> 415, oversized body 413, disallowed and allowed
+  Origin, <code>/rpc/</code> 405, JSON response Content-Type, read-only <code>OPTIONS /rpc</code> advertising
+  <code>GET, POST</code> with <code>Content-Type</code> and <code>GET</code>-only on other read-only paths, and a call
+  through that Origin.</li>
+</ul>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Not an Ethereum node.</strong> The three <code>eth_</code> reads have Ethereum-shaped names and hex
+  quantities, but <code>eth_sendRawTransaction</code> is refused on purpose; transactions are TAZVERA
+  JSON + Ed25519, not RLP + secp256k1. Sending is done with <code>taz_sendTransaction</code> or
+  <code>POST /tx</code>.</li>
+<li><strong>Current state only.</strong> There are no historical reads, no <code>pending</code> tag, no filters,
+  logs or subscriptions; receipts work by scanning blocks newest-first.</li>
+<li><strong>Batches are bounded, notifications are silent.</strong> At most 8 calls per batch; a
+  notification dispatches without an answer, and a batch of only notifications is <code>204</code>
+  with an empty body. HTTP-level failures (wrong method, media type, size, Origin, missing
+  length) are ordinary HTTP errors, not JSON-RPC errors.</li>
+<li><strong>The parser refuses ambiguity.</strong> Repeated keys, deep nesting, too many values and
+  surrogate escapes fail as a parse error rather than being interpreted. This also means a
+  request containing an unused but deeply nested or duplicate-key field is refused.</li>
+<li><strong>Part 14 is stale on <code>/rpc</code>.</strong> Its method table and description of
+  <code>eth_sendRawTransaction</code> predate the current code; use this part and <code>docs/API.md</code> for the
+  current bridge.</li>
+<li><strong>Locks are supplied by the caller.</strong> <code>rpc_handle()</code> takes no locks itself beyond using
+  <code>RpcContext</code> pointers: reads take the chain shared lock through <code>shared_chain()</code>, and
+  <code>taz_sendTransaction</code> takes chain shared then pool. The node's <code>/rpc</code> route passes its
+  <code>chain_lock</code>, <code>pool</code> and <code>pool_mutex</code>; a caller that leaves them null asserts that the
+  chain and pool are stable for the call.</li>
+</ul>
+<p>The method behaviour, parser limits, error codes and sentences, HTTP rules and test
+claims above are taken from <code>include/taz/rpc.hpp</code>, <code>src/rpc.cpp</code>, <code>src/api.cpp</code>,
+<code>include/taz/api.hpp</code>, <code>tests/test_api_rpc.cpp</code>, <code>docs/API.md</code> and the commit history of
+this branch at this commit. Anything not exercised by the named tests is marked not
+verified rather than assumed.</p></article></div></body></html>

@@ -1,0 +1,358 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-25-guardian-recovery.html">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a><a href="architecture-32-the-validator-set.html">Tazvera Chain — architecture, part 32 of 100: the validator set</a><a href="architecture-33-the-node-core-request-queue.html">Tazvera Chain — architecture, part 33 of 100: the node core request queue</a><a href="architecture-34-block-sync-exchange.html">Tazvera Chain — architecture, part 34 of 100: block sync exchange</a><a href="architecture-35-the-json-rpc-bridge.html">Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge</a><a href="architecture-36-keys-and-one-shot-signing.html" aria-current="page">Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing</a></aside><article><h1 id="tazvera-chain-architecture-part-36-of-100-keys-and-one-shot-signing">Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing</h1>
+<p>This is the thirty-sixth of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does today,
+not a plan. Part 12 covered persistence, including the node key file; part 13 the node
+program; part 25 guardian recovery; part 31 the veto key; part 32 the protocol-4 validator
+set; and part 30 the crypto layer. This part is the room called "keys and one-shot signing":
+how <code>taznode</code> creates and reads a key file, and how its six one-shot transaction actions use
+that key either to produce one block or to print one signed transaction JSON object.</p>
+<h2 id="where-it-lives">Where it lives</h2>
+<p>All of the CLI behaviour is in <code>tools/taznode/main.cpp</code>, which is one file; the tests are
+process-level tests that run the real binary.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th style="text-align: right;">Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tools/taznode/main.cpp</code></td>
+<td style="text-align: right;">1,834</td>
+<td>key generation and reading, argument validation, signing commands, one-block production</td>
+</tr>
+<tr>
+<td><code>tests/test_node_key_file.cpp</code></td>
+<td style="text-align: right;">175</td>
+<td>key-file creation, permissions, size, trimming, warning and no-overwrite tests</td>
+</tr>
+<tr>
+<td><code>tests/test_node_binary.cpp</code></td>
+<td style="text-align: right;">535</td>
+<td>node process tests, including <code>--sign-transfer</code> and <code>--sign-asset-transfer</code></td>
+</tr>
+<tr>
+<td><code>tests/test_node_rwa.cpp</code></td>
+<td style="text-align: right;">175</td>
+<td><code>--register-asset</code> and <code>--transfer-asset</code> process tests</td>
+</tr>
+<tr>
+<td><code>tests/test_node_init_validators.cpp</code></td>
+<td style="text-align: right;">123</td>
+<td>protocol-4 refusal of one-shot production and <code>--produce-every</code></td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-key-file-briefly">The key file, briefly</h2>
+<p>A key file is two lines of 64 hexadecimal characters: the private seed on line 1 and its
+public key on line 2. That is the prototype format; part 12 gives the full creation,
+permission and failure details. The parts that matter to one-shot commands are:</p>
+<ul>
+<li><strong>Size and shape.</strong> <code>read_key_file()</code> refuses a file larger than <code>kMaxKeyFileBytes</code>
+  (<code>4096</code> bytes) before reading it. Each of the two lines is trimmed of leading/trailing
+  spaces and tabs and a trailing carriage return; both must then be exactly 64 hex
+  characters, upper or lower case. Otherwise the error is
+  <code>"the key file needs 64 hex characters on each of two lines"</code>.</li>
+<li><strong>Permissions.</strong> On POSIX, a key file that has any group or other permission bit prints
+  <code>"taznode: warning: the key file &lt;path&gt; is readable by other users; run: chmod 600 &lt;path&gt;"</code>
+  to standard error and is then used anyway. A missing or unreadable file fails with
+  <code>"cannot open the key file"</code>. All key-read errors in one-shot commands are usage errors
+  and exit <code>2</code>.</li>
+<li><strong>Wiping.</strong> The raw seed vector is wiped with <code>secure_wipe()</code> after copying it into the
+  <code>PrivKey</code>, and the hex seed string is overwritten with NUL bytes. The public key is not
+  secret and is not wiped.</li>
+<li><strong>Consistency.</strong> The reader does not derive the public key from the seed. The signing
+  path signs with the seed and verifies with the stored public key; a mismatch is
+  <code>"the key file is inconsistent: that public key does not belong to that seed"</code>. For
+  <code>--identity</code>, the node additionally calls <code>public_from_private()</code> and refuses a mismatch
+  with <code>"identity key file is inconsistent: the public key does not belong to the private
+  seed"</code>.</li>
+</ul>
+<p><code>--new-key &lt;path&gt;</code> creates a key without loading a chain. It is handled before the
+<code>--chain</code> requirement, refuses paths that already exist (including a dangling symlink),
+prints the new address and a warning to keep the file private, and never prints the seed.
+The file is written as <code>seed\npublic_key\n</code> (130 bytes on POSIX). On POSIX the creation
+uses <code>O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW | O_CLOEXEC</code> with mode <code>0600</code>, writes every
+byte, calls <code>fsync()</code>, and unlinks the file if writing or closing fails. A key-generation
+failure prints <code>"taznode: could not generate a key"</code> and exits <code>3</code>; a write failure exits
+<code>3</code>. The argument guard refuses a combination of <code>--new-key</code> with chain creation/loading,
+one-shot actions, networking/API options, <code>--key-file</code>, <code>--identity</code> or TLS options as a
+usage error.</p>
+<h2 id="the-six-one-shot-actions">The six one-shot actions</h2>
+<p>There are six mutually exclusive transaction actions. Three produce a block and save the
+chain; three only sign and print a transaction.</p>
+<table>
+<thead>
+<tr>
+<th>Action</th>
+<th>Argument</th>
+<th>Transaction</th>
+<th>Mode</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>--transfer</code></td>
+<td><code>&lt;address&gt;:&lt;amount&gt;</code></td>
+<td><code>Transfer</code>, <code>to = address</code>, <code>amount = amount</code></td>
+<td>produce one block</td>
+</tr>
+<tr>
+<td><code>--register-asset</code></td>
+<td><code>&lt;kind&gt;:&lt;doc hash&gt;</code></td>
+<td><code>RegisterAsset</code>, <code>owner = from</code>, <code>asset_kind = 1..4</code>, <code>doc_hash = 64 hex</code></td>
+<td>produce one block</td>
+</tr>
+<tr>
+<td><code>--transfer-asset</code></td>
+<td><code>&lt;asset id&gt;:&lt;new owner&gt;</code></td>
+<td><code>TransferAsset</code>, <code>ref = asset id</code>, <code>owner = from</code>, <code>to = new owner</code></td>
+<td>produce one block</td>
+</tr>
+<tr>
+<td><code>--sign-transfer</code></td>
+<td><code>&lt;address&gt;:&lt;amount&gt;</code></td>
+<td>same fields as <code>--transfer</code>, only signed and printed</td>
+<td>signing only</td>
+</tr>
+<tr>
+<td><code>--sign-asset-transfer</code></td>
+<td><code>&lt;asset id&gt;:&lt;new owner&gt;</code></td>
+<td>same fields as <code>--transfer-asset</code>, only signed and printed</td>
+<td>signing only</td>
+</tr>
+<tr>
+<td><code>--sign-accept-veto</code></td>
+<td><code>&lt;account&gt;</code></td>
+<td><code>AcceptVeto</code>, <code>to = account</code> (the account that offered this key as its veto key)</td>
+<td>signing only</td>
+</tr>
+</tbody>
+</table>
+<p>Choosing more than one of the six is a usage error with the sentence
+<code>"choose exactly one of --transfer, --register-asset, --transfer-asset, --sign-transfer, --sign-asset-transfer or --sign-accept-veto"</code>
+and exit <code>2</code>. Every one-shot action needs <code>--key-file</code>; without it the node prints
+<code>"&lt;action&gt; needs --key-file: a transaction must be signed by its sender"</code> and exits <code>2</code>.
+All of them load the chain and require <code>--expect-genesis</code> like any other load. A one-shot
+command cannot be combined with <code>--listen</code>, <code>--serve</code>, <code>--peer</code> or the read-only <code>--api</code>
+mode; those combinations are usage errors.</p>
+<p>Arguments are validated before the key is read and before the chain is modified:</p>
+<ul>
+<li>Transfer addresses and the veto account must be exactly 40 hex characters; amounts are
+  decimal and must fit in <code>uint64_t</code> (<code>parse_amount()</code> checks overflow digit by digit).</li>
+<li>Asset kinds are decimal <code>1</code> (land), <code>2</code> (vehicle), <code>3</code> (invoice) or <code>4</code> (other).</li>
+<li>Document hashes, asset ids and 64-hex keys must have exactly 64 hex characters.</li>
+<li>A repeated option is an error rather than "last one wins".</li>
+</ul>
+<h3 id="building-and-signing-the-transaction">Building and signing the transaction</h3>
+<p>The node loads the pinned chain first, then checks the protocol-4 gate below, then fills
+one <code>Transaction</code>:</p>
+<ul>
+<li><code>from = address_from_pubkey(pubkey)</code>;</li>
+<li><code>fee = FEE_TRANSFER_V1</code>;</li>
+<li><code>nonce = chain.state().nonce(from)</code>, the next confirmed nonce in the loaded chain file;</li>
+<li><code>pubkey = key file's public key</code>;</li>
+<li>the action-specific fields shown in the table above.</li>
+</ul>
+<p><code>sign_transaction()</code> signs <code>tx.signable_bytes()</code> with the private seed and immediately
+verifies that signature with the stored public key. A signing failure prints
+<code>"the key cannot sign (is the key file right?)"</code>; a verification failure prints the
+key-file inconsistency sentence above. Both are reported as usage errors with exit <code>2</code>,
+and the key is wiped before returning.</p>
+<h3 id="signing-only-preview-print-stop">Signing-only: preview, print, stop</h3>
+<p>For <code>--sign-transfer</code>, <code>--sign-asset-transfer</code> and <code>--sign-accept-veto</code>, the node checks the
+transaction against a disposable copy of state:</p>
+<ol>
+<li><code>State preview = chain.state()</code> copies the current state.</li>
+<li><code>preview.begin_block(chain.height() + 1)</code> starts the next height.</li>
+<li><code>preview.apply(tx, chain.height() + 1)</code> applies the transaction to that copy.</li>
+</ol>
+<p>If the transition is refused, the node prints
+<code>"taznode: transaction was refused: &lt;error&gt;"</code>, wipes the key and exits <code>5</code>. Nothing is
+appended to the chain and the chain file is not written. If the preview succeeds, the node
+prints exactly <code>transaction_to_json(tx)</code> followed by a newline on standard output, wipes
+the key and exits <code>0</code>. The loaded-chain banner that ordinary loads print is suppressed in
+this mode, so standard output contains only the transaction JSON object (suitable for
+redirecting to a file and submitting with <code>POST /tx</code>).</p>
+<p>This is a local signing and validation command, not a submission. It uses the confirmed
+nonce from the chain file it loaded, not a pending nonce from a remote node; it does not
+contact an API or a pool. Submitting the printed JSON to a producer's <code>POST /tx</code> (part 14)
+is a separate step, and the nonce can be stale if another transaction from the same sender
+has been submitted since the chain file was saved.</p>
+<h3 id="producing-one-block">Producing one block</h3>
+<p>For <code>--transfer</code>, <code>--register-asset</code> and <code>--transfer-asset</code>, after signing the node checks
+the chain's tip timestamp and builds one block:</p>
+<ul>
+<li>If the tip timestamp is at or beyond <code>now + chain.max_future_seconds()</code>, it refuses with
+  <code>"the chain's tip timestamp (...) is beyond this clock; refusing to extend a chain that
+  cannot be extended"</code> and exits <code>5</code>.</li>
+<li><code>stamp = now &gt; tip_time ? now : tip_time + 1</code>, so two blocks produced within the same
+  second still get strictly increasing timestamps.</li>
+<li><code>max_timestamp = now + chain.max_future_seconds()</code>.</li>
+<li>On a chain with no declared producers it calls <code>chain.append_block({tx}, stamp,
+  max_timestamp)</code>; on a chain with declared producers it calls
+  <code>chain.append_block_signed({tx}, stamp, sk, pk, max_timestamp)</code>.</li>
+<li>If the chain refuses the block, the node prints the error and exits <code>5</code>.</li>
+<li>If <code>block_to_json()</code> for the new tip exceeds <code>kMaxPayloadBytes</code> (8 MiB), the node refuses
+  to keep a block no peer could sync, reloads the chain from its serialized pre-change
+  form and exits <code>5</code>.</li>
+<li>The chain is saved with <code>save_chain_json()</code>. A save failure prints the error and exits
+  <code>3</code>. Only after a successful save does it print the result.</li>
+</ul>
+<p><code>--register-asset</code> also prints
+<code>"taznode: registered asset id=&lt;64 hex&gt;"</code>, computed as <code>asset_id(chain_id, owner, nonce)</code>
+from the registration transaction, so the id can be used in a later <code>--transfer-asset</code>.
+Every production action then prints the produced-block line with height, block hash, state
+root, and whether the block was unsigned (no declared producers) or signed.</p>
+<h2 id="protocol-4-keys-and-other-modes">Protocol 4, keys and other modes</h2>
+<p>A protocol-4 chain refuses one-shot block production and <code>--produce-every</code> after loading
+the chain, before the action runs:</p>
+<pre><code>taznode: protocol-4 blocks must be produced through the validator consensus runtime; one-shot production and --produce-every are refused
+</code></pre>
+<p>The command exits <code>3</code> and leaves the chain file untouched. Signing-only commands are not
+refused by this gate: they still sign and print a transaction JSON for submission. This is
+the same gate described in part 32.</p>
+<p>Outside the one-shot actions, <code>--key-file</code> has two other uses:</p>
+<ul>
+<li>With <code>--serve --produce-every</code>, the key signs produced blocks. If the chain declares
+  producers, the key is required and its address must be one of the declared producers;
+  a chain with no producers reads a supplied key and then logs that it is not used because
+  blocks are unsigned.</li>
+<li><code>--identity</code> reads a key file for peer identity and validator consensus, checks that its
+  public key belongs to its private seed, and uses the derived public key. The consensus
+  runtime additionally checks that this public key is one of the chain's validators.</li>
+</ul>
+<h2 id="exit-codes-for-key-and-one-shot-use">Exit codes for key and one-shot use</h2>
+<table>
+<thead>
+<tr>
+<th style="text-align: right;">Code</th>
+<th>Meaning in these paths</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td style="text-align: right;"><code>0</code></td>
+<td>key created, signed JSON printed, or block produced and saved</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>2</code></td>
+<td>usage error: bad arguments, existing <code>--new-key</code> path, unreadable/invalid/oversized key file, key mismatch, or forbidden option combination</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>3</code></td>
+<td>key generation/write failure, chain load refusal, protocol-4 production refusal, or chain save failure</td>
+</tr>
+<tr>
+<td style="text-align: right;"><code>5</code></td>
+<td>chain refused the block, transaction failed the disposable preview, tip timestamp too far ahead, or produced block exceeded the sync payload limit</td>
+</tr>
+</tbody>
+</table>
+<h2 id="tests">Tests</h2>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_node_key_file.cpp</code></td>
+<td><code>--new-key</code> writes 130 bytes (two 64-hex lines) and prints the address without the seed; POSIX mode <code>0600</code>; existing path refused with exit <code>2</code> and content untouched; symlink, including dangling symlink, not followed; missing directory fails; oversized key file refused with exit <code>2</code> and <code>"too large"</code>; loose <code>0644</code> key still works with the <code>"readable by other users"</code> / <code>chmod 600</code> warning and no seed printed</td>
+</tr>
+<tr>
+<td><code>tests/test_node_binary.cpp</code></td>
+<td>one-shot <code>--sign-transfer</code> prints parseable signed transfer JSON with expected kind, recipient, amount, nonce, fee and valid signature, leaving the chain file byte-for-byte unchanged; <code>--sign-asset-transfer</code> prints the matching <code>TransferAsset</code> JSON with the expected asset id, owner, recipient, nonce and fee, also leaving the chain unchanged; a key whose public key does not match its seed fails with exit <code>2</code> for both signing and production and writes nothing; an amount plus fee above the balance is refused with exit <code>5</code> and writes nothing; a transfer without <code>--key-file</code> is exit <code>2</code>; production appends one block and a reload sees the new nonce, balance and height; two blocks in the same second succeed</td>
+</tr>
+<tr>
+<td><code>tests/test_node_rwa.cpp</code></td>
+<td><code>--register-asset</code> appends a block, creates the asset with the right kind/document hash/owner/height, advances the sender nonce and charges the fee; the printed asset id is <code>asset_id(chain_id, owner, nonce)</code>; repeating registration makes a new id because the nonce changed; <code>--transfer-asset</code> changes the owner, and the chain refuses a non-owner, unknown asset or wrong signer with exit <code>5</code> and the file untouched; malformed register/transfer arguments and missing keys are exit <code>2</code>; mixing actions, repeated flags, network/API modes, or <code>--new-key</code> with an action is exit <code>2</code> and writes nothing; all four asset kinds and upper-case hashes are accepted</td>
+</tr>
+<tr>
+<td><code>tests/test_node_init_validators.cpp</code></td>
+<td>on a protocol-4 chain, one-shot <code>--transfer</code> and <code>--serve --produce-every</code> are refused with exit <code>3</code>, the message mentions <code>protocol-4</code>, and the chain file is unchanged</td>
+</tr>
+</tbody>
+</table>
+<p><code>--sign-accept-veto</code> has no dedicated process-level test in these files; its argument
+handling and signing path are in <code>tools/taznode/main.cpp</code>, and the transaction/state rule it
+targets is covered by the recovery and veto state tests (parts 25 and 31).</p>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Prototype key storage, not key management.</strong> The seed is a plain 64-hex line in an
+  ordinary file. There is no passphrase, hardware key, OS keystore, <code>mlock</code>, or encrypted
+  key file. <code>--new-key</code> on POSIX gets mode <code>0600</code> from creation and refuses links, and a
+  loose key triggers a warning, but a warned key is still used so existing devnet keys keep
+  working. Part 12 records the Windows durability and creation-race limits.</li>
+<li><strong>The reader trusts the file's public key only after verification.</strong> A signature made
+  with the seed is verified against the stored public key before it is printed or used in a
+  block. A mismatched pair is refused rather than silently deriving the correct key. The
+  identity path additionally derives the public key to validate the pair.</li>
+<li><strong>Signing is not submission.</strong> <code>--sign-*</code> writes no chain data, never touches a mempool
+  and makes no network call. It prints a transaction JSON built against the loaded chain
+  file's confirmed nonce and previews the transition on a copy. A caller still needs a
+  producer's <code>POST /tx</code> or <code>POST /rpc</code> (<code>taz_sendTransaction</code>) to submit it, and a stale
+  nonce is refused there.</li>
+<li><strong>Production is one block and stop.</strong> <code>--transfer</code>, <code>--register-asset</code> and
+  <code>--transfer-asset</code> produce exactly one block, save the chain before printing success, and
+  exit. They do not loop or listen; sustained production belongs to <code>--serve
+  --produce-every</code> or the validator consensus runtime.</li>
+<li><strong>Protocol 4 is gated at the CLI.</strong> The node itself refuses one-shot production on a
+  protocol-4 chain before any key-driven append. Signing-only output remains available
+  because it is not block production and does not decide consensus.</li>
+<li><strong>The sign-only preview uses the loaded chain state.</strong> It runs <code>State::apply()</code> on a
+  disposable copy, which is the state-transition check block production also performs, but
+  it does not construct a block, check producer signatures, or check the
+  consensus/finality rules that apply to submitting through a network. It is a local
+  refusal check, not a guarantee that a remote producer will accept the transaction at a
+  different state or nonce.</li>
+</ul>
+<p>The key-file format, CLI parsing, one-shot transaction fields, preview, production path,
+protocol-4 refusal, output lines and exit codes above are taken from
+<code>tools/taznode/main.cpp</code>, <code>include/taz/tx.hpp</code>, <code>docs/API.md</code> and the four test files named
+in the table at this commit. The crypto primitives and the full key-file persistence rules
+are covered in parts 30 and 12; anything not exercised by the named tests is marked not
+verified rather than assumed.</p></article></div></body></html>

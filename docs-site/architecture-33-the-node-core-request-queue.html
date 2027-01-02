@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 33 of 100: the node core request queue · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-25-guardian-recovery.html">Tazvera Chain — architecture, part 25 of 100: guardian recovery, end to end</a><a href="architecture-32-the-validator-set.html">Tazvera Chain — architecture, part 32 of 100: the validator set</a><a href="architecture-33-the-node-core-request-queue.html" aria-current="page">Tazvera Chain — architecture, part 33 of 100: the node core request queue</a><a href="architecture-34-block-sync-exchange.html">Tazvera Chain — architecture, part 34 of 100: block sync exchange</a><a href="architecture-35-the-json-rpc-bridge.html">Tazvera Chain — architecture, part 35 of 100: the JSON-RPC bridge</a><a href="architecture-36-keys-and-one-shot-signing.html">Tazvera Chain — architecture, part 36 of 100: keys and one-shot signing</a></aside><article><h1 id="tazvera-chain-architecture-part-33-of-100-the-node-core-request-queue">Tazvera Chain — architecture, part 33 of 100: the node core request queue</h1>
+<p>This is the thirty-third of 100 short documents that describe the whole system: what each
+part does, what it may depend on, and where it lives. It describes what the code does today,
+not a plan. Part 13 described the single-file node program as it runs now; part 34 covers
+the block-sync and relay exchanges that are being split into network and chain units. This
+part is the room called "the core request queue": the bounded meeting point between future
+peer threads and the core thread.</p>
+<h2 id="status-foundation-only">Status: foundation only</h2>
+<p>The queue is built and tested as node-threading step 1, but it is not wired into the serve
+loop yet. The node still accepts and handles one peer at a time in <code>tools/taznode/main.cpp</code>,
+and a repository search finds no callers of <code>CoreRequestQueue</code> outside
+<code>include/taz/node_core_queue.hpp</code>, <code>src/node_core_queue.cpp</code>, the CMake target and
+<code>tests/test_node_core_queue.cpp</code>. The comment at the top of the header says the same thing:
+peer threads start posting here in later steps, and the serve loop is unchanged.</p>
+<p>The design it prepares for is one core thread that never touches a socket. Peer work (inbound
+and outbound) runs on peer threads; the core (consensus ticks and messages, block checks and
+apply, chain save, mempool changes, peer budgets, served/failed counting and the exit code)
+stays on one thread. The queue is where a peer thread asks the core for a result and waits
+for the one reply.</p>
+<table>
+<thead>
+<tr>
+<th>File</th>
+<th>Lines</th>
+<th>What it is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>include/taz/node_core_queue.hpp</code></td>
+<td>128</td>
+<td>request structs, <code>CoreRequest</code>, <code>CoreRequestKind</code>, <code>CoreRequestQueue</code>, <code>CoreRequestHandler</code>, <code>drain_core_requests()</code></td>
+</tr>
+<tr>
+<td><code>src/node_core_queue.cpp</code></td>
+<td>94</td>
+<td>queue implementation, close/rejection logic, kind mapping, drain loop</td>
+</tr>
+<tr>
+<td><code>tests/test_node_core_queue.cpp</code></td>
+<td>234</td>
+<td>the unit tests</td>
+</tr>
+</tbody>
+</table>
+<h2 id="the-seven-requests">The seven requests</h2>
+<p>Each request struct carries the data it needs and the <code>std::promise</code> its single reply comes
+back on. <code>CoreRequest</code> is a <code>std::variant</code> of the seven, and <code>core_request_kind()</code> maps each
+alternative to a <code>CoreRequestKind</code> value.</p>
+<table>
+<thead>
+<tr>
+<th>Request struct</th>
+<th>Kind</th>
+<th>Payload</th>
+<th>Reply</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CoreHelloRequest</code></td>
+<td><code>Hello</code></td>
+<td>none</td>
+<td><code>Hello</code></td>
+</tr>
+<tr>
+<td><code>CoreAdmitRequest</code></td>
+<td><code>Admit</code></td>
+<td><code>PubKey peer</code> (zero when anonymous), <code>std::string peer_id</code> (hex address, empty when anonymous)</td>
+<td><code>bool</code> (true = admitted)</td>
+</tr>
+<tr>
+<td><code>CoreBlocksAfterRequest</code></td>
+<td><code>BlocksAfter</code></td>
+<td><code>std::uint64_t height</code></td>
+<td><code>std::vector&lt;Block&gt;</code> (one bounded batch)</td>
+</tr>
+<tr>
+<td><code>CoreApplyBlocksRequest</code></td>
+<td><code>ApplyBlocks</code></td>
+<td><code>std::vector&lt;Block&gt; batch</code></td>
+<td><code>bool</code> (true = every block accepted and saved)</td>
+</tr>
+<tr>
+<td><code>CoreConsensusInRequest</code></td>
+<td><code>ConsensusIn</code></td>
+<td><code>ConsensusWireMessage message</code> (type + payload as it arrived), <code>PubKey peer</code> (authenticated peer key)</td>
+<td><code>bool</code> (true = used, or harmlessly old/known)</td>
+</tr>
+<tr>
+<td><code>CoreConsensusOutboxRequest</code></td>
+<td><code>ConsensusOutbox</code></td>
+<td>none</td>
+<td><code>std::vector&lt;ConsensusWireMessage&gt;</code></td>
+</tr>
+<tr>
+<td><code>CoreFinishedRequest</code></td>
+<td><code>Finished</code></td>
+<td><code>bool ok</code> (true = served peer, false = refused/failed)</td>
+<td><code>void</code></td>
+</tr>
+</tbody>
+</table>
+<p>The structs are data-only: they do not execute the operations. A <code>CoreRequestHandler</code> is a
+<code>std::function&lt;void(CoreRequest&amp;)&gt;</code> supplied by the core; it runs the requested core
+operation and fulfils the promise. The core may take the chain and pool locks inside the
+handler because the queue mutex is never held across it.</p>
+<h2 id="queue-semantics">Queue semantics</h2>
+<p><code>CoreRequestQueue</code> is constructed with a fixed capacity and is non-copyable and
+non-movable. It holds a <code>std::deque&lt;CoreRequest&gt;</code>, a mutex that guards only <code>closed_</code> and
+the deque, and a condition variable.</p>
+<ul>
+<li><strong><code>post(CoreRequest)</code></strong> takes the queue mutex, returns <code>false</code> when the queue is closed or
+  <code>queue_.size() &gt;= capacity_</code>, otherwise appends and calls <code>notify_one()</code>. It never blocks
+  and never drops a request silently; the caller is expected to refuse the connection with a
+  logged reason when it returns <code>false</code>. A capacity of zero therefore refuses every post.</li>
+<li><strong><code>wait(deadline)</code></strong> takes the mutex and waits until the deadline for <code>closed_</code> or a
+  non-empty queue. If the queue is empty it returns <code>std::nullopt</code> (deadline passed, or
+  closed with nothing queued). Otherwise it moves the front request out, pops it, and
+  returns it after releasing the mutex. Order is FIFO.</li>
+<li><strong><code>close()</code></strong> is idempotent. Under the mutex it sets <code>closed_</code> and swaps the queued
+  requests into a local deque; outside the mutex it calls <code>set_exception(std::runtime_error("the core request queue is closed"))</code>
+  on each queued request's promise (ignoring <code>std::future_error</code> if it was already fulfilled
+  or refused), then notifies all waiters. It does not invoke the queue mutex while rejecting
+  replies.</li>
+<li><strong><code>closed()</code>, <code>size()</code>, <code>capacity()</code></strong> report state; the first two take the mutex,
+  <code>capacity()</code> returns the constant. After <code>close()</code>, <code>post()</code> returns <code>false</code> and <code>wait()</code>
+  returns <code>nullopt</code>.</li>
+<li><strong><code>drain_core_requests(queue, handler, deadline)</code></strong> is the core's only wait on the queue.
+  It loops while <code>steady_clock::now() &lt; deadline</code>: calls <code>wait(deadline)</code>, stops on
+  <code>nullopt</code>, otherwise calls <code>handler(*request)</code> and increments a served counter. It
+  returns the number served. The deadline is the next consensus timer; the loop never waits
+  past it.</li>
+</ul>
+<p>The queue mutex is released before the handler runs, so a handler may take the chain/pool
+locks or re-enter the queue without deadlocking. <code>close()</code> also refuses queued requests
+outside the mutex.</p>
+<h2 id="tests">Tests</h2>
+<p><code>tests/test_node_core_queue.cpp</code> is a unit test with six cases:</p>
+<table>
+<thead>
+<tr>
+<th>Case</th>
+<th>Checks</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>test_fifo_and_wait_timeout</code></td>
+<td>capacity/size/closed, FIFO order of two requests, <code>wait()</code> returns at its deadline and not before</td>
+</tr>
+<tr>
+<td><code>test_full_queue_refuses</code></td>
+<td>a full queue refuses the next <code>post()</code> without changing its size; draining makes room again</td>
+</tr>
+<tr>
+<td><code>test_every_request_round_trips_its_reply</code></td>
+<td>all seven request types post, drain through a handler, and deliver their reply values (including false admit, batch, outbox and void reply)</td>
+</tr>
+<tr>
+<td><code>test_close_refuses_queued_and_wakes_waiters</code></td>
+<td>a queued request's future throws after close; closed queue refuses post and wait; close is idempotent; a thread blocked in <code>wait()</code> wakes on close</td>
+</tr>
+<tr>
+<td><code>test_kind_covers_every_request</code></td>
+<td>every variant maps to the expected <code>CoreRequestKind</code></td>
+</tr>
+<tr>
+<td><code>test_handler_may_take_other_locks</code></td>
+<td>the handler can call <code>queue.size()</code> while serving; the queue mutex is not held</td>
+</tr>
+</tbody>
+</table>
+<p>The test prints <code>node core queue tests: all passed</code> on success, matching the CTest
+<code>PASS_REGULAR_EXPRESSION</code>. No process-level test exercises the queue because the node does
+not use it yet.</p>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>The queue is not the node's behaviour yet.</strong> The serve loop remains single-peer and
+  single-threaded; this component adds no concurrency to <code>taznode</code> and changes no wire
+  message, chain rule, exit code or log line. Part 34's split functions are likewise prepared
+  units that the existing loop still calls inline.</li>
+<li><strong>Every request gets exactly one reply.</strong> Requests carry <code>std::promise</code>; there is no
+  fire-and-forget variant. Shutdown is explicit through <code>close()</code>, which guarantees a waiter
+  gets an exception rather than hanging.</li>
+<li><strong>Capacity is chosen by the caller, not defaulted.</strong> The constructor takes the capacity;
+  the node wiring will choose it later. A full queue is an explicit refusal, not a backlog
+  that grows without bound.</li>
+<li><strong>The handler owns fulfilment.</strong> <code>drain_core_requests()</code> does not inspect or fulfil
+  promises; if a handler returns without fulfilling its promise, the waiting peer thread
+  remains waiting. The design places that responsibility in the core handler.</li>
+<li><strong>The queue does not wrap the split sync/relay units yet.</strong> Part 34 describes the
+  network/chain split inside <code>tools/taznode/main.cpp</code> and <code>tx_relay.cpp</code>; connecting those
+  units to this queue is a later step.</li>
+</ul>
+<p>The request shapes, queue rules, rejection message, drain loop and test cases above are
+taken from <code>include/taz/node_core_queue.hpp</code>, <code>src/node_core_queue.cpp</code>,
+<code>tests/test_node_core_queue.cpp</code> and <code>CMakeLists.txt</code> at commit <code>cbd20fa</code> (on this branch's
+history through <code>main</code>). Anything not exercised by the named tests is marked not verified
+rather than assumed.</p></article></div></body></html>
