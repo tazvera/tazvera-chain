@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Tazvera Chain — architecture, part 20 of 100: the handshake and peer identity · TAZVERA Docs</title><meta name="color-scheme" content="dark light"><meta name="theme-color" content="#F4F3EE"><link rel="icon" href="favicon.svg" type="image/svg+xml"><link rel="apple-touch-icon" href="apple-touch-icon.png"><style>
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Medium.woff2) format("woff2");font-weight:500;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"General Sans";src:url(fonts/GeneralSans-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:400;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Noto Sans Devanagari";src:url(fonts/NotoSansDevanagari-Regular-devanagari.woff2) format("woff2");font-weight:600;font-display:swap;unicode-range:U+0900-097F,U+200C,U+200D,U+20B9}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-SemiBold.woff2) format("woff2");font-weight:600;font-display:swap}
+@font-face{font-family:"Clash Display";src:url(fonts/ClashDisplay-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"Britney";src:url(fonts/Britney-Bold.woff2) format("woff2");font-weight:700;font-display:swap}
+@font-face{font-family:"IBM Plex Mono";src:url(fonts/IBMPlexMono-Regular.woff2) format("woff2");font-weight:400;font-display:swap}
+:root{--bg:#F4F3EE;--bg2:#EAE8DF;--ink:#0E3B2E;--mute:#46604F;--line:#CBC8BA;--accent:#984500;--on-accent:#F4F3EE;
+--mono:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;--sans:"General Sans","Noto Sans Devanagari",system-ui,-apple-system,"Segoe UI",sans-serif;--brand:"Britney","General Sans",system-ui,sans-serif;--display:"Clash Display","General Sans","Noto Sans Devanagari",system-ui,sans-serif;}
+@media(prefers-color-scheme:dark){:root{--bg:#0E3B2E;--bg2:#0B3126;--ink:#F4E9D8;--mute:#B9C7B8;--line:#2B5546;--accent:#FF9933;--on-accent:#0E3B2E;}}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.65 var(--sans)}h1,h2,h3,b,th,summary{font-weight:700}
+a{color:inherit}p{margin:0 0 1em}
+header{border-bottom:1px solid var(--line);background:var(--bg)}
+.bar{max-width:1120px;margin:0 auto;padding:0 20px;display:flex;align-items:center;gap:6px;min-height:60px;flex-wrap:wrap}
+.brand{display:flex;align-items:center;gap:10px;text-decoration:none;margin-right:14px}.brand span{font:700 18px/1 var(--brand);letter-spacing:.04em}
+.logo{width:44px;height:42px;flex:0 0 auto}
+.bar a.l{text-decoration:none;padding:8px 12px;border-radius:8px;font-size:15px}.bar a.l:hover{background:var(--bg2)}
+.lay{max-width:1120px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:260px minmax(0,1fr);gap:40px}
+aside{padding:32px 0;font-size:14.5px}aside .lab{font:400 12px/1 var(--mono);color:var(--accent);letter-spacing:.04em;margin:22px 0 8px}
+aside .lab:first-child{margin-top:0}aside a{display:block;padding:5px 10px;border-radius:8px;text-decoration:none;color:var(--mute)}
+aside a:hover,aside a[aria-current]{background:var(--bg2);color:var(--ink)}
+article{padding:36px 0 80px;min-width:0}
+h1,h2,h3{line-height:1.2;letter-spacing:-.01em}h1{font-size:clamp(30px,5vw,44px);color:var(--accent);margin:0 0 .6em}
+h2{font-size:26px;color:var(--accent);margin:2em 0 .6em}h3{font-size:19px;margin:1.6em 0 .5em}
+code{font-family:var(--mono);font-size:.9em;background:var(--bg2);padding:1px 5px;border-radius:5px}
+pre{background:var(--bg2);border:1px solid var(--line);border-radius:12px;padding:14px 16px;overflow:auto;line-height:1.5}pre code{background:none;padding:0}
+table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid var(--line);padding:7px 11px;text-align:left}th{background:var(--bg2)}
+blockquote{margin:0 0 1em;padding:2px 16px;border-left:3px solid var(--accent);color:var(--mute)}
+a:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-top:10px}
+.card{display:block;padding:18px;border:1px solid var(--line);border-radius:14px;text-decoration:none}.card:hover{border-color:var(--accent)}
+.card b{display:block;margin-bottom:4px}.card span{color:var(--mute);font-size:14px}
+@media(max-width:820px){.lay{grid-template-columns:1fr;gap:0}aside{padding:20px 0 0;border-bottom:1px solid var(--line);padding-bottom:16px}}
+</style></head><body><header><div class="bar"><a class="brand" href="index.html"><svg class="logo" viewBox="96 111 361 346" aria-hidden="true" fill="currentColor"><path d="M 163 114 H 390 C 394 114 396 116 399 119 L 450 171 C 454 175 454 179 451 183 L 443 191 C 437 197 431 200 422 200 H 320 C 302 200 289 209 283 226 L 276 250 L 269 226 C 263 209 250 200 234 200 H 131 C 122 200 116 197 110 191 L 103 184 C 99 180 99 176 103 172 L 157 118 C 159 115 161 114 163 114 Z"/><path d="M 100 196 L 159 252 H 237 V 446 C 237 451 234 454 229 454 H 210 C 205 454 202 452 198 449 L 105 356 C 101 352 100 348 100 344 Z"/><path d="M 452 196 L 392 252 H 315 V 446 C 315 451 318 454 323 454 H 342 C 347 454 350 452 354 449 L 447 356 C 451 352 452 348 452 344 Z"/></svg><span>TAZVERA Docs</span></a><a class="l" href="https://tazvera.com/" rel="noopener">Chain</a><a class="l" href="https://app.tazvera.com/" rel="noopener">Wallet</a><a class="l" href="https://explorer.tazvera.com/" rel="noopener">Explorer</a></div></header><div class="lay"><aside aria-label="Docs"><a href="index.html">Overview</a><p class="lab">Start/</p><a href="run-a-node.html">Run a TAZVERA node on your machine</a><a href="first-testnet-day.html">TAZVERA testnet: first-day checklist</a><a href="two-machine-test.html">Guide to Running TAZVERA Nodes on Two Machines</a><a href="verify-a-chain.html">How to verify a chain</a><p class="lab">Reference/</p><a href="api.html">TAZVERA Chain HTTP API</a><a href="token-transfer.html">Sending and receiving tokens</a><a href="tls-operations.html">TLS 1.3 node operations</a><p class="lab">Testnet/</p><a href="testnet.html">TAZVERA Chain Local Prototype: Status and Limitations</a><a href="testnet-checklist.html">Pre-Testnet Checklist</a><a href="testnet-operations.html">Testnet node operations guide</a><a href="testnet-results.html">First successful local run, 27 November 2026</a><p class="lab">Design/</p><a href="design-consensus.html">Consensus and Finality Design</a><a href="design-post-tx.html">DESIGN: POST /tx — signed transaction submission</a><a href="design-protocol-upgrade.html">Protocol and On-Disk Schema Compatibility Policy</a><a href="design-f4-connection-cost.html">F4 — Connection/sync cost limits (design only)</a><a href="design-f7-producer-slots.html">F7 — Producer slot skipping: implementation and limits</a><a href="design-f8-tls-runtime.html">TLS Runtime Integration Design (F8)</a><a href="f4-global-sync-budget.html">F4 — Process-wide inbound sync work budget</a><a href="explorer-recovery-asset-owner-audit.html">Explorer check — asset owner after recovery</a><p class="lab">Status/</p><a href="chain-requirements.html">CHAIN REQUIREMENTS — master checklist for a real chain</a><a href="security.html">Security status before testnet</a><a href="open-decisions.html">CHAIN REQUIREMENTS — Corrections found during code review</a><p class="lab">More/</p><a href="architecture.html">Tazvera Chain — architecture, part 1 of 100: the system map</a><a href="architecture-02-transaction.html">Tazvera Chain — architecture, part 2 of 100: the transaction</a><a href="architecture-03-state.html">Tazvera Chain — architecture, part 3 of 100: the state</a><a href="architecture-04-block.html">Tazvera Chain — architecture, part 4 of 100: the block</a><a href="architecture-05-chain-file.html">Tazvera Chain — architecture, part 5 of 100: the chain file</a><a href="architecture-06-chain-and-fork-choice.html">Tazvera Chain — architecture, part 6 of 100: chain and fork choice</a><a href="architecture-07-finality.html">Tazvera Chain — architecture, part 7 of 100: finality</a><a href="architecture-08-consensus.html">Tazvera Chain — architecture, part 8 of 100: consensus</a><a href="architecture-09-safety.html">Tazvera Chain — architecture, part 9 of 100: safety</a><a href="architecture-10-gossip.html">Tazvera Chain — architecture, part 10 of 100: gossip</a><a href="architecture-11-network.html">Tazvera Chain — architecture, part 11 of 100: network</a><a href="architecture-12-persistence.html">Tazvera Chain — architecture, part 12 of 100: persistence</a><a href="architecture-13-the-node.html">Tazvera Chain — architecture, part 13 of 100: the node</a><a href="architecture-15-mempool-and-relay.html">Tazvera Chain — architecture, part 15 of 100: the mempool and transaction relay</a><a href="architecture-16-the-explorer-mirror.html">Tazvera Chain — architecture, part 16 of 100: the explorer mirror</a><a href="architecture-17-export-and-demo-chains.html">Tazvera Chain — architecture, part 17 of 100: export and the demo chains</a><a href="architecture-18-the-sites.html">Tazvera Chain — architecture, part 18 of 100: the sites</a><a href="architecture-19-the-brand-system.html">Tazvera Chain — architecture, part 19 of 100: the brand system</a><a href="architecture-20-handshake-and-identity.html" aria-current="page">Tazvera Chain — architecture, part 20 of 100: the handshake and peer identity</a></aside><article><h1 id="tazvera-chain-architecture-part-20-of-100-the-handshake-and-peer-identity">Tazvera Chain — architecture, part 20 of 100: the handshake and peer identity</h1>
+<p>This is the twentieth of 100 short documents that describe the whole system: what each part
+does, what it may depend on, and where it lives. It describes what the code does today, not a
+plan. Part 11 is the network transport and part 22 will be TLS; this part is the room called
+"the handshake and peer identity": <code>include/taz/hello.hpp</code> with <code>src/hello.cpp</code> (232 + 83
+lines) and <code>include/taz/auth.hpp</code> with <code>src/auth.cpp</code> (40 + 156 lines) — the message two nodes
+exchange, the decision to accept a peer, and the proof of which key is speaking.</p>
+<h2 id="the-design-rule-no-socket-no-threading-one-decision">The design rule: no socket, no threading, one decision</h2>
+<p><code>hello.hpp</code> states it plainly: there is no socket and no threading here — this is the message
+and the decision, written so it can be tested without a network. A transport carries it and
+has nothing to decide; the decision lives in one place and is the same for every transport.
+The rule fails closed: a peer is accepted only if it names the same chain ID, speaks the same
+protocol version and reports the same genesis commitment. Anything else is a different chain,
+however consistent its own blocks look, and the connection is not used.</p>
+<h2 id="the-hello-message">The hello message</h2>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>protocol_version</code></td>
+<td>must equal ours (<code>PROTOCOL_VERSION = 3</code>)</td>
+</tr>
+<tr>
+<td><code>chain_id</code></td>
+<td>must equal ours (<code>tazvera-local-prototype-v1</code>)</td>
+</tr>
+<tr>
+<td><code>genesis_commitment</code></td>
+<td>must equal ours (part 5's out-of-band pin, on the wire)</td>
+</tr>
+<tr>
+<td><code>best_height</code></td>
+<td>the peer's claim about itself; nothing is trusted until blocks arrive</td>
+</tr>
+<tr>
+<td><code>state_root</code>, <code>tip_hash</code></td>
+<td>hints, so two nodes that already agree do not exchange a chain</td>
+</tr>
+<tr>
+<td><code>nonce</code></td>
+<td>v9.1: a fresh 32-byte nonce per connection; what makes an identity proof belong to THIS connection (a recorded handshake cannot be replayed)</td>
+</tr>
+<tr>
+<td><code>pubkey</code>, <code>signature</code></td>
+<td>v9.0: optional proof of who is speaking; all zero means anonymous, which is allowed and said out loud — a signature says "this key spoke", never "this peer can be trusted"</td>
+</tr>
+<tr>
+<td><code>has_address</code>, <code>address</code></td>
+<td>optional claimed account address; when present it is signed and must derive from <code>pubkey</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="the-wire-format">The wire format</h3>
+<p>Canonical, line based, strict:</p>
+<pre><code>TAZHELLO/1
+proto=2
+chain=tazvera-local-prototype-v1
+genesis=&lt;64 hex&gt;
+height=&lt;decimal&gt;
+root=&lt;64 hex&gt;
+tip=&lt;64 hex&gt;
+nonce=&lt;64 hex&gt;
+address=&lt;40 hex&gt;   (optional, must derive from pubkey when present)
+pubkey=&lt;64 hex&gt;      (optional, only with signature)
+signature=&lt;128 hex&gt;  (optional, only with pubkey)
+</code></pre>
+<p><code>decode_hello()</code> rejects: a wrong header, an unknown or duplicated key, a missing key, a value
+that is not the expected shape, more than <code>kMaxHelloBytes</code> (768 bytes — it grew when the
+identity fields were added), or any line longer than <code>kMaxHelloLine</code> (160 bytes — a signature
+line is 10 + 128 characters). A peer cannot make the node allocate an unbounded amount of
+memory by sending a big number.</p>
+<h2 id="the-decision">The decision</h2>
+<p><code>check_peer(ours, theirs)</code> compares what we are with what the peer says it is. <code>ours</code> is built
+from the local chain (<code>hello_for(chain)</code>), never from anything the peer sent. The result is a
+<code>HandshakeDecision{ok, reason}</code> — the reason is a sentence, not a code.</p>
+<h2 id="the-signature-on-a-hello">The signature on a hello</h2>
+<p>The signed bytes are <code>hello_signable_bytes()</code>: the hello as text, including any claimed
+address, without the signature — fixed order and fixed spelling, so the verifier rebuilds
+exactly what the signer signed. <code>sign_hello()</code> fills the fields; <code>hello_signature_ok()</code> is
+true only when a signature is present <strong>and</strong> verifies — an absent signature is not a pass.
+<code>hello_has_nonce()</code> is false for an all-zero nonce, which can only come from a failed random
+read; such a hello must not be used on a connection.</p>
+<h2 id="the-auth-proof-v91">The auth proof (v9.1)</h2>
+<p>A hello alone cannot prove who is speaking: a recorded handshake could be replayed. So each
+side sends a fresh 32-byte nonce in its hello, then signs a transcript containing <strong>both</strong>
+nonces and <strong>both</strong> hello texts. Replaying an old message fails (the nonce is new); bouncing a
+peer's own message back fails (the two nonces differ).</p>
+<p>The domain string is part of the signed bytes, so its length matters — it is 15 bytes, not 16:
+<code>kAuthDomain = "TAZVERA-AUTH-V1"</code>, pinned by a <code>static_assert</code>. The transcript encoding is
+canonical: no separators, every variable-length field carries a u32 big-endian length, every
+integer is fixed-width big-endian — length prefixes are what stop <code>"ab"+"c"</code> and <code>"a"+"bc"</code>
+from producing the same bytes. The hello arguments are the exact bytes that travelled: what
+this side sent and what it received; nothing is re-encoded, so two honest nodes cannot
+disagree about the bytes they signed even if one orders fields differently.</p>
+<table>
+<thead>
+<tr>
+<th>Function</th>
+<th>Role</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>auth_transcript(first, first_bytes, second, second_bytes)</code></td>
+<td>the canonical transcript</td>
+</tr>
+<tr>
+<td><code>encode_auth</code> / <code>decode_auth</code></td>
+<td>the wire form: two lines, <code>pubkey=&lt;64 hex&gt;</code> and <code>signature=&lt;128 hex&gt;</code>, strict on the way in</td>
+</tr>
+<tr>
+<td><code>sign_auth(message, seed, transcript)</code></td>
+<td>fill <code>AuthMessage{pubkey, signature}</code></td>
+</tr>
+<tr>
+<td><code>auth_ok(message, transcript)</code></td>
+<td>verify the signature over the transcript</td>
+</tr>
+</tbody>
+</table>
+<p>What the proof means is stated and bounded: this key produced this transcript on this
+connection. It does not say the peer is honest, trusted or allowed to do anything — that is
+authorisation, a different milestone. What a node does with a proven identity is the
+<code>--require-identity</code> / <code>--allow-peer</code> machinery of part 13 and the rate limits of part 21.</p>
+<h2 id="tests">Tests</h2>
+<p>The decision and the proof are tested without a network:</p>
+<table>
+<thead>
+<tr>
+<th>Test file</th>
+<th>Covers</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>tests/test_hello.cpp</code></td>
+<td>encode/decode, the refusal list, <code>check_peer</code> decisions, signature presence rules</td>
+</tr>
+<tr>
+<td><code>tests/test_auth.cpp</code></td>
+<td>the transcript encoding, replay and reflection refusal, <code>auth_ok</code></td>
+</tr>
+</tbody>
+</table>
+<p>Node-level use is exercised by <code>tests/test_node_connect_to.cpp</code> and the identity flags in
+part 13.</p>
+<h2 id="boundaries-and-observations">Boundaries and observations</h2>
+<ul>
+<li><strong>Anonymous is a first-class state.</strong> A peer without identity keys is allowed; refusing
+  anonymous peers is the operator's choice (<code>--require-identity</code>), not the protocol's.</li>
+<li><strong><code>best_height</code>, <code>state_root</code>, <code>tip_hash</code> are claims.</strong> They optimise sync decisions; no
+  rule trusts them until blocks arrive and verify (parts 4 and 7).</li>
+<li><strong>The hello cap is a security parameter.</strong> 768 bytes and 160 per line bound allocation
+  before any identity is known; the caps are part of the format's safety, not tuning.</li>
+<li><strong>The auth proof is not a session key.</strong> It authenticates one transcript; encryption, where
+  wanted, is TLS on the transport (part 22), not this proof.</li>
+</ul>
+<p>The fields, caps, refusal rules, domain string and transcript construction above are taken
+from <code>include/taz/hello.hpp</code>, <code>src/hello.cpp</code>, <code>include/taz/auth.hpp</code>, <code>src/auth.cpp</code> and
+<code>tests/test_hello.cpp</code>, <code>tests/test_auth.cpp</code> at this commit. Anything not exercised by the
+named tests is marked not verified rather than assumed.</p></article></div></body></html>
