@@ -378,6 +378,8 @@
     .warn-content h4 { font-size: 1rem; margin-bottom: 4px; color: var(--text-white); }
     .warn-content p { font-size: 0.92rem; color: var(--text-muted); }
 
+    .translation-note { flex-basis: 100%; font-size: 0.8rem; }
+    .translation-note:empty { display: none; }
     footer { border-top: 1px solid var(--border-subtle); padding: 24px 0; color: var(--text-muted); font-size: 0.85rem; }
     .footer-inner { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
 
@@ -540,6 +542,7 @@
     <div class="container footer-inner">
       <span class="mono" data-i18n="footer_left"></span>
       <span data-i18n="footer_right"></span>
+      <span class="translation-note" data-i18n="translation_note"></span>
     </div>
   </footer>
 
@@ -547,202 +550,456 @@
     const TEXT = {
       "aria_open_language_menu": {
         "en": "Open language menu",
-        "hi": "भाषा मेनू खोलें"
+        "hi": "भाषा मेनू खोलें",
+        "es": "Abrir menú de idioma",
+        "pt": "Abrir menu de idioma",
+        "fr": "Ouvrir le menu des langues",
+        "ru": "Открыть меню языка",
+        "id": "Buka menu bahasa"
       },
       "aria_choose_language": {
         "en": "Choose language",
-        "hi": "भाषा चुनें"
+        "hi": "भाषा चुनें",
+        "es": "Elegir idioma",
+        "pt": "Escolher idioma",
+        "fr": "Choisir la langue",
+        "ru": "Выбрать язык",
+        "id": "Pilih bahasa"
       },
       "aria_sample_chain": {
         "en": "Sample chain data",
-        "hi": "नमूना चेन डेटा"
+        "hi": "नमूना चेन डेटा",
+        "es": "Datos de cadena de ejemplo",
+        "pt": "Dados de cadeia de exemplo",
+        "fr": "Données de chaîne d'exemple",
+        "ru": "Пример данных цепочки",
+        "id": "Data rantai contoh"
       },
       "aria_prototype_info": {
         "en": "Prototype information",
-        "hi": "प्रोटोटाइप की जानकारी"
+        "hi": "प्रोटोटाइप की जानकारी",
+        "es": "Información del prototipo",
+        "pt": "Informações do protótipo",
+        "fr": "Informations sur le prototype",
+        "ru": "Сведения о прототипе",
+        "id": "Informasi prototipe"
       },
       "skip_link": {
         "en": "Skip to content",
-        "hi": "मुख्य सामग्री पर जाएँ"
+        "hi": "मुख्य सामग्री पर जाएँ",
+        "es": "Saltar al contenido",
+        "pt": "Ir para o conteúdo",
+        "fr": "Aller au contenu",
+        "ru": "Перейти к содержимому",
+        "id": "Langsung ke konten"
       },
       "top_badge": {
         "en": "LOCAL PROTOTYPE",
-        "hi": "लोकल प्रोटोटाइप"
+        "hi": "लोकल प्रोटोटाइप",
+        "es": "PROTOTIPO LOCAL",
+        "pt": "PROTÓTIPO LOCAL",
+        "fr": "PROTOTYPE LOCAL",
+        "ru": "ЛОКАЛЬНЫЙ ПРОТОТИП",
+        "id": "PROTOTIPE LOKAL"
       },
       "eyebrow": {
         "en": "NON-EVM BLOCKCHAIN PROTOTYPE",
-        "hi": "नॉन-ईवीएम ब्लॉकचेन प्रोटोटाइप"
+        "hi": "नॉन-ईवीएम ब्लॉकचेन प्रोटोटाइप",
+        "es": "PROTOTIPO DE BLOCKCHAIN NO EVM",
+        "pt": "PROTÓTIPO DE BLOCKCHAIN NÃO EVM",
+        "fr": "PROTOTYPE DE BLOCKCHAIN NON EVM",
+        "ru": "ПРОТОТИП БЛОКЧЕЙНА НЕ НА EVM",
+        "id": "PROTOTIPE BLOCKCHAIN NON-EVM"
       },
       "hero_title": {
         "en": "A local blockchain prototype<br>for asset records.",
-        "hi": "संपत्ति रिकॉर्ड के लिए<br>एक लोकल ब्लॉकचेन प्रोटोटाइप।"
+        "hi": "संपत्ति रिकॉर्ड के लिए<br>एक लोकल ब्लॉकचेन प्रोटोटाइप।",
+        "es": "Un prototipo de blockchain local<br>para registros de activos.",
+        "pt": "Um protótipo de blockchain local<br>para registros de ativos.",
+        "fr": "Un prototype de blockchain local<br>pour des registres d'actifs.",
+        "ru": "Локальный прототип блокчейна<br>для записей об активах.",
+        "id": "Prototipe blockchain lokal<br>untuk catatan aset."
       },
       "hero_desc": {
         "en": "A local blockchain prototype for registering and transferring asset records.",
-        "hi": "संपत्ति रिकॉर्ड दर्ज करने और हस्तांतरित करने के लिए एक लोकल ब्लॉकचेन प्रोटोटाइप।"
+        "hi": "संपत्ति रिकॉर्ड दर्ज करने और हस्तांतरित करने के लिए एक लोकल ब्लॉकचेन प्रोटोटाइप।",
+        "es": "Un prototipo de blockchain local para registrar y transferir registros de activos.",
+        "pt": "Um protótipo de blockchain local para registrar e transferir registros de ativos.",
+        "fr": "Un prototype de blockchain local pour enregistrer et transférer des registres d'actifs.",
+        "ru": "Локальный прототип блокчейна для регистрации и передачи записей об активах.",
+        "id": "Prototipe blockchain lokal untuk mendaftarkan dan mentransfer catatan aset."
       },
       "chip_architecture": {
         "en": "Architecture:",
-        "hi": "आर्किटेक्चर:"
+        "hi": "आर्किटेक्चर:",
+        "es": "Arquitectura:",
+        "pt": "Arquitetura:",
+        "fr": "Architecture :",
+        "ru": "Архитектура:",
+        "id": "Arsitektur:"
       },
       "chip_status": {
         "en": "Status:",
-        "hi": "स्थिति:"
+        "hi": "स्थिति:",
+        "es": "Estado:",
+        "pt": "Status:",
+        "fr": "État :",
+        "ru": "Статус:",
+        "id": "Status:"
       },
       "chip_status_value": {
         "en": "Local development",
-        "hi": "लोकल विकास"
+        "hi": "लोकल विकास",
+        "es": "Desarrollo local",
+        "pt": "Desenvolvimento local",
+        "fr": "Développement local",
+        "ru": "Локальная разработка",
+        "id": "Pengembangan lokal"
       },
       "card_title": {
         "en": "Sample Chain Data",
-        "hi": "नमूना चेन डेटा"
+        "hi": "नमूना चेन डेटा",
+        "es": "Datos de cadena de ejemplo",
+        "pt": "Dados de cadeia de exemplo",
+        "fr": "Données de chaîne d'exemple",
+        "ru": "Пример данных цепочки",
+        "id": "Data Rantai Contoh"
       },
       "card_pill": {
         "en": "ILLUSTRATIVE DATA — NOT LIVE",
-        "hi": "नमूना डेटा — लाइव नहीं"
+        "hi": "नमूना डेटा — लाइव नहीं",
+        "es": "DATOS ILUSTRATIVOS — NO EN VIVO",
+        "pt": "DADOS ILUSTRATIVOS — NÃO AO VIVO",
+        "fr": "DONNÉES ILLUSTRATIVES — PAS EN DIRECT",
+        "ru": "ИЛЛЮСТРАТИВНЫЕ ДАННЫЕ — НЕ РЕАЛЬНЫЕ",
+        "id": "DATA ILUSTRASI — BUKAN LANGSUNG"
       },
       "cell_environment": {
         "en": "Environment",
-        "hi": "वातावरण"
+        "hi": "वातावरण",
+        "es": "Entorno",
+        "pt": "Ambiente",
+        "fr": "Environnement",
+        "ru": "Среда",
+        "id": "Lingkungan"
       },
       "cell_environment_value": {
         "en": "Local prototype",
-        "hi": "लोकल प्रोटोटाइप"
+        "hi": "लोकल प्रोटोटाइप",
+        "es": "Prototipo local",
+        "pt": "Protótipo local",
+        "fr": "Prototype local",
+        "ru": "Локальный прототип",
+        "id": "Prototipe lokal"
       },
       "cell_height": {
         "en": "Block height",
-        "hi": "ब्लॉक ऊँचाई"
+        "hi": "ब्लॉक ऊँचाई",
+        "es": "Altura de bloque",
+        "pt": "Altura do bloco",
+        "fr": "Hauteur de bloc",
+        "ru": "Высота блока",
+        "id": "Tinggi blok"
       },
       "cell_height_value": {
         "en": "Example only",
-        "hi": "केवल उदाहरण"
+        "hi": "केवल उदाहरण",
+        "es": "Solo ejemplo",
+        "pt": "Apenas exemplo",
+        "fr": "Exemple uniquement",
+        "ru": "Только пример",
+        "id": "Hanya contoh"
       },
       "cell_consensus": {
         "en": "Consensus",
-        "hi": "सहमति"
+        "hi": "सहमति",
+        "es": "Consenso",
+        "pt": "Consenso",
+        "fr": "Consensus",
+        "ru": "Консенсус",
+        "id": "Konsensus"
       },
       "cell_consensus_value": {
         "en": "Single producer",
-        "hi": "एकल उत्पादक"
+        "hi": "एकल उत्पादक",
+        "es": "Un solo productor",
+        "pt": "Um único produtor",
+        "fr": "Un seul producteur",
+        "ru": "Один производитель",
+        "id": "Satu produsen"
       },
       "cell_explorer": {
         "en": "Explorer",
-        "hi": "एक्सप्लोरर"
+        "hi": "एक्सप्लोरर",
+        "es": "Explorador",
+        "pt": "Explorador",
+        "fr": "Explorateur",
+        "ru": "Обозреватель",
+        "id": "Penjelajah"
       },
       "cell_explorer_value": {
         "en": "Demo data only",
-        "hi": "केवल डेमो डेटा"
+        "hi": "केवल डेमो डेटा",
+        "es": "Solo datos de demostración",
+        "pt": "Apenas dados de demonstração",
+        "fr": "Données de démonstration uniquement",
+        "ru": "Только демо-данные",
+        "id": "Hanya data demo"
       },
       "run_heading": {
         "en": "How to run the local prototype",
-        "hi": "लोकल प्रोटोटाइप कैसे चलाएँ"
+        "hi": "लोकल प्रोटोटाइप कैसे चलाएँ",
+        "es": "Cómo ejecutar el prototipo local",
+        "pt": "Como executar o protótipo local",
+        "fr": "Comment exécuter le prototype local",
+        "ru": "Как запустить локальный прототип",
+        "id": "Cara menjalankan prototipe lokal"
       },
       "run_note": {
         "en": "Remote IPv4 peer dialing is implemented; public endpoints and a public peer network are not available in this prototype.",
-        "hi": "इस प्रोटोटाइप में IPv4 से दूसरी मशीन को peer बनाया जा सकता है; सार्वजनिक endpoint या public peer network उपलब्ध नहीं है।"
+        "hi": "इस प्रोटोटाइप में IPv4 से दूसरी मशीन को peer बनाया जा सकता है; सार्वजनिक endpoint या public peer network उपलब्ध नहीं है।",
+        "es": "La conexión a pares IPv4 remotos está implementada; en este prototipo no hay puntos de acceso públicos ni una red pública de pares.",
+        "pt": "A conexão com pares IPv4 remotos está implementada; neste protótipo não há endpoints públicos nem uma rede pública de pares.",
+        "fr": "La connexion à des pairs IPv4 distants est implémentée ; ce prototype n'offre ni points d'accès publics ni réseau public de pairs.",
+        "ru": "Подключение к удалённым IPv4-пирам реализовано; публичных конечных точек и публичной сети пиров в этом прототипе нет.",
+        "id": "Koneksi ke peer IPv4 jarak jauh sudah diimplementasikan; titik akhir publik dan jaringan peer publik tidak tersedia pada prototipe ini."
       },
       "step1_title": {
         "en": "Build the node",
-        "hi": "नोड बनाएँ"
+        "hi": "नोड बनाएँ",
+        "es": "Compilar el nodo",
+        "pt": "Compilar o nó",
+        "fr": "Compiler le nœud",
+        "ru": "Соберите узел",
+        "id": "Bangun node"
       },
       "step1_body": {
         "en": "Clone the repository and build taznode from source with CMake. No prebuilt release is available.",
-        "hi": "रिपॉज़िटरी क्लोन करें और CMake से taznode स्रोत से बनाएं। कोई पहले से बना रिलीज़ उपलब्ध नहीं है।"
+        "hi": "रिपॉज़िटरी क्लोन करें और CMake से taznode स्रोत से बनाएं। कोई पहले से बना रिलीज़ उपलब्ध नहीं है।",
+        "es": "Clone el repositorio y compile taznode desde el código fuente con CMake. No hay una versión precompilada.",
+        "pt": "Clone o repositório e compile o taznode a partir do código-fonte com o CMake. Não há versão pré-compilada.",
+        "fr": "Clonez le dépôt et compilez taznode depuis les sources avec CMake. Aucune version précompilée n'est disponible.",
+        "ru": "Клонируйте репозиторий и соберите taznode из исходного кода с помощью CMake. Готовой сборки нет.",
+        "id": "Kloning repositori dan bangun taznode dari kode sumber dengan CMake. Tidak ada rilis yang sudah dibangun."
       },
       "step2_title": {
         "en": "Create and load a local chain",
-        "hi": "लोकल चेन बनाएं और लोड करें"
+        "hi": "लोकल चेन बनाएं और लोड करें",
+        "es": "Crear y cargar una cadena local",
+        "pt": "Criar e carregar uma cadeia local",
+        "fr": "Créer et charger une chaîne locale",
+        "ru": "Создайте и загрузите локальную цепочку",
+        "id": "Buat dan muat rantai lokal"
       },
       "step2_body": {
-        "en": "Create a chain and record its genesis commitment. Use the trusted commitment when reopening it. `--peer <IPv4>:<port>` supports remote IPv4 dialing; cross-machine sync still needs a recorded two-machine test.",
-        "hi": "चेन बनाकर उसका genesis commitment सुरक्षित रखें। दोबारा खोलते समय वही भरोसेमंद commitment दें। `--peer <IPv4>:<port>` से दूसरी मशीन को peer बनाया जा सकता है; cross-machine sync का परीक्षण अभी दर्ज करना बाकी है।"
+        "en": "Create a chain and record its genesis commitment. Use the trusted commitment when reopening it. `--peer &lt;IPv4&gt;:&lt;port&gt;` supports remote IPv4 dialing; cross-machine sync still needs a recorded two-machine test.",
+        "hi": "चेन बनाकर उसका genesis commitment सुरक्षित रखें। दोबारा खोलते समय वही भरोसेमंद commitment दें। `--peer &lt;IPv4&gt;:&lt;port&gt;` से दूसरी मशीन को peer बनाया जा सकता है; cross-machine sync का परीक्षण अभी दर्ज करना बाकी है।",
+        "es": "Cree una cadena y registre su compromiso de génesis. Use el compromiso de confianza al volver a abrirla. `--peer &lt;IPv4&gt;:&lt;port&gt;` permite conectar con IPv4 remoto; la sincronización entre máquinas aún necesita una prueba registrada en dos máquinas.",
+        "pt": "Crie uma cadeia e registre seu compromisso de gênese. Use o compromisso confiável ao reabri-la. `--peer &lt;IPv4&gt;:&lt;port&gt;` permite conectar com IPv4 remoto; a sincronização entre máquinas ainda precisa de um teste registrado em duas máquinas.",
+        "fr": "Créez une chaîne et enregistrez son engagement de genèse. Utilisez l'engagement de confiance pour la rouvrir. `--peer &lt;IPv4&gt;:&lt;port&gt;` permet la connexion IPv4 distante ; la synchronisation entre machines nécessite encore un test enregistré sur deux machines.",
+        "ru": "Создайте цепочку и запишите её коммитмент генезиса. При повторном открытии используйте доверенный коммитмент. `--peer &lt;IPv4&gt;:&lt;port&gt;` позволяет подключаться по удалённому IPv4; синхронизация между машинами всё ещё требует записанного теста на двух машинах.",
+        "id": "Buat rantai dan catat komitmen genesis-nya. Gunakan komitmen tepercaya saat membukanya kembali. `--peer &lt;IPv4&gt;:&lt;port&gt;` mendukung koneksi IPv4 jarak jauh; sinkronisasi antar mesin masih memerlukan uji dua mesin yang tercatat."
       },
       "step3_title": {
         "en": "Sync and inspect local records",
-        "hi": "लोकल रिकॉर्ड सिंक करें और देखें"
+        "hi": "लोकल रिकॉर्ड सिंक करें और देखें",
+        "es": "Sincronizar e inspeccionar registros locales",
+        "pt": "Sincronizar e inspecionar registros locais",
+        "fr": "Synchroniser et inspecter les enregistrements locaux",
+        "ru": "Синхронизируйте и проверьте локальные записи",
+        "id": "Sinkronkan dan periksa catatan lokal"
       },
       "step3_body": {
         "en": "Test localhost sync, then validate remote IPv4 sync between two machines on a trusted LAN using mutual TLS. Register and transfer sample asset records with the command-line tools. Standalone HTTP API mode is read-only; producer mode can accept an already-signed transaction through POST /tx.",
-        "hi": "पहले localhost sync जांचें, फिर trusted LAN पर दो मशीनों के बीच mutual TLS के साथ remote IPv4 sync जांचें। कमांड लाइन से नमूना संपत्ति रिकॉर्ड दर्ज करें और हस्तांतरित करें। सामान्य HTTP API सिर्फ़ पढ़ता है; producer mode में पहले से signed transaction POST /tx से भेजा जा सकता है।"
+        "hi": "पहले localhost sync जांचें, फिर trusted LAN पर दो मशीनों के बीच mutual TLS के साथ remote IPv4 sync जांचें। कमांड लाइन से नमूना संपत्ति रिकॉर्ड दर्ज करें और हस्तांतरित करें। सामान्य HTTP API सिर्फ़ पढ़ता है; producer mode में पहले से signed transaction POST /tx से भेजा जा सकता है।",
+        "es": "Pruebe la sincronización en localhost y luego valide la sincronización IPv4 remota entre dos máquinas en una LAN de confianza con TLS mutuo. Registre y transfiera registros de activos de ejemplo con las herramientas de línea de comandos. El modo HTTP API independiente es de solo lectura; el modo productor puede aceptar una transacción ya firmada mediante POST /tx.",
+        "pt": "Teste a sincronização em localhost e depois valide a sincronização IPv4 remota entre duas máquinas em uma LAN confiável com TLS mútuo. Registre e transfira registros de ativos de exemplo com as ferramentas de linha de comando. O modo HTTP API independente é somente leitura; o modo produtor pode aceitar uma transação já assinada via POST /tx.",
+        "fr": "Testez la synchronisation en localhost, puis validez la synchronisation IPv4 distante entre deux machines sur un réseau local de confiance avec TLS mutuel. Enregistrez et transférez des registres d'actifs d'exemple avec les outils en ligne de commande. Le mode HTTP API autonome est en lecture seule ; le mode producteur peut accepter une transaction déjà signée via POST /tx.",
+        "ru": "Проверьте синхронизацию на localhost, затем проверьте удалённую IPv4-синхронизацию между двумя машинами в доверенной локальной сети с взаимным TLS. Регистрируйте и передавайте примеры записей об активах с помощью инструментов командной строки. Автономный режим HTTP API только для чтения; режим производителя может принять уже подписанную транзакцию через POST /tx.",
+        "id": "Uji sinkronisasi localhost, lalu validasi sinkronisasi IPv4 jarak jauh antara dua mesin pada LAN tepercaya dengan TLS timbal balik. Daftarkan dan transfer catatan aset contoh dengan alat baris perintah. Mode HTTP API mandiri bersifat baca-saja; mode produsen dapat menerima transaksi yang sudah ditandatangani melalui POST /tx."
       },
       "what_for_heading": {
         "en": "What this prototype is for",
-        "hi": "यह प्रोटोटाइप किस लिए है"
+        "hi": "यह प्रोटोटाइप किस लिए है",
+        "es": "Para qué sirve este prototipo",
+        "pt": "Para que serve este protótipo",
+        "fr": "À quoi sert ce prototype",
+        "ru": "Для чего нужен этот прототип",
+        "id": "Untuk apa prototipe ini"
       },
       "what_for_body": {
         "en": "TAZVERA is a custom non-EVM blockchain prototype. It is being developed to test block production, transaction handling and on-chain asset records. The current implementation is intended for local development and testing.",
-        "hi": "TAZVERA एक कस्टम नॉन-ईवीएम ब्लॉकचेन प्रोटोटाइप है। इसे ब्लॉक उत्पादन, transaction प्रबंधन और ऑन-चेन संपत्ति रिकॉर्ड जांचने के लिए बनाया जा रहा है। मौजूदा कोड लोकल विकास और परीक्षण के लिए है।"
+        "hi": "TAZVERA एक कस्टम नॉन-ईवीएम ब्लॉकचेन प्रोटोटाइप है। इसे ब्लॉक उत्पादन, transaction प्रबंधन और ऑन-चेन संपत्ति रिकॉर्ड जांचने के लिए बनाया जा रहा है। मौजूदा कोड लोकल विकास और परीक्षण के लिए है।",
+        "es": "TAZVERA es un prototipo de blockchain propio, no EVM. Se desarrolla para probar la producción de bloques, el manejo de transacciones y los registros de activos en la cadena. La implementación actual está pensada para desarrollo y pruebas locales.",
+        "pt": "A TAZVERA é um protótipo de blockchain próprio, não EVM. Está sendo desenvolvida para testar a produção de blocos, o tratamento de transações e os registros de ativos na cadeia. A implementação atual destina-se a desenvolvimento e testes locais.",
+        "fr": "TAZVERA est un prototype de blockchain propre, non EVM. Il est développé pour tester la production de blocs, le traitement des transactions et les registres d'actifs sur la chaîne. L'implémentation actuelle est destinée au développement et aux tests locaux.",
+        "ru": "TAZVERA — собственный прототип блокчейна не на EVM. Он разрабатывается для проверки производства блоков, обработки транзакций и записей об активах в цепочке. Текущая реализация предназначена для локальной разработки и тестирования.",
+        "id": "TAZVERA adalah prototipe blockchain non-EVM buatan sendiri. Prototipe ini dikembangkan untuk menguji produksi blok, penanganan transaksi, dan catatan aset di rantai. Implementasi saat ini ditujukan untuk pengembangan dan pengujian lokal."
       },
       "limits_heading": {
         "en": "Current limitations",
-        "hi": "अभी की सीमाएं"
+        "hi": "अभी की सीमाएं",
+        "es": "Limitaciones actuales",
+        "pt": "Limitações atuais",
+        "fr": "Limites actuelles",
+        "ru": "Текущие ограничения",
+        "id": "Keterbatasan saat ini"
       },
       "limit1": {
         "en": "No production consensus or finality. Block production depends on one configured producer.",
-        "hi": "प्रोडक्शन-स्तर की सहमति या finality नहीं है। ब्लॉक उत्पादन एक तय producer पर निर्भर है।"
+        "hi": "प्रोडक्शन-स्तर की सहमति या finality नहीं है। ब्लॉक उत्पादन एक तय producer पर निर्भर है।",
+        "es": "Sin consenso ni finalidad de producción. La producción de bloques depende de un único productor configurado.",
+        "pt": "Sem consenso nem finalidade de produção. A produção de blocos depende de um único produtor configurado.",
+        "fr": "Pas de consensus ni de finalité de production. La production de blocs dépend d'un seul producteur configuré.",
+        "ru": "Нет промышленного консенсуса и финальности. Производство блоков зависит от одного настроенного производителя.",
+        "id": "Tidak ada konsensus atau finalitas tingkat produksi. Produksi blok bergantung pada satu produsen yang dikonfigurasi."
       },
       "limit2": {
         "en": "Remote IPv4 peer dialing is implemented, but cross-machine sync has not yet been verified in a recorded two-machine test.",
-        "hi": "Remote IPv4 peer dialing लागू है, लेकिन दो अलग मशीनों के बीच sync का परीक्षण अभी दर्ज नहीं हुआ है।"
+        "hi": "Remote IPv4 peer dialing लागू है, लेकिन दो अलग मशीनों के बीच sync का परीक्षण अभी दर्ज नहीं हुआ है।",
+        "es": "La conexión a pares IPv4 remotos está implementada, pero la sincronización entre máquinas aún no se ha verificado en una prueba registrada con dos máquinas.",
+        "pt": "A conexão com pares IPv4 remotos está implementada, mas a sincronização entre máquinas ainda não foi verificada em um teste registrado com duas máquinas.",
+        "fr": "La connexion à des pairs IPv4 distants est implémentée, mais la synchronisation entre machines n'a pas encore été vérifiée lors d'un test enregistré sur deux machines.",
+        "ru": "Подключение к удалённым IPv4-пирам реализовано, но синхронизация между машинами ещё не проверена в записанном тесте на двух машинах.",
+        "id": "Koneksi ke peer IPv4 jarak jauh sudah diimplementasikan, tetapi sinkronisasi antar mesin belum diverifikasi dalam uji dua mesin yang tercatat."
       },
       "limit3": {
         "en": "TLS 1.3 is available when both peers are configured with operator certificates/keys and explicit fingerprint or CA trust; cross-machine TLS validation remains pending.",
-        "hi": "दोनों peers पर operator certificate/key और fingerprint या CA trust देने पर TLS 1.3 उपलब्ध है; cross-machine TLS परीक्षण अभी बाकी है।"
+        "hi": "दोनों peers पर operator certificate/key और fingerprint या CA trust देने पर TLS 1.3 उपलब्ध है; cross-machine TLS परीक्षण अभी बाकी है।",
+        "es": "TLS 1.3 está disponible cuando ambos pares tienen certificados/claves de operador y confianza explícita por huella o CA; la validación de TLS entre máquinas sigue pendiente.",
+        "pt": "O TLS 1.3 está disponível quando ambos os pares têm certificados/chaves de operador e confiança explícita por impressão digital ou CA; a validação de TLS entre máquinas continua pendente.",
+        "fr": "TLS 1.3 est disponible lorsque les deux pairs disposent de certificats/clés d'opérateur et d'une confiance explicite par empreinte ou AC ; la validation TLS entre machines reste en attente.",
+        "ru": "TLS 1.3 доступен, когда у обоих пиров настроены сертификаты/ключи оператора и явное доверие по отпечатку или ЦС; проверка TLS между машинами остаётся нерешённой.",
+        "id": "TLS 1.3 tersedia ketika kedua peer dikonfigurasi dengan sertifikat/kunci operator dan kepercayaan eksplisit melalui sidik jari atau CA; validasi TLS antar mesin masih tertunda."
       },
       "limit4": {
         "en": "The HTTP API runs only on localhost. Standalone mode is read-only; producer mode with --serve, --produce-every and --api accepts signed POST /tx transactions.",
-        "hi": "HTTP API सिर्फ़ localhost पर चलता है। सामान्य mode सिर्फ़ पढ़ता है; --serve, --produce-every और --api वाले producer mode में signed POST /tx स्वीकार होता है।"
+        "hi": "HTTP API सिर्फ़ localhost पर चलता है। सामान्य mode सिर्फ़ पढ़ता है; --serve, --produce-every और --api वाले producer mode में signed POST /tx स्वीकार होता है।",
+        "es": "La HTTP API solo funciona en localhost. El modo independiente es de solo lectura; el modo productor con --serve, --produce-every y --api acepta transacciones POST /tx firmadas.",
+        "pt": "A HTTP API funciona apenas em localhost. O modo independente é somente leitura; o modo produtor com --serve, --produce-every e --api aceita transações POST /tx assinadas.",
+        "fr": "La HTTP API ne fonctionne que sur localhost. Le mode autonome est en lecture seule ; le mode producteur avec --serve, --produce-every et --api accepte les transactions POST /tx signées.",
+        "ru": "HTTP API работает только на localhost. Автономный режим только для чтения; режим производителя с --serve, --produce-every и --api принимает подписанные транзакции POST /tx.",
+        "id": "HTTP API hanya berjalan di localhost. Mode mandiri bersifat baca-saja; mode produsen dengan --serve, --produce-every, dan --api menerima transaksi POST /tx yang sudah ditandatangani."
       },
       "limit5": {
         "en": "No wallet is bundled. The API accepts already-signed transactions in producer mode but does not manage wallet keys or sign transactions.",
-        "hi": "वॉलेट शामिल नहीं है। Producer mode में API पहले से signed transaction स्वीकार करता है, लेकिन wallet key नहीं रखता और transaction sign नहीं करता।"
+        "hi": "वॉलेट शामिल नहीं है। Producer mode में API पहले से signed transaction स्वीकार करता है, लेकिन wallet key नहीं रखता और transaction sign नहीं करता।",
+        "es": "No se incluye ninguna billetera. La API acepta transacciones ya firmadas en modo productor, pero no gestiona claves de billetera ni firma transacciones.",
+        "pt": "Nenhuma carteira é incluída. A API aceita transações já assinadas no modo produtor, mas não gerencia chaves de carteira nem assina transações.",
+        "fr": "Aucun portefeuille n'est fourni. L'API accepte des transactions déjà signées en mode producteur, mais ne gère pas les clés de portefeuille et ne signe pas les transactions.",
+        "ru": "Кошелёк не входит в комплект. В режиме производителя API принимает уже подписанные транзакции, но не управляет ключами кошелька и не подписывает транзакции.",
+        "id": "Tidak ada dompet yang disertakan. API menerima transaksi yang sudah ditandatangani dalam mode produsen, tetapi tidak mengelola kunci dompet atau menandatangani transaksi."
       },
       "before_heading": {
         "en": "Before you start",
-        "hi": "शुरू करने से पहले"
+        "hi": "शुरू करने से पहले",
+        "es": "Antes de empezar",
+        "pt": "Antes de começar",
+        "fr": "Avant de commencer",
+        "ru": "Перед началом",
+        "id": "Sebelum memulai"
       },
       "before_body": {
         "en": "You need a C++26-compatible compiler, CMake 3.20 or later, and the OpenSSL 3.x development files. On Windows, use the MSYS2 UCRT64 environment. You must be comfortable using a terminal.",
-        "hi": "आपको C++26 समर्थित कंपाइलर, CMake 3.20 या उससे नया, और OpenSSL 3.x की development फ़ाइलें चाहिए। Windows पर MSYS2 UCRT64 वातावरण इस्तेमाल करें। टर्मिनल चलाना आना चाहिए।"
+        "hi": "आपको C++26 समर्थित कंपाइलर, CMake 3.20 या उससे नया, और OpenSSL 3.x की development फ़ाइलें चाहिए। Windows पर MSYS2 UCRT64 वातावरण इस्तेमाल करें। टर्मिनल चलाना आना चाहिए।",
+        "es": "Necesita un compilador compatible con C++26, CMake 3.20 o posterior y los archivos de desarrollo de OpenSSL 3.x. En Windows, use el entorno MSYS2 UCRT64. Debe sentirse cómodo usando una terminal.",
+        "pt": "Você precisa de um compilador compatível com C++26, CMake 3.20 ou posterior e os arquivos de desenvolvimento do OpenSSL 3.x. No Windows, use o ambiente MSYS2 UCRT64. É preciso se sentir à vontade com o terminal.",
+        "fr": "Il vous faut un compilateur compatible C++26, CMake 3.20 ou supérieur et les fichiers de développement d'OpenSSL 3.x. Sous Windows, utilisez l'environnement MSYS2 UCRT64. Vous devez être à l'aise avec un terminal.",
+        "ru": "Вам нужны компилятор с поддержкой C++26, CMake 3.20 или новее и файлы разработки OpenSSL 3.x. В Windows используйте среду MSYS2 UCRT64. Вы должны уверенно работать в терминале.",
+        "id": "Anda memerlukan kompiler yang kompatibel dengan C++26, CMake 3.20 atau lebih baru, dan berkas pengembangan OpenSSL 3.x. Di Windows, gunakan lingkungan MSYS2 UCRT64. Anda harus terbiasa menggunakan terminal."
       },
       "report_heading": {
         "en": "Report a problem",
-        "hi": "समस्या बताएं"
+        "hi": "समस्या बताएं",
+        "es": "Informar de un problema",
+        "pt": "Relatar um problema",
+        "fr": "Signaler un problème",
+        "ru": "Сообщить о проблеме",
+        "id": "Laporkan masalah"
       },
       "report_body": {
         "en": "Report reproducible bugs in the TAZVERA Chain GitHub repository. Include your operating system, the commit, the commands you used, and the error output. Never attach private keys or seed phrases.",
-        "hi": "TAZVERA Chain के GitHub रिपॉज़िटरी में बग बताएं। अपना ऑपरेटिंग सिस्टम, commit, चलाए गए कमांड और error लिखें। निजी कुंजी या seed phrase कभी मत भेजें।"
+        "hi": "TAZVERA Chain के GitHub रिपॉज़िटरी में बग बताएं। अपना ऑपरेटिंग सिस्टम, commit, चलाए गए कमांड और error लिखें। निजी कुंजी या seed phrase कभी मत भेजें।",
+        "es": "Informe los errores reproducibles en el repositorio de GitHub de TAZVERA Chain. Incluya su sistema operativo, el commit, los comandos que usó y la salida del error. Nunca adjunte claves privadas ni frases semilla.",
+        "pt": "Relate bugs reproduzíveis no repositório do GitHub do TAZVERA Chain. Inclua seu sistema operacional, o commit, os comandos usados e a saída do erro. Nunca anexe chaves privadas nem frases-semente.",
+        "fr": "Signalez les bogues reproductibles dans le dépôt GitHub de TAZVERA Chain. Indiquez votre système d'exploitation, le commit, les commandes utilisées et la sortie d'erreur. Ne joignez jamais de clés privées ni de phrases de récupération.",
+        "ru": "Сообщайте о воспроизводимых ошибках в репозитории TAZVERA Chain на GitHub. Укажите операционную систему, коммит, использованные команды и вывод ошибки. Никогда не прикладывайте приватные ключи или seed-фразы.",
+        "id": "Laporkan bug yang dapat direproduksi di repositori GitHub TAZVERA Chain. Sertakan sistem operasi, commit, perintah yang digunakan, dan keluaran galat. Jangan pernah melampirkan kunci privat atau frasa seed."
       },
       "report_link": {
         "en": "Open the issue tracker",
-        "hi": "issue tracker खोलिए"
+        "hi": "issue tracker खोलिए",
+        "es": "Abrir el rastreador de incidencias",
+        "pt": "Abrir o rastreador de problemas",
+        "fr": "Ouvrir le suivi des tickets",
+        "ru": "Открыть трекер задач",
+        "id": "Buka pelacak masalah"
       },
       "notice_tag": {
         "en": "NOTICE",
-        "hi": "सूचना"
+        "hi": "सूचना",
+        "es": "AVISO",
+        "pt": "AVISO",
+        "fr": "AVIS",
+        "ru": "УВЕДОМЛЕНИЕ",
+        "id": "PEMBERITAHUAN"
       },
       "notice_heading": {
         "en": "Local Prototype — Not a Public Testnet",
-        "hi": "लोकल प्रोटोटाइप — सार्वजनिक टेस्टनेट नहीं"
+        "hi": "लोकल प्रोटोटाइप — सार्वजनिक टेस्टनेट नहीं",
+        "es": "Prototipo local — no es una testnet pública",
+        "pt": "Protótipo local — não é uma testnet pública",
+        "fr": "Prototype local — pas un testnet public",
+        "ru": "Локальный прототип — не публичный тестнет",
+        "id": "Prototipe lokal — bukan testnet publik"
       },
       "notice_body": {
         "en": "This is a local development prototype, not a public testnet. Remote IPv4 dialing and opt-in TLS 1.3 are implemented, but cross-machine sync/TLS testing is still pending. F4 resource protection is partial; consensus/finality is not implemented. The loopback HTTP API is read-only in standalone mode; producer mode can accept already-signed POST /tx transactions. No wallet is bundled. Do not send sensitive data or use real assets.",
-        "hi": "यह लोकल विकास प्रोटोटाइप है, सार्वजनिक टेस्टनेट नहीं। Remote IPv4 और TLS 1.3 लागू हैं, लेकिन cross-machine sync/TLS परीक्षण बाकी है। F4 सुरक्षा आंशिक है और consensus/finality लागू नहीं है। Loopback HTTP API सामान्य mode में सिर्फ़ पढ़ता है; producer mode में पहले से signed POST /tx स्वीकार होता है। Wallet शामिल नहीं है। संवेदनशील डेटा न भेजें और असली संपत्ति इस्तेमाल न करें।"
+        "hi": "यह लोकल विकास प्रोटोटाइप है, सार्वजनिक टेस्टनेट नहीं। Remote IPv4 और TLS 1.3 लागू हैं, लेकिन cross-machine sync/TLS परीक्षण बाकी है। F4 सुरक्षा आंशिक है और consensus/finality लागू नहीं है। Loopback HTTP API सामान्य mode में सिर्फ़ पढ़ता है; producer mode में पहले से signed POST /tx स्वीकार होता है। Wallet शामिल नहीं है। संवेदनशील डेटा न भेजें और असली संपत्ति इस्तेमाल न करें।",
+        "es": "Este es un prototipo de desarrollo local, no una testnet pública. La conexión a IPv4 remoto y TLS 1.3 opcional están implementados, pero las pruebas de sincronización/TLS entre máquinas siguen pendientes. La protección de recursos F4 es parcial; el consenso/finalidad no está implementado. La HTTP API de loopback es de solo lectura en modo independiente; el modo productor puede aceptar transacciones POST /tx ya firmadas. No se incluye ninguna billetera. No envíe datos sensibles ni use activos reales.",
+        "pt": "Este é um protótipo de desenvolvimento local, não uma testnet pública. A conexão com IPv4 remoto e o TLS 1.3 opcional estão implementados, mas os testes de sincronização/TLS entre máquinas ainda estão pendentes. A proteção de recursos F4 é parcial; consenso/finalidade não está implementado. A HTTP API de loopback é somente leitura no modo independente; o modo produtor pode aceitar transações POST /tx já assinadas. Nenhuma carteira é incluída. Não envie dados sensíveis nem use ativos reais.",
+        "fr": "Ceci est un prototype de développement local, pas un testnet public. La connexion IPv4 distante et le TLS 1.3 optionnel sont implémentés, mais les tests de synchronisation/TLS entre machines sont encore en attente. La protection des ressources F4 est partielle ; le consensus/la finalité ne sont pas implémentés. La HTTP API en loopback est en lecture seule en mode autonome ; le mode producteur peut accepter des transactions POST /tx déjà signées. Aucun portefeuille n'est fourni. N'envoyez pas de données sensibles et n'utilisez pas d'actifs réels.",
+        "ru": "Это локальный прототип для разработки, а не публичный тестнет. Подключение по удалённому IPv4 и опциональный TLS 1.3 реализованы, но тесты синхронизации/TLS между машинами ещё не выполнены. Защита ресурсов F4 реализована частично; консенсус/финальность не реализованы. HTTP API на loopback в автономном режиме только для чтения; режим производителя может принимать уже подписанные транзакции POST /tx. Кошелёк не входит в комплект. Не отправляйте конфиденциальные данные и не используйте реальные активы.",
+        "id": "Ini adalah prototipe pengembangan lokal, bukan testnet publik. Koneksi IPv4 jarak jauh dan TLS 1.3 opsional sudah diimplementasikan, tetapi pengujian sinkronisasi/TLS antar mesin masih tertunda. Perlindungan sumber daya F4 bersifat parsial; konsensus/finalitas belum diimplementasikan. HTTP API loopback bersifat baca-saja pada mode mandiri; mode produsen dapat menerima transaksi POST /tx yang sudah ditandatangani. Tidak ada dompet yang disertakan. Jangan kirim data sensitif atau gunakan aset nyata."
       },
       "footer_left": {
         "en": "TAZVERA PROTOCOL // LOCAL PROTOTYPE",
-        "hi": "TAZVERA प्रोटोकॉल // लोकल प्रोटोटाइप"
+        "hi": "TAZVERA प्रोटोकॉल // लोकल प्रोटोटाइप",
+        "es": "PROTOCOLO TAZVERA // PROTOTIPO LOCAL",
+        "pt": "PROTOCOLO TAZVERA // PROTÓTIPO LOCAL",
+        "fr": "PROTOCOLE TAZVERA // PROTOTYPE LOCAL",
+        "ru": "ПРОТОКОЛ TAZVERA // ЛОКАЛЬНЫЙ ПРОТОТИП",
+        "id": "PROTOKOL TAZVERA // PROTOTIPE LOKAL"
       },
       "footer_right": {
         "en": "Local asset record registration and transfer",
-        "hi": "लोकल संपत्ति रिकॉर्ड दर्ज करना और हस्तांतरण"
+        "hi": "लोकल संपत्ति रिकॉर्ड दर्ज करना और हस्तांतरण",
+        "es": "Registro y transferencia local de registros de activos",
+        "pt": "Registro e transferência local de registros de ativos",
+        "fr": "Enregistrement et transfert locaux de registres d'actifs",
+        "ru": "Локальная регистрация и передача записей об активах",
+        "id": "Pendaftaran dan transfer lokal catatan aset"
+      },
+      "translation_note": {
+        "en": "",
+        "hi": "",
+        "es": "Traducción automática, revisión pendiente. El inglés es la versión de referencia.",
+        "pt": "Tradução automática, revisão pendente. O inglês é a versão de referência.",
+        "fr": "Traduction automatique, relecture en attente. L'anglais fait foi.",
+        "ru": "Машинный перевод, проверка ожидается. Оригинал — английская версия.",
+        "id": "Terjemahan otomatis, belum ditinjau. Versi bahasa Inggris adalah rujukan."
       }
     };
 
     // Add future languages here and add matching entries to the TEXT table.
     const LANGUAGES = [
       { code: 'en', label: 'English' },
-      { code: 'hi', label: 'हिंदी' }
+      { code: 'hi', label: 'हिंदी' },
+      { code: 'es', label: 'Español' },
+      { code: 'pt', label: 'Português' },
+      { code: 'fr', label: 'Français' },
+      { code: 'ru', label: 'Русский' },
+      { code: 'id', label: 'Bahasa Indonesia' }
     ];
     const languagePicker = document.getElementById('language-picker');
     const languageTrigger = document.getElementById('language-trigger');
