@@ -210,6 +210,13 @@ const report = (ok, label, detail) => {
   assert(breaks.some((w) => w <= 480) && breaks.some((w) => w <= 900), "phone and tablet breakpoints are present");
   assert(/name="viewport"\s+content="[^"]*width=device-width/.test(fs.readFileSync(path.join(__dirname, "index.html"), "utf8")),
     "viewport meta uses width=device-width");
+  // Equal hierarchy (QUALITY-GATES #70): every English string on the page carries its Hindi twin,
+  // in the source and in the built page alike (dynamic T() pairs are balanced by construction).
+  const enCount = (pageSrc.match(/class="i18n-en"/g) || []).length;
+  const hiCount = (pageSrc.match(/class="i18n-hi"/g) || []).length;
+  assert(enCount === hiCount && enCount > 0, "every English text has a Hindi twin (" + enCount + " pairs)");
+  const built = fs.readFileSync(path.join(__dirname, "index.html"), "utf8");
+  assert((built.match(/class="i18n-en"/g) || []).length === enCount, "the built page keeps every EN/HI pair");
 
   console.log(failures === 0 ? "explorer cross-check: all demos agree with the core" : "explorer cross-check: " + failures + " problem(s)");
   process.exit(failures === 0 ? 0 : 1);
