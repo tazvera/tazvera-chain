@@ -68,3 +68,27 @@ jobs:
         run: cmake --build build-san --parallel 2
       - name: Test
         run: ctest --test-dir build-san --output-on-failure --timeout 120
+  tsan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      # v9.0: the Ubuntu mirrors answer 503 often enough that a flaky mirror was failing a green commit.
+      # Retries and a longer timeout make the install step survive that without hiding a real failure.
+      - name: Install dependencies
+        run: |
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 update
+          sudo apt-get -o Acquire::Retries=5 -o Acquire::http::Timeout=30 install -y --no-install-recommends cmake g++-16 libssl-dev
+      - name: Verify C++26 compiler
+        run: |
+          g++-16 --version
+          printf 'int main(){}\n' | g++-16 -std=c++26 -x c++ -fsyntax-only -
+      - name: Configure (TSan)
+        run: cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=Debug -DCMAKE_CXX_COMPILER=g++-16 -DTAZVERA_SANITIZED=ON -DCMAKE_CXX_FLAGS="-fsanitize=thread -fno-sanitize-recover=all"
+      - name: Build
+        run: cmake --build build-tsan --parallel 2
+      # Peer I/O now runs on its own threads, so data races are a real failure mode. The full suite under
+      # TSan is far too slow for a job timeout; these are the tests that exercise the core, accept, peer,
+      # and dial threads most directly, up to the four-node cluster end to end.
+      - name: Test
+        run: ctest --test-dir build-tsan --output-on-failure --timeout 1800 -R 'taz_node_core_queue_tests|taz_node_listen_on_tests|taz_node_connect_to_tests|taz_node_serve_api_tx_tests|taz_node_consensus_tests'
