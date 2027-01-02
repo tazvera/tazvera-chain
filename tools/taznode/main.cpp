@@ -28,6 +28,7 @@
 #include <chrono>
 #include <limits>
 #include <memory>
+#include <optional>
 #include <charconv>
 #include <cstdlib>
 #include <filesystem>
@@ -902,6 +903,29 @@ int main(int argc, char** argv) {
         taz::GlobalSyncBudget::Config sync_budget_config;
         sync_budget_config.max_blocks_per_window = sync_budget_block_limit;
         taz::GlobalSyncBudget global_sync_budget(sync_budget_config); // one aggregate budget shared across all peer sessions
+        // Block sync, separated into the two units it is made of (node threading): the chain work reads our
+        // chain and never touches the socket; the network read and write touch the socket and never the chain.
+        // The exchange below interleaves them exactly as it always has; the units are what later steps hand to
+        // the peer thread (reads) and the core (chain work).
+
+        // CHAIN WORK: the JSON of one block we owe a peer, or why we cannot send it. Never touches the socket.
+        auto sync_block_text = [&](std::uint64_t wanted) -> std::optional<std::string> {
+            const taz::Block* found = nullptr;
+            // v9.1: blocks are stored in height order from 0, so block `wanted` sits at index `wanted`
+            // (it used to walk the whole chain for every block it sent).
+            if (wanted < chain.blocks().size() && chain.blocks()[static_cast<std::size_t>(wanted)].height == wanted)
+                found = &chain.blocks()[static_cast<std::size_t>(wanted)];
+            if (found == nullptr) {
+                std::cerr << "taznode: our own chain is missing block " << wanted << "\n";
+                return std::nullopt;
+            }
+            const std::string text = taz::block_to_json(*found);
+            if (text.size() > taz::kMaxPayloadBytes) {
+                std::cerr << "taznode: block " << wanted << " is larger than one message\n";
+                return std::nullopt;
+            }
+            return text;
+        };
         // announced is the height this node put in the hello, and it is what the receiver counted with. Using
         // chain.height() here instead would send one block too many whenever this node produced a block between
         // the hello and the send, and that extra block would sit in the socket and be read as the next
@@ -916,21 +940,9 @@ int main(int argc, char** argv) {
             const std::uint64_t send = std::min(missing, kMaxBlocksPerSync);
             for (std::uint64_t n = 0; n < send; ++n) {
                 const std::uint64_t wanted = from_height + 1 + n;
-                const taz::Block* found = nullptr;
-                // v9.1: blocks are stored in height order from 0, so block `wanted` sits at index `wanted`
-                // (it used to walk the whole chain for every block it sent).
-                if (wanted < chain.blocks().size() && chain.blocks()[static_cast<std::size_t>(wanted)].height == wanted)
-                    found = &chain.blocks()[static_cast<std::size_t>(wanted)];
-                if (found == nullptr) {
-                    std::cerr << "taznode: our own chain is missing block " << wanted << "\n";
-                    return false;
-                }
-                const std::string text = taz::block_to_json(*found);
-                if (text.size() > taz::kMaxPayloadBytes) {
-                    std::cerr << "taznode: block " << wanted << " is larger than one message\n";
-                    return false;
-                }
-                if (!taz::send_message(sock, taz::kMsgBlocks, text, &net_err)) {
+                const std::optional<std::string> text = sync_block_text(wanted);   // chain work
+                if (!text) return false;
+                if (!taz::send_message(sock, taz::kMsgBlocks, *text, &net_err)) {  // network write
                     std::cerr << "taznode: " << net_err << "\n";
                     return false;
                 }
@@ -939,6 +951,43 @@ int main(int argc, char** argv) {
             if (missing > send)
                 std::cout << "taznode: " << (missing - send) << " block(s) left for the next sync\n";
             return true;
+        };
+        // One block message read off the wire: the socket, the inbound budget, and the parser, and nothing
+        // that belongs to the chain. The wire size travels with the block because the byte budget counts
+        // bytes, not blocks. Never touches the chain or a lock.
+        struct SyncBlockRead { taz::Block block; std::size_t wire_bytes{0}; };
+        auto read_sync_block = [&](taz::Transport& sock, const taz::Deadline& deadline) -> std::optional<SyncBlockRead> {
+            std::uint8_t type = 0;
+            std::string payload;
+            if (!taz::recv_message(sock, type, payload, &net_err, deadline)) {
+                std::cerr << "taznode: " << net_err << "\n";
+                return std::nullopt;
+            }
+            if (type != taz::kMsgBlocks) {
+                std::cerr << "taznode: the peer sent a message we did not ask for\n";
+                return std::nullopt;
+            }
+            if (!global_sync_budget.consume(payload.size())) {
+                std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or "
+                          << sync_budget_block_limit << " blocks per 60-second window); retry after the window resets\n";
+                return std::nullopt;
+            }
+            SyncBlockRead read;
+            read.wire_bytes = payload.size();
+            std::string why;
+            if (!taz::parse_block_text(payload, read.block, &why)) {
+                std::cerr << "taznode: the peer sent a block we cannot read: " << why << "\n";
+                return std::nullopt;
+            }
+            return read;
+        };
+        // CHAIN WORK: one block into the chain under the write lock. Never touches the socket.
+        auto apply_sync_block = [&](const taz::Block& block) -> taz::ChainResult {
+            // A block with timestamp INT64_MAX is valid on its own and freezes the chain forever, because
+            // every honest block after it must be "strictly greater". A peer's block is therefore only
+            // accepted within the same clock slack this node allows itself when producing.
+            std::unique_lock<std::shared_mutex> writing(chain_lock);
+            return chain.accept_block(block, now_seconds() + chain.max_future_seconds());
         };
         auto receive_blocks = [&](taz::Transport& sock, std::uint64_t expected) -> bool {
             const std::uint64_t wanted = std::min(expected, kMaxBlocksPerSync);
@@ -955,40 +1004,13 @@ int main(int argc, char** argv) {
             std::uint64_t added = 0;
             bool ok = true;
             for (std::uint64_t n = 0; n < wanted && ok; ++n) {
-                std::uint8_t type = 0;
-                std::string payload;
-                if (!taz::recv_message(sock, type, payload, &net_err, deadline)) {
-                    std::cerr << "taznode: " << net_err << "\n";
+                const std::optional<SyncBlockRead> read = read_sync_block(sock, deadline);   // network read
+                if (!read) {
                     ok = false;
                     break;
                 }
-                if (type != taz::kMsgBlocks) {
-                    std::cerr << "taznode: the peer sent a message we did not ask for\n";
-                    ok = false;
-                    break;
-                }
-                if (!global_sync_budget.consume(payload.size())) {
-                    std::cerr << "taznode: process-wide inbound sync budget exhausted (32 MiB or "
-                              << sync_budget_block_limit << " blocks per 60-second window); retry after the window resets\n";
-                    ok = false;
-                    break;
-                }
-                bytes += payload.size();
-                taz::Block block;
-                std::string why;
-                if (!taz::parse_block_text(payload, block, &why)) {
-                    std::cerr << "taznode: the peer sent a block we cannot read: " << why << "\n";
-                    ok = false;
-                    break;
-                }
-                // A block with timestamp INT64_MAX is valid on its own and freezes the chain forever, because
-                // every honest block after it must be "strictly greater". A peer's block is therefore only
-                // accepted within the same clock slack this node allows itself when producing.
-                taz::ChainResult result;
-                {
-                    std::unique_lock<std::shared_mutex> writing(chain_lock);
-                    result = chain.accept_block(block, now_seconds() + chain.max_future_seconds());
-                }
+                bytes += read->wire_bytes;
+                const taz::ChainResult result = apply_sync_block(read->block);               // chain work
                 if (!result.ok) {
                     std::cerr << "taznode: the peer sent a block we cannot accept: " << result.error << "\n";
                     ok = false;
