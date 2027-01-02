@@ -106,10 +106,11 @@ bool send_tx_relay_batch(Transport& transport, const std::vector<Transaction>& p
     if (!selected.empty()) state.mark_sent(std::string(peer_id), selected.back().txid());
     return true;
 }
-bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& pool,
-                            std::shared_mutex& chain_lock, std::mutex& pool_lock, TxRelayState& state,
-                            std::string peer_id, TxRelayStats& stats, std::string* error, Deadline deadline) {
-    stats = {};
+TxRelayReadResult read_tx_relay_batch(Transport& transport, std::vector<Transaction>& transactions,
+                                      std::size_t& rejected, std::string* error, Deadline deadline) {
+    transactions.clear();
+    rejected = 0;
+    // The network read: the socket and the parser, and nothing that belongs to the chain.
     if (deadline == no_deadline()) deadline = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     std::uint8_t type = 0;
     std::string payload;
@@ -119,45 +120,68 @@ bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& p
         const std::string& why = *receive_error_out;
         if (why == "timed out waiting for the peer" ||
             why == "the connection closed while receiving" ||
-            why == "the peer took longer than the time allowed for this exchange") return true;
-        return false;
+            why == "the peer took longer than the time allowed for this exchange") return TxRelayReadResult::Ignore;
+        return TxRelayReadResult::Failed;
     }
-    if (type != kMsgTxRelay) return true;
+    if (type != kMsgTxRelay) return TxRelayReadResult::Ignore;
     if (payload.size() < 6 || payload.size() > kTxRelayMaxBytes || payload.compare(0, 4, "TXR1") != 0) {
-        if (error) *error = "invalid transaction relay batch header or size"; return false;
+        if (error) *error = "invalid transaction relay batch header or size"; return TxRelayReadResult::Failed;
     }
     const std::uint16_t count = get_u16(payload, 4);
-    if (count > kTxRelayMaxTransactions) { if (error) *error = "transaction relay batch exceeds the transaction count limit"; return false; }
-    std::vector<Transaction> transactions; transactions.reserve(count);
+    if (count > kTxRelayMaxTransactions) { if (error) *error = "transaction relay batch exceeds the transaction count limit"; return TxRelayReadResult::Failed; }
+    transactions.reserve(count);
     std::size_t pos = 6;
     for (std::uint16_t i = 0; i < count; ++i) {
-        if (payload.size() - pos < 4) { if (error) *error = "truncated transaction relay item length"; return false; }
+        if (payload.size() - pos < 4) { if (error) *error = "truncated transaction relay item length"; return TxRelayReadResult::Failed; }
         const std::uint32_t length = get_u32(payload, pos); pos += 4;
         if (length == 0 || length > kTxRelayMaxTransactionBytes || length > payload.size() - pos) {
-            if (error) *error = "invalid transaction relay item length"; return false;
+            if (error) *error = "invalid transaction relay item length"; return TxRelayReadResult::Failed;
         }
         Transaction tx; std::string why;
-        if (!parse_transaction_text(std::string_view(payload).substr(pos, length), tx, &why)) ++stats.rejected;
+        if (!parse_transaction_text(std::string_view(payload).substr(pos, length), tx, &why)) ++rejected;
         else transactions.push_back(std::move(tx));
         pos += length;
     }
-    if (pos != payload.size()) { if (error) *error = "trailing bytes in transaction relay batch"; return false; }
+    if (pos != payload.size()) { if (error) *error = "trailing bytes in transaction relay batch"; return TxRelayReadResult::Failed; }
+    return TxRelayReadResult::Batch;
+}
+
+void apply_tx_relay_batch(const Chain& chain, Mempool& pool, std::shared_mutex& chain_lock, std::mutex& pool_lock,
+                          TxRelayState& state, std::string_view peer_id,
+                          const std::vector<Transaction>& transactions, TxRelayStats& stats) {
+    // The chain work: the locks and the mempool, and no socket. Chain first, then pool: the order the rest of
+    // the node uses, so the transactions are chosen against the state they will be applied to.
     std::shared_lock<std::shared_mutex> chain_guard(chain_lock);
     std::lock_guard<std::mutex> pool_guard(pool_lock);
     for (const Transaction& tx : transactions) {
         const Hash32 id = tx.txid();
         if (state.was_seen(id)) {
-            state.remember(id, peer_id);
+            state.remember(id, std::string(peer_id));
             ++stats.duplicates;
             continue;
         }
         std::string why; Reject reject = Reject::None;
         if (pool.submit(tx, chain.state(), chain.height(), &why, &reject)) {
-            state.remember(id, peer_id); ++stats.accepted;
+            state.remember(id, std::string(peer_id)); ++stats.accepted;
         } else if (reject == Reject::Duplicate) {
-            state.remember(id, peer_id); ++stats.duplicates;
+            state.remember(id, std::string(peer_id)); ++stats.duplicates;
         } else ++stats.rejected;
     }
+}
+
+bool receive_tx_relay_batch(Transport& transport, const Chain& chain, Mempool& pool,
+                            std::shared_mutex& chain_lock, std::mutex& pool_lock, TxRelayState& state,
+                            std::string peer_id, TxRelayStats& stats, std::string* error, Deadline deadline) {
+    // The one-call combination the callers and tests have always used: read the batch off the wire, then do the
+    // chain work with it. The two halves are separate units now; this keeps their old behaviour exactly.
+    stats = {};
+    std::vector<Transaction> transactions;
+    std::size_t rejected = 0;
+    const TxRelayReadResult read = read_tx_relay_batch(transport, transactions, rejected, error, deadline);
+    if (read == TxRelayReadResult::Failed) return false;
+    if (read == TxRelayReadResult::Ignore) return true;
+    stats.rejected += rejected;
+    apply_tx_relay_batch(chain, pool, chain_lock, pool_lock, state, peer_id, transactions, stats);
     return true;
 }
 } // namespace taz

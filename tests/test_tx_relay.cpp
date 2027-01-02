@@ -1,5 +1,6 @@
 #include "taz/chain.hpp"
 #include "taz/crypto.hpp"
+#include "taz/export.hpp"
 #include "taz/net.hpp"
 #include "taz/tx_relay.hpp"
 #include <chrono>
@@ -203,6 +204,106 @@ int main() {
         CHECK(receive_tx_relay_batch(receiving, producer, producer_pool, producer_chain_lock,
                                      producer_pool_lock, producer_relay, "legacy-peer", ignored, &error));
         CHECK(producer_pool.size() == 0);
+    }
+
+    // The relay exchange is two units now (node threading): the network read parses a batch without touching
+    // the pool or the chain, and the chain work applies it without touching the socket. Each is tested on its
+    // own here; receive_tx_relay_batch() above is what their combination keeps being.
+    {
+        Chain split_chain; CHECK(split_chain.init_genesis(alice.address, 1000000, bob.address, 0));
+        Mempool split_pool;
+        std::shared_mutex split_chain_lock;
+        std::mutex split_pool_lock;
+        TxRelayState split_relay;
+
+        // A valid batch: the read parses it and leaves the chain side untouched; the apply then does its work.
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread writer([&] {
+                std::string payload;
+                CHECK(encode_tx_relay_batch({tx}, payload, &error));
+                CHECK(send_message(sending, kMsgTxRelay, payload, &error));
+            });
+            std::vector<Transaction> transactions;
+            std::size_t rejected = 0;
+            const TxRelayReadResult read = read_tx_relay_batch(receiving, transactions, rejected, &error);
+            writer.join();
+            CHECK(read == TxRelayReadResult::Batch);
+            CHECK(transactions.size() == 1 && transactions.front().txid() == tx.txid());
+            CHECK(rejected == 0);
+            CHECK(split_pool.size() == 0);   // the read alone did nothing to the chain side
+            TxRelayStats read_stats;
+            apply_tx_relay_batch(split_chain, split_pool, split_chain_lock, split_pool_lock,
+                                 split_relay, "node-A", transactions, read_stats);
+            CHECK(read_stats.accepted == 1 && read_stats.duplicates == 0 && read_stats.rejected == 0);
+            CHECK(split_pool.size() == 1);
+            CHECK(split_relay.was_seen(tx.txid()));
+        }
+        // The same batch again: the chain work counts it as a duplicate, exactly as before the split.
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread writer([&] {
+                std::string payload;
+                CHECK(encode_tx_relay_batch({tx}, payload, &error));
+                CHECK(send_message(sending, kMsgTxRelay, payload, &error));
+            });
+            std::vector<Transaction> transactions;
+            std::size_t rejected = 0;
+            CHECK(read_tx_relay_batch(receiving, transactions, rejected, &error) == TxRelayReadResult::Batch);
+            writer.join();
+            TxRelayStats duplicate_stats;
+            apply_tx_relay_batch(split_chain, split_pool, split_chain_lock, split_pool_lock,
+                                 split_relay, "node-A", transactions, duplicate_stats);
+            CHECK(duplicate_stats.accepted == 0 && duplicate_stats.duplicates == 1);
+            CHECK(split_pool.size() == 1);
+        }
+        // A message that is not a relay batch: the read ignores it and there is nothing to apply.
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread writer([&] { CHECK(send_message(sending, 250, "future message", &error)); });
+            std::vector<Transaction> transactions;
+            std::size_t rejected = 0;
+            CHECK(read_tx_relay_batch(receiving, transactions, rejected, &error) == TxRelayReadResult::Ignore);
+            writer.join();
+            CHECK(transactions.empty());
+        }
+        // A batch whose header is not a relay header: the read fails with the same reason it always gave.
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            std::thread writer([&] { CHECK(send_message(sending, kMsgTxRelay, std::string("TXR2xxxx", 8), &error)); });
+            std::vector<Transaction> transactions;
+            std::size_t rejected = 0;
+            CHECK(read_tx_relay_batch(receiving, transactions, rejected, &error) == TxRelayReadResult::Failed);
+            writer.join();
+            CHECK(error == "invalid transaction relay batch header or size");
+        }
+        // One readable item and one item the parser cannot read: the read keeps the good one and counts the
+        // reject; the chain work only ever sees the good one.
+        {
+            Pair p; CHECK(pair_open(p));
+            PlainTransport sending(p.sender), receiving(p.receiver);
+            const std::string good = transaction_to_json(tx);
+            const std::string bad = "{not a transaction";
+            auto put_u32 = [](std::string& out, std::uint32_t v) {
+                out += static_cast<char>((v >> 24) & 0xff); out += static_cast<char>((v >> 16) & 0xff);
+                out += static_cast<char>((v >> 8) & 0xff); out += static_cast<char>(v & 0xff);
+            };
+            std::string payload = "TXR1";
+            payload += static_cast<char>(0); payload += static_cast<char>(2);   // two items
+            put_u32(payload, static_cast<std::uint32_t>(good.size())); payload += good;
+            put_u32(payload, static_cast<std::uint32_t>(bad.size())); payload += bad;
+            std::thread writer([&] { CHECK(send_message(sending, kMsgTxRelay, payload, &error)); });
+            std::vector<Transaction> transactions;
+            std::size_t rejected = 0;
+            CHECK(read_tx_relay_batch(receiving, transactions, rejected, &error) == TxRelayReadResult::Batch);
+            writer.join();
+            CHECK(transactions.size() == 1 && transactions.front().txid() == tx.txid());
+            CHECK(rejected == 1);
+        }
     }
 
     net_cleanup();
